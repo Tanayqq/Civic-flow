@@ -1,0 +1,120 @@
+{
+  "app": {
+    "name": "CivicFlow",
+    "subtitle": "Bengaluru Pilot",
+    "tagline": "Citizen → CivicFlow → Responsible Authority"
+  },
+  "nav": {
+    "home": "Home",
+    "report": "Report Issue",
+    "myReports": "My Reports",
+    "login": "Sign In",
+    "register": "Register",
+    "logout": "Sign Out"
+  },
+  "home": {
+    "title": "Bengaluru Civic Redressal",
+    "subtitle": "Report civic infrastructure issues directly to responsible city authorities.",
+    "selectCategory": "Select an Issue Category",
+    "howItWorks": "How CivicFlow Works",
+    "step1Title": "1. Live Evidence Capture",
+    "step1Desc": "Take a photo or 2-second clip in-app with verified timestamp and location.",
+    "step2Title": "2. AI Suggests & Citizen Verifies",
+    "step2Desc": "AI suggests category and authority; you always review and confirm.",
+    "step3Title": "3. Guided Assisted Filing",
+    "step3Desc": "We prepare your formatted grievance for filing in official channels (Sahaaya 2.0 / 1533).",
+    "recentReports": "Recent Reports"
+  },
+  "capture": {
+    "title": "Evidence Capture",
+    "cameraNotice": "Captured in-app (Live Photo / 2-Second Video)",
+    "takePhoto": "Capture Photo",
+    "recordVideo": "Record 2s Clip",
+    "gpsAccuracy": "GPS Accuracy",
+    "gpsGood": "High Accuracy (±{{meters}}m)",
+    "gpsCoarse": "Coarse GPS (±{{meters}}m)",
+    "gpsFallback": "Map-Pin Selected",
+    "permissionDenied": "Camera/Location permission denied. Uploading from file picker flagged as 'Imported/Fallback'.",
+    "proceedReview": "Proceed to Review"
+  },
+  "review": {
+    "title": "Review & Verification",
+    "evidencePreview": "Captured Evidence",
+    "aiSection": "AI Classification Suggestion",
+    "aiConfidence": "Confidence",
+    "aiNote": "AI suggests based on evidence. You have the final say.",
+    "categoryLabel": "Confirmed Category",
+    "changeCategory": "Change Category",
+    "descriptionLabel": "Issue Description",
+    "locationSection": "Location & Ward",
+    "wardSource": "Ward Source",
+    "authoritySection": "Routed Authority & Department",
+    "routingWhy": "Why this Authority?",
+    "routingConfidence": "Routing Confidence",
+    "proceedHandoff": "Prepare Filing Package"
+  },
+  "handoff": {
+    "title": "Assisted Filing Handoff",
+    "subtitle": "CivicFlow has prepared your complete submission package.",
+    "instructionsTitle": "Official Filing Steps",
+    "instructions": [
+      "Copy your formatted complaint summary below.",
+      "Open the official grievance channel for your ward.",
+      "Submit your grievance through the official portal/app.",
+      "Enter your official reference number here to track progress."
+    ],
+    "copySummary": "Copy Formatted Summary",
+    "summaryCopied": "Summary Copied to Clipboard!",
+    "openOfficialChannel": "Open Sahaaya 2.0 Portal",
+    "callHelpline": "Call Toll-Free 1533",
+    "confirmFiling": "I've Filed It in Sahaaya",
+    "filingWarning": "Never mark filed unless you have submitted the complaint in the official system."
+  },
+  "detail": {
+    "title": "Complaint Details",
+    "civicflowId": "CivicFlow ID",
+    "officialRef": "Official Grievance Reference",
+    "enterRef": "Enter Reference Number (e.g. SHY-12345)",
+    "saveRef": "Save Reference",
+    "timelineTitle": "Honest Status Timeline",
+    "statusVerified": "Verified by Official Channel",
+    "statusCitizen": "Reported by You",
+    "reminderTitle": "Need Follow-up?",
+    "reminderDesc": "Standard resolution window for potholes is 7 business days per Citizen Charter."
+  },
+  "reports": {
+    "title": "My Civic Reports",
+    "noReports": "No reports submitted yet. Report your first civic issue today!",
+    "statusLabel": "Status"
+  },
+  "status": {
+    "DRAFT": "Draft",
+    "READY_TO_FILE": "Ready to File",
+    "FILED_BY_CITIZEN": "Filed by You",
+    "SUBMITTED": "Officially Submitted",
+    "HIGH": "High Confidence",
+    "MEDIUM": "Medium Confidence",
+    "LOW": "Low Confidence",
+    "MANUAL_CHECK": "Manual Check Required"
+  },
+  "auth": {
+    "loginTitle": "Sign In to CivicFlow",
+    "registerTitle": "Citizen Registration",
+    "email": "Email Address",
+    "password": "Password",
+    "name": "Full Name",
+    "phone": "Phone Number (Optional)",
+    "dpdpConsent": "I consent to CivicFlow processing my issue location and evidence under the Digital Personal Data Protection Act, 2023. I can request data erasure at any time.",
+    "submitLogin": "Sign In",
+    "submitRegister": "Register Account",
+    "needAccount": "Don't have an account? Register here",
+    "haveAccount": "Already registered? Sign in"
+  },
+  "common": {
+    "loading": "Loading...",
+    "error": "An error occurred",
+    "back": "Back",
+    "cancel": "Cancel",
+    "confirm": "Confirm"
+  }
+}

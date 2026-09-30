@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build artifacts
+dist/
+build/
+coverage/
+
+# Environment files - strictly ignored
+.env
+.env.*
+*.env
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Media & test uploads
+uploads/
+**/uploads/
+*.jpg
+*.jpeg
+*.png
+*.mp4
+*.webm
+
+# System & logs
+*.log
+.DS_Store
+*.pem
+data/

@@ -1,0 +1,55 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "service_area_id": "sa-bwssb-core",
+        "authority_id": "auth-bwssb",
+        "name": "BWSSB Greater Bengaluru Core Service Area",
+        "issue_types": ["water_leakage_sewage", "open_manhole"],
+        "verification_status": "SAMPLE",
+        "source": "BWSSB Operational Boundary Map / Water Supply Network Scheme",
+        "verification_date": "2026-09-30",
+        "verified_by": "CivicFlow Core Team"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [77.4500, 12.8000],
+            [77.7500, 12.8000],
+            [77.7500, 13.1500],
+            [77.4500, 13.1500],
+            [77.4500, 12.8000]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "service_area_id": "sa-bescom-core",
+        "authority_id": "auth-bescom",
+        "name": "BESCOM Bengaluru Metropolitan Area Zone",
+        "issue_types": ["streetlight_fault"],
+        "verification_status": "SAMPLE",
+        "source": "BESCOM Operational Circle Boundary Map",
+        "verification_date": "2026-09-30",
+        "verified_by": "CivicFlow Core Team"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [77.4500, 12.8000],
+            [77.7500, 12.8000],
+            [77.7500, 13.1500],
+            [77.4500, 13.1500],
+            [77.4500, 12.8000]
+          ]
+        ]
+      }
+    }
+  ]
+}

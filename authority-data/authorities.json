@@ -1,0 +1,86 @@
+[
+  {
+    "authority_id": "auth-blr-central-corp",
+    "local_body_id": "lb-blr-central",
+    "name": "Bengaluru Central City Corporation",
+    "type": "corporation",
+    "official_website": "https://gba.karnataka.gov.in/central",
+    "contact_ref": "1533 / central@gba.karnataka.gov.in",
+    "verification_status": "VERIFIED",
+    "source": "Greater Bengaluru Governance Act, 2024",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  },
+  {
+    "authority_id": "auth-blr-north-corp",
+    "local_body_id": "lb-blr-north",
+    "name": "Bengaluru North City Corporation",
+    "type": "corporation",
+    "official_website": "https://gba.karnataka.gov.in/north",
+    "contact_ref": "1533 / north@gba.karnataka.gov.in",
+    "verification_status": "VERIFIED",
+    "source": "Greater Bengaluru Governance Act, 2024",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  },
+  {
+    "authority_id": "auth-blr-south-corp",
+    "local_body_id": "lb-blr-south",
+    "name": "Bengaluru South City Corporation",
+    "type": "corporation",
+    "official_website": "https://gba.karnataka.gov.in/south",
+    "contact_ref": "1533 / south@gba.karnataka.gov.in",
+    "verification_status": "VERIFIED",
+    "source": "Greater Bengaluru Governance Act, 2024",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  },
+  {
+    "authority_id": "auth-blr-east-corp",
+    "local_body_id": "lb-blr-east",
+    "name": "Bengaluru East City Corporation",
+    "type": "corporation",
+    "official_website": "https://gba.karnataka.gov.in/east",
+    "contact_ref": "1533 / east@gba.karnataka.gov.in",
+    "verification_status": "VERIFIED",
+    "source": "Greater Bengaluru Governance Act, 2024",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  },
+  {
+    "authority_id": "auth-blr-west-corp",
+    "local_body_id": "lb-blr-west",
+    "name": "Bengaluru West City Corporation",
+    "type": "corporation",
+    "official_website": "https://gba.karnataka.gov.in/west",
+    "contact_ref": "1533 / west@gba.karnataka.gov.in",
+    "verification_status": "VERIFIED",
+    "source": "Greater Bengaluru Governance Act, 2024",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  },
+  {
+    "authority_id": "auth-bwssb",
+    "local_body_id": null,
+    "name": "Bangalore Water Supply and Sewerage Board (BWSSB)",
+    "type": "utility",
+    "official_website": "https://bwssb.karnataka.gov.in",
+    "contact_ref": "1916 / 080-22238888",
+    "verification_status": "VERIFIED",
+    "source": "Bangalore Water Supply and Sewerage Act, 1964",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  },
+  {
+    "authority_id": "auth-bescom",
+    "local_body_id": null,
+    "name": "Bangalore Electricity Supply Company Limited (BESCOM)",
+    "type": "utility",
+    "official_website": "https://bescom.karnataka.gov.in",
+    "contact_ref": "1912 / helpline@bescom.co.in",
+    "verification_status": "VERIFIED",
+    "source": "Karnataka Electricity Reform Act / BESCOM Public Portal",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  }
+]

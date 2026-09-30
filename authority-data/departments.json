@@ -1,0 +1,42 @@
+[
+  {
+    "department_id": "dept-swm-central",
+    "authority_id": "auth-blr-central-corp",
+    "name": "Solid Waste Management Department",
+    "supported_issue_types": ["garbage_dumping"],
+    "verification_status": "VERIFIED",
+    "source": "GBA City Corporation Organogram",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  },
+  {
+    "department_id": "dept-roads-central",
+    "authority_id": "auth-blr-central-corp",
+    "name": "Road Infrastructure & Engineering Department",
+    "supported_issue_types": ["pothole_road_damage"],
+    "verification_status": "VERIFIED",
+    "source": "GBA City Corporation Organogram",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  },
+  {
+    "department_id": "dept-bwssb-water-sanitary",
+    "authority_id": "auth-bwssb",
+    "name": "Water Supply & Sewerage Maintenance",
+    "supported_issue_types": ["water_leakage_sewage", "open_manhole"],
+    "verification_status": "VERIFIED",
+    "source": "BWSSB Citizen Charter",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  },
+  {
+    "department_id": "dept-bescom-lighting-safety",
+    "authority_id": "auth-bescom",
+    "name": "Streetlight Operations & Electrical Safety",
+    "supported_issue_types": ["streetlight_fault"],
+    "verification_status": "VERIFIED",
+    "source": "BESCOM Public Citizen Charter",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  }
+]

@@ -1,0 +1,72 @@
+[
+  {
+    "rule_id": "rule-swm-central",
+    "region_code": "BLR",
+    "local_body_id": "lb-blr-central",
+    "issue_type": "garbage_dumping",
+    "authority_id": "auth-blr-central-corp",
+    "department_id": "dept-swm-central",
+    "priority": 1,
+    "condition": "default",
+    "verification_status": "VERIFIED",
+    "source": "GBA Solid Waste Redressal Framework 2024",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  },
+  {
+    "rule_id": "rule-pothole-central",
+    "region_code": "BLR",
+    "local_body_id": "lb-blr-central",
+    "issue_type": "pothole_road_damage",
+    "authority_id": "auth-blr-central-corp",
+    "department_id": "dept-roads-central",
+    "priority": 1,
+    "condition": "road_type != 'national_highway'",
+    "verification_status": "VERIFIED",
+    "source": "GBA Road Infrastructure Redressal Framework 2024",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  },
+  {
+    "rule_id": "rule-water-bwssb",
+    "region_code": "BLR",
+    "local_body_id": null,
+    "issue_type": "water_leakage_sewage",
+    "authority_id": "auth-bwssb",
+    "department_id": "dept-bwssb-water-sanitary",
+    "priority": 1,
+    "condition": "within_service_area",
+    "verification_status": "VERIFIED",
+    "source": "BWSSB Citizen Charter",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  },
+  {
+    "rule_id": "rule-streetlight-bescom",
+    "region_code": "BLR",
+    "local_body_id": null,
+    "issue_type": "streetlight_fault",
+    "authority_id": "auth-bescom",
+    "department_id": "dept-bescom-lighting-safety",
+    "priority": 1,
+    "condition": "within_service_area",
+    "verification_status": "VERIFIED",
+    "source": "BESCOM Street Lighting Operational Framework",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  },
+  {
+    "rule_id": "rule-manhole-bwssb",
+    "region_code": "BLR",
+    "local_body_id": null,
+    "issue_type": "open_manhole",
+    "authority_id": "auth-bwssb",
+    "department_id": "dept-bwssb-water-sanitary",
+    "priority": 1,
+    "condition": "within_service_area",
+    "verification_status": "VERIFIED",
+    "source": "BWSSB Citizen Charter",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  }
+]

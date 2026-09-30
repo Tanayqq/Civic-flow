@@ -1,0 +1,11 @@
+[
+  {
+    "state_id": "state-karnataka",
+    "name": "Karnataka",
+    "code": "KA",
+    "verification_status": "VERIFIED",
+    "source": "Census of India / Constitution of India (First Schedule)",
+    "verification_date": "2026-09-30",
+    "verified_by": "CivicFlow Core Team"
+  }
+]

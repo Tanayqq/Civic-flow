@@ -1,0 +1,55 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "ward_id": "ward-blr-111",
+        "local_body_id": "lb-blr-central",
+        "number": 111,
+        "name": "Shantalanagar",
+        "verification_status": "SAMPLE",
+        "source": "BBMP Restructuring / OpenCity.in Bengaluru Wards Dataset",
+        "source_date": "2024-01-15",
+        "verified_by": "CivicFlow Core Team"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [77.5950, 12.9650],
+            [77.6150, 12.9650],
+            [77.6150, 12.9800],
+            [77.5950, 12.9800],
+            [77.5950, 12.9650]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ward_id": "ward-blr-112",
+        "local_body_id": "lb-blr-central",
+        "number": 112,
+        "name": "Sampangiramnagar",
+        "verification_status": "SAMPLE",
+        "source": "BBMP Restructuring / OpenCity.in Bengaluru Wards Dataset",
+        "source_date": "2024-01-15",
+        "verified_by": "CivicFlow Core Team"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [77.5800, 12.9600],
+            [77.5950, 12.9600],
+            [77.5950, 12.9750],
+            [77.5800, 12.9750],
+            [77.5800, 12.9600]
+          ]
+        ]
+      }
+    }
+  ]
+}

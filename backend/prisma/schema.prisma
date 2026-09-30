@@ -1,0 +1,294 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id               String         @id @default(cuid())
+  email            String         @unique
+  password_hash    String
+  name             String
+  phone            String?
+  role             String         @default("citizen")
+  consent_given_at DateTime       @default(now())
+  consent_version  String         @default("dpdp_2023_v1")
+  created_at       DateTime       @default(now())
+  updated_at       DateTime       @updatedAt
+  complaints       Complaint[]
+  notifications    Notification[]
+  audit_logs       AuditLog[]
+}
+
+model State {
+  state_id            String     @id
+  name                String
+  code                String     @unique
+  verification_status String     @default("VERIFIED")
+  source              String
+  verification_date   String
+  verified_by         String
+  districts           District[]
+  apex_bodies         ApexBody[]
+}
+
+model District {
+  district_id         String      @id
+  state_id            String
+  name                String
+  code                String
+  verification_status String      @default("VERIFIED")
+  source              String
+  verification_date   String
+  verified_by         String
+  state               State       @relation(fields: [state_id], references: [state_id], onDelete: Cascade)
+  local_bodies        LocalBody[]
+}
+
+model ApexBody {
+  apex_id             String      @id
+  state_id            String
+  name                String
+  official_website    String
+  verification_status String      @default("VERIFIED")
+  source              String
+  verification_date   String
+  verified_by         String
+  state               State       @relation(fields: [state_id], references: [state_id], onDelete: Cascade)
+  local_bodies        LocalBody[]
+}
+
+model LocalBody {
+  local_body_id       String      @id
+  apex_id             String
+  district_id         String
+  type                String
+  name                String
+  region_code         String
+  official_website    String
+  verification_status String      @default("VERIFIED")
+  source              String
+  verification_date   String
+  verified_by         String
+  apex_body           ApexBody    @relation(fields: [apex_id], references: [apex_id], onDelete: Cascade)
+  district            District    @relation(fields: [district_id], references: [district_id], onDelete: Cascade)
+  wards               Ward[]
+  authorities         Authority[]
+  complaints          Complaint[]
+}
+
+model Ward {
+  ward_id             String                           @id
+  local_body_id       String
+  number              Int
+  name                String
+  boundary            Unsupported("geometry(Polygon, 4326)")?
+  verification_status String                           @default("SAMPLE")
+  source              String
+  source_date         String
+  verified_by         String
+  local_body          LocalBody                        @relation(fields: [local_body_id], references: [local_body_id], onDelete: Cascade)
+  complaints          Complaint[]
+}
+
+model Authority {
+  authority_id        String              @id
+  local_body_id       String?
+  name                String
+  type                String
+  official_website    String
+  contact_ref         String
+  verification_status String              @default("VERIFIED")
+  source              String
+  verification_date   String
+  verified_by         String
+  local_body          LocalBody?          @relation(fields: [local_body_id], references: [local_body_id], onDelete: SetNull)
+  departments         Department[]
+  service_areas       ServiceArea[]
+  submission_channels SubmissionChannel[]
+  routing_rules       RoutingRule[]
+}
+
+model Department {
+  department_id       String        @id
+  authority_id        String
+  name                String
+  supported_issue_types Json
+  verification_status String        @default("VERIFIED")
+  source              String
+  verification_date   String
+  verified_by         String
+  authority           Authority     @relation(fields: [authority_id], references: [authority_id], onDelete: Cascade)
+  routing_rules       RoutingRule[]
+}
+
+model ServiceArea {
+  service_area_id     String                           @id
+  authority_id        String
+  name                String
+  geometry            Unsupported("geometry(Polygon, 4326)")?
+  issue_types         Json
+  verification_status String                           @default("SAMPLE")
+  source              String
+  verification_date   String
+  verified_by         String
+  authority           Authority                        @relation(fields: [authority_id], references: [authority_id], onDelete: Cascade)
+}
+
+model SubmissionChannel {
+  channel_id            String       @id
+  authority_id          String
+  method                String
+  endpoint_ref          String
+  supported_issue_types Json
+  active                Boolean      @default(true)
+  verification_status   String       @default("VERIFIED")
+  source                String
+  verification_date     String
+  verified_by           String
+  permission_note       String?
+  authority             Authority    @relation(fields: [authority_id], references: [authority_id], onDelete: Cascade)
+  submissions           Submission[]
+}
+
+model IssueCategory {
+  category_id           String      @id
+  code                  String      @unique
+  name_en               String
+  name_kn               String
+  description_en        String
+  description_kn        String
+  icon                  String
+  active                Boolean     @default(true)
+  regional_availability Json
+  verification_status   String      @default("VERIFIED")
+  source                String
+  verification_date     String
+  verified_by           String
+  complaints            Complaint[]
+}
+
+model RoutingRule {
+  rule_id             String     @id
+  region_code         String
+  local_body_id       String?
+  issue_type          String
+  authority_id        String
+  department_id       String
+  priority            Int        @default(1)
+  condition           String     @default("default")
+  verification_status String     @default("VERIFIED")
+  source              String
+  verification_date   String
+  verified_by         String
+  authority           Authority  @relation(fields: [authority_id], references: [authority_id], onDelete: Cascade)
+  department          Department @relation(fields: [department_id], references: [department_id], onDelete: Cascade)
+}
+
+model Complaint {
+  id                 String          @id @default(cuid())
+  civicflow_id       String          @unique
+  user_id            String
+  category_id        String
+  description        String
+  status             String          @default("DRAFT")
+  routing_confidence String          @default("HIGH")
+  official_reference String?
+  location_lat       Float
+  location_lng       Float
+  location_address   String?
+  local_body_id      String?
+  ward_id            String?
+  ward_source        String          @default("citizen_selected")
+  ai_confidence      Float?
+  ai_raw_result      Json?
+  idempotency_key    String?
+  created_at         DateTime        @default(now())
+  updated_at         DateTime        @updatedAt
+  user               User            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  category           IssueCategory   @relation(fields: [category_id], references: [category_id])
+  local_body         LocalBody?      @relation(fields: [local_body_id], references: [local_body_id], onDelete: SetNull)
+  ward               Ward?           @relation(fields: [ward_id], references: [ward_id], onDelete: SetNull)
+  evidence           Evidence[]
+  submissions        Submission[]
+  status_history     StatusHistory[]
+
+  @@unique([user_id, idempotency_key])
+}
+
+model Evidence {
+  id                 String    @id @default(cuid())
+  complaint_id       String
+  file_path          String
+  file_size          Int
+  mime_type          String
+  client_sha256      String?
+  server_sha256      String
+  server_received_at DateTime  @default(now())
+  location_source    String    @default("live_gps")
+  is_live_captured   Boolean   @default(true)
+  captured_at        DateTime  @default(now())
+  gps_lat            Float?
+  gps_lng            Float?
+  gps_accuracy       Float?
+  created_at         DateTime  @default(now())
+  complaint          Complaint @relation(fields: [complaint_id], references: [id], onDelete: Cascade)
+}
+
+model Submission {
+  id              String              @id @default(cuid())
+  complaint_id    String
+  channel_id      String
+  idempotency_key String?
+  status          String              @default("PENDING")
+  created_at      DateTime            @default(now())
+  complaint       Complaint           @relation(fields: [complaint_id], references: [id], onDelete: Cascade)
+  channel         SubmissionChannel   @relation(fields: [channel_id], references: [channel_id])
+  attempts        SubmissionAttempt[]
+}
+
+model SubmissionAttempt {
+  id            String     @id @default(cuid())
+  submission_id String
+  adapter_type  String
+  payload       Json
+  status        String
+  response      Json?
+  attempted_at  DateTime   @default(now())
+  submission    Submission @relation(fields: [submission_id], references: [id], onDelete: Cascade)
+}
+
+model StatusHistory {
+  id           String    @id @default(cuid())
+  complaint_id String
+  status       String
+  source       String
+  is_verified  Boolean   @default(false)
+  notes        String?
+  timestamp    DateTime  @default(now())
+  complaint    Complaint @relation(fields: [complaint_id], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  user_id    String
+  title      String
+  message    String
+  read       Boolean  @default(false)
+  created_at DateTime @default(now())
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  user_id    String?
+  action     String
+  entity     String
+  entity_id  String?
+  metadata   Json?
+  created_at DateTime @default(now())
+  user       User?    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}

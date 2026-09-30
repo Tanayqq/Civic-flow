@@ -1,0 +1,26 @@
+CIVICFLOW — BENGALURU (ASSISTED FILING DEFAULT)
+
+ CITIZEN -> WEB APP (EN/KN)
+              |
+   CAMERA + GPS(+map pin) + TIME
+              |
+        EVIDENCE SERVICE  (validate, SERVER hash, private storage)
+              |
+        AI ISSUE ENGINE   (confidence rules; Other/unclear -> manual)
+              |
+        GIS / ROUTING     (GBA -> City Corp -> Ward; BWSSB/BESCOM areas; MANUAL_CHECK)
+              |
+        CITIZEN REVIEW    (issue, location, authority + why)
+              |
+        COMPLAINT BUILDER (CF-BLR-YYYY-NNNNNN, duplicates check)
+              |
+        ADAPTER LAYER
+          |-- ManualHandoffAdapter  (default)  -> citizen files in official app -> "I've filed it"
+          |-- EmailAdapter          (if officially accepted)
+          |-- OfficialApiAdapter    (only with permission)
+          |-- MockAdapter           (tests)
+              |
+        RESPONSIBLE AUTHORITY
+
+STATUS: show only what CivicFlow can verify.
+Citizen-entered info is labelled "reported by you". Otherwise: "Awaiting authority update."
