@@ -49,8 +49,10 @@ function validateRecord(file: string, record: BaseRecord, idField: string, isPro
   }
 }
 
-export function runValidation(): boolean {
-  const isProduction = process.env.NODE_ENV === 'production';
+export function runValidation(forceProduction?: boolean): boolean {
+  const isProduction =
+    forceProduction ??
+    (process.env.NODE_ENV === 'production' || process.argv.includes('--prod'));
   errorCount = 0;
   verifiedCount = 0;
   sampleCount = 0;

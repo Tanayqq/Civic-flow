@@ -3,6 +3,7 @@ export const API_BASE = '/api';
 export async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const defaultHeaders: Record<string, string> = {
     'Content-Type': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest', // Anti-CSRF protection header
   };
 
   const response = await fetch(`${API_BASE}${endpoint}`, {

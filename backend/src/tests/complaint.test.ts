@@ -51,6 +51,7 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
     const res = await request(app)
       .post('/api/complaints')
       .set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest')
       .send({
         categoryId: 'cat-pothole',
         description: 'Large deep pothole on main road causing hazard.',
@@ -75,6 +76,7 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
     const res1 = await request(app)
       .post('/api/complaints')
       .set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest')
       .set('Idempotency-Key', idempotencyKey)
       .send({
         categoryId: 'cat-pothole',
@@ -90,6 +92,7 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
     const res2 = await request(app)
       .post('/api/complaints')
       .set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest')
       .set('Idempotency-Key', idempotencyKey)
       .send({
         categoryId: 'cat-pothole',
@@ -108,6 +111,7 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
     const compRes = await request(app)
       .post('/api/complaints')
       .set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest')
       .send({
         categoryId: 'cat-pothole',
         description: 'Complaint for evidence testing',
@@ -120,6 +124,7 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
     const evRes = await request(app)
       .post('/api/evidence/init')
       .set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest')
       .send({
         complaintId,
         mimeType: 'image/jpeg',
@@ -146,6 +151,7 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
     const compRes = await request(app)
       .post('/api/complaints')
       .set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest')
       .send({
         categoryId: 'cat-pothole',
         description: 'Assisted filing test complaint',
@@ -158,7 +164,8 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
     // Prepare filing package
     const prepRes = await request(app)
       .post(`/api/complaints/${complaintId}/prepare`)
-      .set('Cookie', authCookie);
+      .set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest');
 
     expect(prepRes.status).toBe(200);
     expect(prepRes.body.data.complaint.status).toBe('READY_TO_FILE');
@@ -168,7 +175,8 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
     // Citizen marks filed
     const filedRes = await request(app)
       .post(`/api/complaints/${complaintId}/mark-filed`)
-      .set('Cookie', authCookie);
+      .set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest');
 
     expect(filedRes.status).toBe(200);
     expect(filedRes.body.data.complaint.status).toBe('FILED_BY_CITIZEN');
@@ -178,6 +186,7 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
     const refRes = await request(app)
       .post(`/api/complaints/${complaintId}/reference`)
       .set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest')
       .send({ reference: 'SHY-2026-98124' });
 
     expect(refRes.status).toBe(200);

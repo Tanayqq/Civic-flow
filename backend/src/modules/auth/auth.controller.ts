@@ -16,6 +16,16 @@ const registerSchema = z.object({
   }),
 });
 
+function getAuthCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: env.COOKIE_SECURE || env.NODE_ENV === 'production',
+    sameSite: env.COOKIE_SAME_SITE as 'lax' | 'strict' | 'none',
+    domain: env.COOKIE_DOMAIN || undefined,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  };
+}
+
 const loginSchema = z.object({
   email: z.string().email('Invalid email address'),
   password: z.string().min(1, 'Password is required'),
@@ -69,13 +79,8 @@ export async function register(req: Request, res: Response, next: NextFunction) 
       { expiresIn: '7d' }
     );
 
-    // Requirement (6): httpOnly cookie auth
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    // Configurable production cookie settings (Item 5)
+    res.cookie('token', token, getAuthCookieOptions());
 
     return res.status(201).json({
       success: true,
@@ -124,12 +129,8 @@ export async function login(req: Request, res: Response, next: NextFunction) {
       { expiresIn: '7d' }
     );
 
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    // Configurable production cookie settings (Item 5)
+    res.cookie('token', token, getAuthCookieOptions());
 
     return res.json({
       success: true,
@@ -152,7 +153,8 @@ export async function login(req: Request, res: Response, next: NextFunction) {
 }
 
 export async function logout(_req: Request, res: Response) {
-  res.clearCookie('token');
+  const { maxAge, ...clearOptions } = getAuthCookieOptions();
+  res.clearCookie('token', clearOptions);
   return res.json({
     success: true,
     data: { message: 'Logged out successfully.' },

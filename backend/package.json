@@ -10,12 +10,16 @@
     "test": "vitest run",
     "validate:seed": "tsx ../scripts/validate-seed-data.ts",
     "seed": "tsx src/infrastructure/seed-loader.ts",
+    "seed:prod": "tsx src/infrastructure/seed-loader.ts --prod",
     "ai:check": "tsx src/scripts/ai-check.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:deploy": "prisma migrate deploy"
+    "prisma:deploy": "prisma migrate deploy",
+    "migrate:prod": "prisma migrate deploy"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1143.0",
+    "@aws-sdk/s3-request-presigner": "^3.1143.0",
     "@prisma/client": "^5.22.0",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.6",

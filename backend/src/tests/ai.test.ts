@@ -4,7 +4,7 @@ import { app } from '../app';
 import { prisma } from '../infrastructure/db';
 import { aiService, ClassificationResultSchema, DraftResultSchema } from '../ai';
 
-describe('Nebius Token Factory & NVIDIA Nemotron AI Integration', () => {
+describe('Provider-Agnostic AI Integration', () => {
   let authCookie: string;
   let testUserId: string;
 
@@ -64,6 +64,7 @@ describe('Nebius Token Factory & NVIDIA Nemotron AI Integration', () => {
     const res = await request(app)
       .post('/api/complaints/analyze')
       .set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest')
       .send({
         text: 'Broken streetlight on 12th Main Road, dark street at night posing safety hazard.',
         location: 'Indiranagar, Bengaluru',

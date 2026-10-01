@@ -5,13 +5,18 @@ import { runValidation } from '../scripts/validate-seed-data';
 
 const SEED_DIR = path.resolve(__dirname, '../../../authority-data');
 
-export async function loadSeedData() {
-  console.log('--- Starting CivicFlow Authority Data Seed Loader ---');
+export async function loadSeedData(forceProduction?: boolean) {
+  const isProduction =
+    forceProduction ??
+    (process.env.NODE_ENV === 'production' || process.argv.includes('--prod'));
+  console.log(`--- Starting CivicFlow Authority Data Seed Loader (${isProduction ? 'PRODUCTION - strict guard active' : 'DEVELOPMENT'}) ---`);
 
-  // Step 1: Run Seed Validation
-  const isValid = runValidation();
+  // Step 1: Run Seed Validation (Production guard refuses SAMPLE records)
+  const isValid = runValidation(isProduction);
   if (!isValid) {
-    throw new Error('Seed validation failed. Aborting database seed.');
+    throw new Error(
+      'Seed validation failed. Production seed guard refuses SAMPLE records or invalid authority data. Aborting database seed.'
+    );
   }
 
   // Step 2: Ensure PostGIS extension exists

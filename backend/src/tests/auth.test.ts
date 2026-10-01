@@ -86,7 +86,8 @@ describe('Auth & DPDP Consent API', () => {
   it('supports deletion-ready account erasure via DELETE /api/me/data (Requirement 7)', async () => {
     const res = await request(app)
       .delete('/api/me/data')
-      .set('Cookie', authCookie);
+      .set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest');
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);

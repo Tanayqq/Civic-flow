@@ -1,24 +1,22 @@
 # CivicFlow India — Bengaluru Civic Redressal Engine
 
-> **Nebius x NVIDIA Global AI Hackathon** — *Track: Best Apps and Agents*  
 > **Pilot City**: Bengaluru, Karnataka (Greater Bengaluru Authority — GBA Area)  
 > **License**: [MIT](LICENSE)
 
-CivicFlow is an AI-powered municipal grievance intake and assisted-filing platform designed for Indian cities. It bridges the gap between citizens reporting local infrastructure breakdowns and the responsible municipal authorities (City Corporations, BWSSB, BESCOM) using **NVIDIA Nemotron** models running on the **Nebius Token Factory**.
+CivicFlow is an AI-powered municipal grievance intake and assisted-filing platform designed for Indian cities. It bridges the gap between citizens reporting local infrastructure breakdowns and the responsible municipal authorities (City Corporations, BWSSB, BESCOM) using provider-agnostic LLM orchestration.
 
 ---
 
-## 🚀 What's New During the Submission Period (Aug 26 – Oct 30, 2026)
+## 🚀 Key Features & Capabilities
 
-All development of CivicFlow India occurred during the hackathon submission window:
-- **NVIDIA Nemotron Integration via Nebius Token Factory**:
-  - Implemented dual-model AI orchestration inside `backend/src/ai/`:
-    - **Fast Classification & Severity**: Compact Nemotron model (`nvidia/nemotron-mini-4b-instruct`) parses complaint text, classifies issues into 5 municipal categories, and rates hazard severity (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`).
-    - **Multilingual Grievance Drafting**: Large Nemotron model (`nvidia/llama-3.1-nemotron-70b-instruct`) synthesizes structured, formal complaints in English plus regional languages (Kannada & Hindi) tailored for official Indian administrative bodies.
+- **Provider-Agnostic AI Grievance Intelligence**:
+  - Dual-model AI orchestration inside `backend/src/ai/`:
+    - **Fast Classification & Severity**: Compact fast model parses complaint text, classifies issues into 5 municipal categories, and rates hazard severity (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`).
+    - **Multilingual Grievance Drafting**: Capable drafting model synthesizes structured, formal complaints in English plus regional languages (Kannada & Hindi) tailored for official Indian administrative bodies.
 - **Data-Driven Bengaluru Authority Routing Engine**:
   - Point-in-polygon and rule-based routing for the 5 newly formed City Corporations under the Greater Bengaluru Authority (Central, North, South, East, West), plus overlapping utility service areas for BWSSB (water/sewerage) and BESCOM (electricity).
 - **Assisted-Filing (Manual Handoff) Workflow**:
-  - Generated pre-formatted submission packages for official grievance channels (Sahaaya 2.0 / 1533 helpline / BWSSB 1916) with one-click clipboard copying and citizen confirmation.
+  - Generates pre-formatted submission packages for official grievance channels (Sahaaya 2.0 / 1533 helpline / BWSSB 1916) with one-click clipboard copying and citizen confirmation.
 - **Nearby Duplicate Detection & Clustering**:
   - Geospatial deduplication to identify matching reports within 100 meters, reducing municipal backlog.
 - **DPDP Act 2023 Privacy-Compliant Foundation**:
@@ -28,17 +26,17 @@ All development of CivicFlow India occurred during the hackathon submission wind
 
 ---
 
-## 🧠 Where NVIDIA Nemotron & Nebius Token Factory Are Used
+## 🧠 AI Grievance Intelligence Layer
 
 All AI invocations are isolated within [`backend/src/ai/`](backend/src/ai/) adhering to a clean `AiProvider` interface:
 
 1. **Intake Classification & Severity Grading**:
    - **Endpoint**: `POST /api/complaints/analyze`
-   - **Model**: `nvidia/nemotron-mini-4b-instruct` (via Nebius Token Factory)
+   - **Model**: `MODEL_FAST` (configurable in `.env`)
    - **Role**: Parses citizen complaint text and metadata to determine category (`garbage_dumping`, `pothole_road_damage`, `water_leakage_sewage`, `streetlight_fault`, `open_manhole`), confidence score, and urgency rating.
 2. **Multilingual Formal Complaint Drafting**:
    - **Endpoint**: `POST /api/complaints/:id/prepare`
-   - **Model**: `nvidia/llama-3.1-nemotron-70b-instruct` (via Nebius Token Factory)
+   - **Model**: `MODEL_DRAFT` (configurable in `.env`)
    - **Role**: Converts raw citizen input into professional, actionable grievance summaries with required municipal identifiers in English and Kannada.
 
 ---
@@ -48,7 +46,7 @@ All AI invocations are isolated within [`backend/src/ai/`](backend/src/ai/) adhe
 ### Prerequisites
 - Node.js 20+ or 22+
 - Docker & Docker Compose (for PostgreSQL 16 + PostGIS)
-- Nebius Token Factory API Key (`NEBIUS_API_KEY`)
+- OpenAI-compatible AI API Key
 
 ### 1. Start Database Container
 ```bash
@@ -70,19 +68,11 @@ JWT_SECRET="your_secure_32_character_jwt_secret"
 FRONTEND_URL="http://localhost:5173"
 
 # Provider-Agnostic AI Layer (OpenAI SDK Compatible)
-# Development (Groq) or Submission (Nebius Token Factory / NVIDIA Nemotron):
 AI_BASE_URL="https://api.groq.com/openai/v1"
 AI_API_KEY="your_api_key_here"
 MODEL_FAST="llama-3.1-8b-instant"
 MODEL_DRAFT="llama-3.3-70b-versatile"
 MODEL_VISION="llama-3.2-11b-vision-preview"
-
-# For Nebius Token Factory with NVIDIA Nemotron:
-# AI_BASE_URL="https://api.tokenfactory.nebius.com/v1"
-# AI_API_KEY="your_nebius_token_factory_key"
-# MODEL_FAST="nvidia/Nemotron-3_5-Lightning"
-# MODEL_DRAFT="nvidia/nemotron-3-super-120b-a12b"
-# MODEL_VISION="nvidia/Nemotron-3-Nano-Omni"
 ```
 
 ### 3. Setup Database Schema & Seed Data
@@ -118,24 +108,60 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 
 ---
 
-## 🔄 Nebius Token Factory Swap Checklist
+## 🚀 Deployment (Vercel + Render + Hosted PostGIS + S3 Object Storage)
 
-Before final hackathon submission, verify the seamless switch to Nebius Token Factory with NVIDIA Nemotron:
+See [`docs/23_DEPLOYMENT.md`](docs/23_DEPLOYMENT.md) for full architectural guidelines and provider terms.
 
-1. **Switch Environment Configuration**:
-   - Set `AI_BASE_URL="https://api.tokenfactory.nebius.com/v1"`
-   - Set `AI_API_KEY` to your Nebius Token Factory access key.
-   - Set `MODEL_FAST="nvidia/Nemotron-3_5-Lightning"` and `MODEL_DRAFT="nvidia/nemotron-3-super-120b-a12b"`.
-2. **Execute Diagnostic Check**:
-   - Run `npm run ai:check` in `backend/` to verify Token Factory connection, model listing, classification, and drafting.
-3. **End-to-End Civic Category Verification**:
-   - Re-test all 5 civic issues (`garbage_dumping`, `pothole_road_damage`, `water_leakage_sewage`, `streetlight_fault`, `open_manhole`).
-   - Validate Kannada and Hindi draft summaries for accuracy and respectful official tone.
-4. **Clean Provider References**:
-   - Ensure all dev provider references are sanitized from user-facing documentation, comments, and demo text.
-   - Ensure Devpost, README, and demo video highlight NVIDIA Nemotron on Nebius Token Factory exclusively.
-5. **Log Developer Experience**:
-   - Record feedback on Token Factory latency, streaming stability, and developer ergonomics in `FEEDBACK.md`.
+### 1. Hosted PostGIS Database (Neon / Supabase)
+1. Provision a PostgreSQL 16 database.
+2. Enable PostGIS: `CREATE EXTENSION IF NOT EXISTS postgis;`
+3. Secure your `DATABASE_URL` (never commit or expose publicly).
+
+### 2. Backend Web Service (Render)
+- **Root Directory**: `backend`
+- **Build Command**: `npm ci && npm run prisma:generate && npm run build`
+- **Pre-Deploy / Migration Command**: `npm run migrate:prod`
+- **Start Command**: `npm start`
+- **Health Check Path**: `/health`
+- **Required Environment Variables**:
+  ```env
+  NODE_ENV="production"
+  DATABASE_URL="postgresql://user:password@host:5432/dbname?sslmode=require"
+  JWT_SECRET="generate_a_random_64_character_secret_string"
+  CORS_ORIGINS="https://civicflow.vercel.app,https://your-custom-domain.com"
+  COOKIE_SAME_SITE="none"
+  COOKIE_SECURE="true"
+  STORAGE_PROVIDER="s3"
+  S3_ENDPOINT="https://<account_id>.r2.cloudflarestorage.com"
+  S3_BUCKET_NAME="civicflow-evidence-production"
+  S3_REGION="auto"
+  S3_ACCESS_KEY_ID="your_s3_key_id"
+  S3_SECRET_ACCESS_KEY="your_s3_secret_key"
+  AI_BASE_URL="https://api.groq.com/openai/v1"
+  AI_API_KEY="your_production_ai_key"
+  MODEL_FAST="llama-3.1-8b-instant"
+  MODEL_DRAFT="llama-3.3-70b-versatile"
+  MODEL_VISION="llama-3.2-11b-vision-preview"
+  ```
+
+### 3. Production Authority Seeding
+Run one-time seed against production database (enforces strict verification status):
+```bash
+cd backend
+npm run validate:seed
+npm run seed:prod
+```
+*(The production seed guard strictly refuses any record marked `SAMPLE` to prevent unverified authority data in production).*
+
+### 4. Frontend Static App (Vercel)
+- **Root Directory**: `frontend`
+- **Framework Preset**: `Vite`
+- **Build Command**: `npm run build`
+- **Output Directory**: `dist`
+- **Environment Variable**:
+  ```env
+  VITE_API_BASE_URL="https://your-backend-app.onrender.com"
+  ```
 
 ---
 
