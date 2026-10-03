@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Navbar } from '../components/ui/Navbar';
+import { ServerWarmupNotice } from '../components/ui/ServerWarmupNotice';
 import { HomeView } from '../features/home/HomeView';
 import { CaptureView } from '../features/capture/CaptureView';
 import { ReviewView } from '../features/review/ReviewView';
@@ -13,19 +14,33 @@ import { api } from '../services/api';
 
 export const App: React.FC = () => {
   const [user, setUser] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [serverReady, setServerReady] = useState(false);
+  const [serverError, setServerError] = useState(false);
 
-  useEffect(() => {
-    api.getMe()
+  const runHealthCheck = () => {
+    setServerError(false);
+    api.checkHealth()
+      .then((isHealthy) => {
+        if (isHealthy) {
+          setServerReady(true);
+          setServerError(false);
+          return api.getMe();
+        } else {
+          setServerReady(false);
+          setServerError(true);
+          return null;
+        }
+      })
       .then((res) => {
-        if (res.data?.user) setUser(res.data.user);
+        if (res?.data?.user) setUser(res.data.user);
       })
       .catch(() => {
         setUser(null);
-      })
-      .finally(() => {
-        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    runHealthCheck();
   }, []);
 
   const handleLogout = async () => {
@@ -35,34 +50,74 @@ export const App: React.FC = () => {
     setUser(null);
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8F9FA] text-[#616161] text-sm">
-        Loading CivicFlow...
-      </div>
-    );
-  }
-
   return (
     <BrowserRouter>
       <div className="min-h-screen flex flex-col bg-[#F8F9FA]">
+        {/* Banner shown if server is waking up or failed to respond */}
+        {!serverReady && (
+          <ServerWarmupNotice
+            isBlocking={false}
+            isError={serverError}
+            onRetry={runHealthCheck}
+          />
+        )}
+
         <Navbar user={user} onLogout={handleLogout} />
 
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
           <Routes>
             <Route path="/" element={<HomeView />} />
-            <Route path="/capture" element={<CaptureView />} />
+            {/* Capture blocked until /health succeeds (Requirement 7) */}
+            <Route
+              path="/capture"
+              element={
+                !serverReady ? (
+                  <ServerWarmupNotice
+                    isBlocking={true}
+                    isError={serverError}
+                    onRetry={runHealthCheck}
+                  />
+                ) : (
+                  <CaptureView />
+                )
+              }
+            />
             <Route path="/review" element={<ReviewView />} />
             <Route path="/handoff/:id" element={<HandoffView />} />
             <Route path="/complaints/:id" element={<ComplaintDetailView />} />
             <Route path="/reports" element={<ReportsListView />} />
+            {/* Login blocked until /health succeeds (Requirement 7) */}
             <Route
               path="/login"
-              element={user ? <Navigate to="/" replace /> : <LoginView onLoginSuccess={setUser} />}
+              element={
+                !serverReady ? (
+                  <ServerWarmupNotice
+                    isBlocking={true}
+                    isError={serverError}
+                    onRetry={runHealthCheck}
+                  />
+                ) : user ? (
+                  <Navigate to="/" replace />
+                ) : (
+                  <LoginView onLoginSuccess={setUser} />
+                )
+              }
             />
             <Route
               path="/register"
-              element={user ? <Navigate to="/" replace /> : <RegisterView onRegisterSuccess={setUser} />}
+              element={
+                !serverReady ? (
+                  <ServerWarmupNotice
+                    isBlocking={true}
+                    isError={serverError}
+                    onRetry={runHealthCheck}
+                  />
+                ) : user ? (
+                  <Navigate to="/" replace />
+                ) : (
+                  <RegisterView onRegisterSuccess={setUser} />
+                )
+              }
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

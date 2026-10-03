@@ -8,10 +8,10 @@
     "department_id": "dept-swm-central",
     "priority": 1,
     "condition": "default",
-    "verification_status": "VERIFIED",
-    "source": "GBA Solid Waste Redressal Framework 2024",
+    "verification_status": "UNVERIFIED",
+    "source": "TODO: needs human verification (previously cited: GBA Solid Waste Redressal Framework 2024)",
     "verification_date": "2026-09-30",
-    "verified_by": "CivicFlow Core Team"
+    "verified_by": "TODO: human verifier"
   },
   {
     "rule_id": "rule-pothole-central",
@@ -22,10 +22,10 @@
     "department_id": "dept-roads-central",
     "priority": 1,
     "condition": "road_type != 'national_highway'",
-    "verification_status": "VERIFIED",
-    "source": "GBA Road Infrastructure Redressal Framework 2024",
+    "verification_status": "UNVERIFIED",
+    "source": "TODO: needs human verification (previously cited: GBA Road Infrastructure Redressal Framework 2024)",
     "verification_date": "2026-09-30",
-    "verified_by": "CivicFlow Core Team"
+    "verified_by": "TODO: human verifier"
   },
   {
     "rule_id": "rule-water-bwssb",
@@ -36,10 +36,10 @@
     "department_id": "dept-bwssb-water-sanitary",
     "priority": 1,
     "condition": "within_service_area",
-    "verification_status": "VERIFIED",
-    "source": "BWSSB Citizen Charter",
+    "verification_status": "UNVERIFIED",
+    "source": "TODO: needs human verification (previously cited: BWSSB Citizen Charter)",
     "verification_date": "2026-09-30",
-    "verified_by": "CivicFlow Core Team"
+    "verified_by": "TODO: human verifier"
   },
   {
     "rule_id": "rule-streetlight-bescom",
@@ -50,10 +50,10 @@
     "department_id": "dept-bescom-lighting-safety",
     "priority": 1,
     "condition": "within_service_area",
-    "verification_status": "VERIFIED",
-    "source": "BESCOM Street Lighting Operational Framework",
+    "verification_status": "UNVERIFIED",
+    "source": "TODO: needs human verification (previously cited: BESCOM Street Lighting Operational Framework)",
     "verification_date": "2026-09-30",
-    "verified_by": "CivicFlow Core Team"
+    "verified_by": "TODO: human verifier"
   },
   {
     "rule_id": "rule-manhole-bwssb",
@@ -64,9 +64,9 @@
     "department_id": "dept-bwssb-water-sanitary",
     "priority": 1,
     "condition": "within_service_area",
-    "verification_status": "VERIFIED",
-    "source": "BWSSB Citizen Charter",
+    "verification_status": "UNVERIFIED",
+    "source": "TODO: needs human verification (previously cited: BWSSB Citizen Charter)",
     "verification_date": "2026-09-30",
-    "verified_by": "CivicFlow Core Team"
+    "verified_by": "TODO: human verifier"
   }
 ]

@@ -1,17 +1,45 @@
 import { z } from 'zod';
 import dotenv from 'dotenv';
 import path from 'path';
+import fs from 'fs';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
+// Read known sample secrets from .env.example to forbid them in production
+function getDisallowedSampleSecrets(): string[] {
+  const disallowed = new Set<string>([
+    'civicflow_development_secret_key_at_least_32_characters',
+    'generate_a_random_64_character_secret_string',
+    'your_secure_32_character_jwt_secret',
+    'c8f1e94a8b7d6205e3f1b4a9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9',
+  ]);
+
+  try {
+    const envExamplePath = path.resolve(__dirname, '../../.env.example');
+    if (fs.existsSync(envExamplePath)) {
+      const content = fs.readFileSync(envExamplePath, 'utf8');
+      const jwtMatch = content.match(/JWT_SECRET="?([^"\n]+)"?/);
+      if (jwtMatch && jwtMatch[1]) {
+        disallowed.add(jwtMatch[1].trim());
+      }
+    }
+  } catch {
+    // If .env.example cannot be read, fallback to hardcoded list
+  }
+
+  return Array.from(disallowed);
+}
+
 export const envSchema = z
   .object({
-    DATABASE_URL: z.string().url('DATABASE_URL must be a valid PostgreSQL connection string'),
-    PORT: z
-      .string()
-      .default('4000')
-      .transform((val) => parseInt(val, 10)),
+    DATABASE_URL: z.string().url('DATABASE_URL must be a valid PostgreSQL connection string (pooled or direct)'),
+    DIRECT_URL: z.string().url('DIRECT_URL must be a valid direct PostgreSQL connection string').optional(),
+    PORT: z.string().optional(),
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    STAGING: z
+      .string()
+      .default('false')
+      .transform((val) => val === 'true'),
     JWT_SECRET: z
       .string()
       .min(32, 'JWT_SECRET must be at least 32 characters long for cryptographic security'),
@@ -56,7 +84,28 @@ export const envSchema = z
     MODEL_VISION: z.string().default('llama-3.2-11b-vision-preview'),
   })
   .superRefine((data, ctx) => {
-    // 1. If STORAGE_PROVIDER is 's3', validate S3 parameters
+    const isProduction = data.NODE_ENV === 'production';
+
+    // 0. In production, PORT is required (Render sets it automatically)
+    if (isProduction && (!data.PORT || data.PORT.trim() === '')) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['PORT'],
+        message: 'PORT environment variable is required in production (Render sets this automatically)',
+      });
+    }
+
+    // 1. In production, refuse STORAGE_PROVIDER=local (Render disk is ephemeral)
+    if (isProduction && data.STORAGE_PROVIDER === 'local') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['STORAGE_PROVIDER'],
+        message:
+          "In production, STORAGE_PROVIDER cannot be 'local' (host disk is ephemeral). Set STORAGE_PROVIDER='s3' and configure S3_ENDPOINT, S3_BUCKET_NAME, S3_REGION, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY.",
+      });
+    }
+
+    // 2. Validate S3 parameters if STORAGE_PROVIDER is 's3'
     if (data.STORAGE_PROVIDER === 's3') {
       if (!data.S3_BUCKET_NAME || data.S3_BUCKET_NAME.trim() === '') {
         ctx.addIssue({
@@ -81,7 +130,66 @@ export const envSchema = z
       }
     }
 
-    // 2. Browser cookie security validation: SameSite=None requires Secure=true
+    // 3. In production, validate CORS_ORIGINS
+    if (isProduction) {
+      if (!data.CORS_ORIGINS || data.CORS_ORIGINS.length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['CORS_ORIGINS'],
+          message: 'In production, CORS_ORIGINS must not be empty.',
+        });
+      } else {
+        const nonLocalOrigins = data.CORS_ORIGINS.filter(
+          (origin) => !origin.includes('localhost') && !origin.includes('127.0.0.1')
+        );
+
+        if (nonLocalOrigins.length === 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['CORS_ORIGINS'],
+            message: 'In production, CORS_ORIGINS cannot contain only localhost or 127.0.0.1 origins.',
+          });
+        }
+
+        for (const origin of data.CORS_ORIGINS) {
+          if (!origin.startsWith('https://')) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ['CORS_ORIGINS'],
+              message: `In production, CORS origin '${origin}' must use the https:// protocol.`,
+            });
+          }
+          if (origin.endsWith('/')) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ['CORS_ORIGINS'],
+              message: `In production, CORS origin '${origin}' must not have a trailing slash.`,
+            });
+          }
+          if (origin.includes('*')) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ['CORS_ORIGINS'],
+              message: `In production, CORS origin '${origin}' must not contain wildcards (*).`,
+            });
+          }
+        }
+      }
+    }
+
+    // 4. In production, check JWT_SECRET
+    if (isProduction) {
+      const disallowed = getDisallowedSampleSecrets();
+      if (disallowed.includes(data.JWT_SECRET)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['JWT_SECRET'],
+          message: 'In production, JWT_SECRET cannot equal a default development or .env.example placeholder value.',
+        });
+      }
+    }
+
+    // 5. Browser cookie security validation: SameSite=None requires Secure=true
     if (data.COOKIE_SAME_SITE === 'none' && !data.COOKIE_SECURE && data.NODE_ENV !== 'test') {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -90,18 +198,11 @@ export const envSchema = z
           'COOKIE_SECURE must be true when COOKIE_SAME_SITE is "none" (modern browsers reject SameSite=None without Secure)',
       });
     }
-
-    // 3. In production, prevent default sample JWT_SECRET
-    if (data.NODE_ENV === 'production') {
-      if (data.JWT_SECRET === 'civicflow_development_secret_key_at_least_32_characters') {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['JWT_SECRET'],
-          message: 'Cannot use default development JWT_SECRET in production environment',
-        });
-      }
-    }
-  });
+  })
+  .transform((data) => ({
+    ...data,
+    PORT: data.PORT ? parseInt(data.PORT, 10) : 4000,
+  }));
 
 const parsedEnv = envSchema.safeParse(process.env);
 

@@ -1,96 +1,143 @@
-# Deployment Guide (Vercel + Render + hosted PostGIS + object storage)
+# Deployment Guide (Vercel + Render + Neon PostGIS + S3 Object Storage)
 
-Status: recommended setup. Items marked **VERIFY** depend on provider terms that change — check the provider's current pricing/docs page before relying on them. Use the exact variable and script names from `backend/.env.example` and each `package.json`; the names below are placeholders.
+Status: Production Reference Architecture. All pre-deploy code changes, production config guards, secret hygiene scanners, and seed mode guards are implemented and tested.
 
-## Architecture
-Browser → Vercel (frontend, static) → Render web service (Express API) → hosted Postgres with PostGIS (Neon or Supabase) + S3-compatible object storage (Cloudflare R2 / Supabase Storage / S3) + AI provider (Nebius, OpenAI-compatible).
+---
 
-## Why this split
-- Vercel suits a static Vite build; Express is a long-running server and fits Render better than serverless.
-- Render free Postgres expires (documented as 30 days, with a grace period; some sources say 90 — **VERIFY**). Do not keep real data there.
-- Container disks are ephemeral: uploaded evidence must go to object storage, not local disk.
+## 1. Architecture Overview
+```
+[Browser / Mobile]
+       │
+       ▼
+ [Vercel (Frontend)] ─── HTTPS / Cross-Site Cookie ───► [Render Web Service (Express API)]
+                                                               │
+                       ┌───────────────────────────────────────┴───────────────────────────┐
+                       ▼                                                                   ▼
+       [Neon Serverless PostgreSQL 16]                                        [S3-Compatible Object Storage]
+       • PostGIS Spatial Extension Enabled                                     • Cloudflare R2 / AWS S3
+       • DATABASE_URL (Port 6543, Pooled)                                      • Private bucket (civicflow-evidence)
+       • DIRECT_URL (Port 5432, Unpooled Migrations)                           • Time-limited signed URLs
+```
 
-## Pre-deploy code changes (ask Antigravity)
-1. Add an S3-compatible `StorageProvider` (private bucket, signed URLs, size/type limits). Keep `LocalStorageProvider` for local dev only.
-2. Read all config from environment variables; validate them at startup (fail fast with clear errors).
-3. Add `GET /health` (no auth, no DB heavy work) for uptime checks.
-4. Configure CORS with exact allowed origins from an env var; no wildcard with credentials.
-5. Cookies: if frontend and API are on different sites, use `SameSite=None; Secure` httpOnly cookies. Simpler: use one custom domain (app.* and api.*) or proxy `/api` through Vercel rewrites.
-6. Trust the proxy (`app.set('trust proxy', 1)`) so rate limiting sees real client IPs.
-7. Ensure `prisma migrate deploy` (not `migrate dev`) is used in deployment.
-8. Separate seed modes: production seed must refuse `verification_status: SAMPLE` records (see validate-seed).
+---
 
-## Step-by-step
+## 2. Environment Variables Specification
 
-### 1. Database (Neon or Supabase)
-- Create a project in a region near your users (India/Singapore if available — **VERIFY**).
-- Enable the PostGIS extension (`CREATE EXTENSION IF NOT EXISTS postgis;`). **VERIFY** it is available on your plan.
-- Copy the connection string (use the pooled and direct URLs as your ORM requires — **VERIFY** Prisma guidance for your provider).
-- Never commit the connection string.
+Every variable is strictly declared in `backend/src/config/env.ts` and templated in `backend/.env.example`.
 
-### 2. Object storage
-- Create a private bucket; note endpoint, bucket name, access key, secret (**VERIFY** free limits and egress pricing).
-- Set a CORS rule only if the browser uploads directly via signed URLs.
-- Set a lifecycle/retention rule matching docs/13.
+| Variable Name | Required in Prod? | Is Secret? | Description / Allowed Values |
+| :--- | :--- | :--- | :--- |
+| `DATABASE_URL` | **Yes** | **YES** | Pooled PostgreSQL connection string (`?sslmode=require`). |
+| `DIRECT_URL` | Optional | **YES** | Direct unpooled PostgreSQL connection string for migrations (`?sslmode=require`). |
+| `PORT` | **Yes** | No | Server port. In production, Render injects `process.env.PORT` automatically. (Default: `4000` in dev). |
+| `NODE_ENV` | **Yes** | No | Runtime mode: `production` \| `development` \| `test`. |
+| `STAGING` | No | No | Must be set to `"true"` when running staging seeds (`seed:staging`). |
+| `JWT_SECRET` | **Yes** | **YES** | Cryptographic session signing key (min 32 chars). Run `npm run gen:secret` to generate a random 48-byte key. Default dev values are rejected in production. |
+| `FRONTEND_URL` | **Yes** | No | Frontend origin URL (e.g. `https://<your-vercel-url>`). |
+| `CORS_ORIGINS` | **Yes** | No | Comma-separated allowed origins (e.g. `https://<your-vercel-url>`). In production, must use `https://`, no wildcards (`*`), no trailing slashes, cannot contain only localhost. |
+| `COOKIE_SAME_SITE` | **Yes** | No | Cookie SameSite policy: `none` \| `lax` \| `strict`. In cross-domain deployments (Vercel + Render), use `none`. |
+| `COOKIE_SECURE` | **Yes** | No | Boolean flag (`true` \| `false`). Required to be `true` when `COOKIE_SAME_SITE=none`. |
+| `COOKIE_DOMAIN` | Optional | No | Optional cookie domain (e.g. `.civicflow.in` when using custom subdomains). |
+| `STORAGE_PROVIDER` | **Yes** | No | `s3` (mandatory in production; `local` is rejected because Render disk is ephemeral). |
+| `S3_ENDPOINT` | **Yes** (if S3) | No | S3 / Cloudflare R2 endpoint URL. |
+| `S3_BUCKET_NAME` | **Yes** (if S3) | No | Bucket name (e.g. `civicflow-evidence-production`). |
+| `S3_REGION` | **Yes** (if S3) | No | Region (e.g. `auto` for Cloudflare R2, `ap-south-1` for AWS). |
+| `S3_ACCESS_KEY_ID` | **Yes** (if S3) | **YES** | Object storage access key ID. |
+| `S3_SECRET_ACCESS_KEY` | **Yes** (if S3) | **YES** | Object storage secret key. |
+| `S3_FORCE_PATH_STYLE`| Optional | No | `false` for AWS/R2, `true` for MinIO/custom. |
+| `AI_BASE_URL` | Optional | No | AI API base URL (Default: `https://api.groq.com/openai/v1`). |
+| `AI_API_KEY` | **Yes** (for AI) | **YES** | API key for AI classification and complaint drafting. |
+| `MODEL_FAST` | Optional | No | Compact model for issue classification (Default: `llama-3.1-8b-instant`). |
+| `MODEL_DRAFT` | Optional | No | Capable model for formal drafting (Default: `llama-3.3-70b-versatile`). |
+| `MODEL_VISION` | Optional | No | Vision model for photo analysis (Default: `llama-3.2-11b-vision-preview`). |
 
-### 3. Backend on Render
-- New → Web Service → connect the GitHub repo; root directory `backend`.
-- Build command (confirm script names): `npm ci && npx prisma generate && npm run build`
-- Pre-deploy/migration command: `npx prisma migrate deploy`
-- Start command (confirm): `npm start`
-- Add environment variables in the Render dashboard (never in the repo):
-  - `NODE_ENV=production`
-  - `DATABASE_URL`
-  - `JWT_SECRET` (long random value; different from dev)
-  - `CORS_ORIGINS` (your Vercel URL / custom domain)
-  - `COOKIE_SETTINGS` as implemented (SameSite/Secure/domain)
-  - Storage: bucket, endpoint, access key, secret
-  - AI: `AI_BASE_URL`, `AI_API_KEY`, and the three model IDs (use the names in `.env.example`)
-- Health check path: `/health`.
-- Free plan spins down after ~15 minutes and takes ~1 minute to wake; for demos/judging use a paid Starter instance or an uptime monitor pinging `/health` every ~10 minutes (**VERIFY** current Render free-tier behaviour and monthly instance-hour limits).
+---
 
-### 4. Seed and validate
-- Run `npm run validate:seed` locally and in CI first.
-- Run the seed once against the hosted database (one-off job or locally with the production `DATABASE_URL`, then remove the URL from your shell history/env).
-- Do not seed SAMPLE records into a production database.
+## 3. Database: Neon Serverless Postgres with PostGIS
 
-### 5. Frontend on Vercel
-- Import the repo; root directory `frontend`; framework preset Vite.
-- Env var: `VITE_API_BASE_URL` (Render URL or api.* domain). Only put non-secret values in `VITE_*` variables — they are public.
-- If using rewrites for `/api`, add them in `vercel.json` and keep CORS/cookies consistent.
-- Add the Vercel domain to the backend's `CORS_ORIGINS`.
+### Connection Strings & SSL Requirement
+- Both connection strings **must include `?sslmode=require`** to prevent plaintext database communication.
+- **Pooled Connection (`DATABASE_URL`)**:
+  - Connects via connection pooling (e.g. Neon host with `-pooler` suffix such as `ep-xyz-pooler.region.neon.tech`).
+  - Used by the Prisma client runtime for all incoming application queries to handle connection spikes.
+- **Direct Connection (`DIRECT_URL`)**:
+  - Connects directly to PostgreSQL (e.g. Neon host without `-pooler` such as `ep-xyz.region.neon.tech`).
+  - Configured in `prisma/schema.prisma` datasource `directUrl = env("DIRECT_URL")`.
+  - Required for running schema migrations (`prisma migrate deploy` / `prisma db push`) because connection poolers do not support transaction-level migration locks.
 
-### 6. Domain and HTTPS
-- Both platforms provide HTTPS by default. Camera and GPS require it.
-- Optional: buy/use a domain; set `app.` → Vercel, `api.` → Render.
+### PostGIS Extension Verification
+PostGIS must be enabled before running migrations:
+```sql
+CREATE EXTENSION IF NOT EXISTS postgis;
+```
+The server checks `SELECT PostGIS_Version();` on startup and fails fast with a clear error if PostGIS is missing.
 
-## Post-deploy checklist
-- [ ] `/health` returns OK; API logs show no startup errors
-- [ ] Register/login works from the deployed frontend (cookies accepted)
-- [ ] Categories load in English and Kannada
-- [ ] Camera + GPS work on a real Android phone and an iPhone over HTTPS
-- [ ] Evidence upload lands in the private bucket (not local disk); signed URL works and expires
-- [ ] AI analyze endpoint works; rate limiter active; provider spending limit/alerts set
-- [ ] Handoff screen never shows SUBMITTED in assisted mode
-- [ ] No `.env` or secrets in git (`git ls-files | grep -i env`; scan for keys)
-- [ ] Database backups/export tested (**VERIFY** provider backup policy)
-- [ ] CI green (PostGIS service container, validate-seed, tests)
-- [ ] Privacy notice and consent text live; deletion path documented (docs/13)
+---
 
-## Secrets and access hygiene
-- Keep secrets only in provider dashboards; rotate any key that was ever pasted into chat, logs or a commit.
-- Use a fine-grained GitHub token limited to this repo (Contents + Workflows), short expiry, or SSH/credential manager.
-- Enable 2FA on GitHub, Vercel, Render, database, storage and AI accounts.
-- Set budget alerts/limits on the AI provider and storage.
+## 4. Seeding Rules: Production vs Staging
 
-## Costs to watch
-AI calls per complaint, storage and egress for photos/video, database size, Render always-on instance. Track cost per complaint before opening to the public.
+CivicFlow enforces strict data provenance guards (`AGENTS.md`):
 
-## Rollback
-Keep the previous deployment available (Vercel and Render both keep deploy history — **VERIFY**). Take a database backup before any migration; migrations should be forward-only and tested on a copy first.
+| Script | Allowed Records | Guards & Restrictions |
+| :--- | :--- | :--- |
+| `npm run seed` | `VERIFIED` + `SAMPLE` | Development only. |
+| `npm run seed:staging` | `VERIFIED` + `SAMPLE` | Allowed for staging testing, but **refuses to run** if `NODE_ENV=production` or if `STAGING=true` / `--staging` flag is omitted. |
+| `npm run seed:prod` | `VERIFIED` only | Production deployment script. **Strictly refuses** to seed any record with `verification_status: SAMPLE` (e.g. unverified wards or boundary geometries). |
 
-## When to move off this stack
-Consider Railway or a small VPS if you want backend, DB and storage in one place; revisit hosting region and compliance needs before a wide launch (docs/13, docs/21).
+---
 
-## Antigravity prompt
-"Read docs/23_DEPLOYMENT.md. Implement the pre-deploy code changes (S3-compatible StorageProvider, env validation, /health, CORS from env, cookie settings, trust proxy, migrate deploy script, production seed guard). Add deployment scripts and a README section with exact commands. Do not add real secrets. Run all tests and report."
+## 5. Cookie Architecture & Custom Domain Recommendation
+
+### Cross-Site Setup (Default: `vercel.app` + `onrender.com`)
+- Frontend and backend live on separate domains.
+- Requires:
+  ```env
+  COOKIE_SAME_SITE="none"
+  COOKIE_SECURE="true"
+  ```
+- Startup validator fails fast if `COOKIE_SAME_SITE=none` is set without `COOKIE_SECURE=true`.
+
+### Preferred Setup for iOS / Safari: Custom Domain (`app.` and `api.`)
+- Apple's Safari Intelligent Tracking Prevention (ITP) occasionally blocks third-party cross-site cookies between unrelated domains (`vercel.app` and `onrender.com`).
+- **Recommendation**: Set up a custom domain (e.g. `civicflow.in`):
+  - Frontend: `app.civicflow.in` (Vercel)
+  - Backend: `api.civicflow.in` (Render)
+  - Configure:
+    ```env
+    COOKIE_SAME_SITE="lax"
+    COOKIE_SECURE="true"
+    COOKIE_DOMAIN=".civicflow.in"
+    ```
+- This treats cookies as first-party across all browsers with 100% reliability.
+
+---
+
+## 6. Frontend Server Warm-up Handling
+
+Render's free tier spins down instances after 15 minutes of inactivity. When a request arrives, the container boots in ~30–60 seconds.
+- On frontend load, `api.checkHealth()` queries `GET /health` with exponential retries and timeouts.
+- While waiting, the frontend displays:
+  - English: *"Waking up the server, this can take up to a minute..."*
+  - Kannada: *"ಸರ್ವರ್ ಅನ್ನು ಎಚ್ಚರಗೊಳಿಸಲಾಗುತ್ತಿದೆ, ಇದಕ್ಕೆ ಒಂದು ನಿಮಿಷದವರೆಗೆ ತೆಗೆದುಕೊಳ್ಳಬಹುದು..."*
+- Routes for **login** and **evidence capture** are actively blocked by `<ServerWarmupNotice isBlocking={true} />` until `/health` returns `{ status: "ok" }`, preventing citizen requests from dropping into a cold-start black hole.
+
+---
+
+## 7. Container Portability & Host-Switch Checklist
+
+CivicFlow backend is 100% portable and does not rely on any Render-specific APIs or features. It includes a multi-stage `backend/Dockerfile` running as non-root user `node`.
+
+### Switching from Render to Fly.io, Railway, AWS ECS, or a VPS:
+1. **Container Image**:
+   Build the existing Dockerfile:
+   ```bash
+   docker build -t civicflow-backend ./backend
+   ```
+2. **Environment Variables**:
+   Export the exact same environment variables listed in Section 2 into the new platform's secret manager.
+3. **Database & Storage**:
+   Keep the same Neon connection string and S3/R2 bucket credentials.
+4. **Update CORS & DNS**:
+   Update `CORS_ORIGINS` in backend config and update `VITE_API_BASE_URL` in Vercel to point to your new host URL.
+5. **No Code Changes**:
+   Zero application code changes required.

@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 interface BaseRecord {
-  verification_status?: 'SAMPLE' | 'VERIFIED';
+  verification_status?: 'SAMPLE' | 'VERIFIED' | 'UNVERIFIED';
   source?: string;
   verification_date?: string;
   source_date?: string;
@@ -14,6 +14,7 @@ const SEED_DIR = path.resolve(__dirname, '../../../authority-data');
 
 let errorCount = 0;
 let verifiedCount = 0;
+let unverifiedCount = 0;
 let sampleCount = 0;
 
 function logError(file: string, id: string, message: string) {
@@ -21,31 +22,139 @@ function logError(file: string, id: string, message: string) {
   errorCount++;
 }
 
-function validateRecord(file: string, record: BaseRecord, idField: string, isProduction: boolean) {
+const DISALLOWED_VERIFIERS = [
+  'civicflow core team',
+  'civicflow',
+  'system',
+  'ai',
+  'antigravity',
+  'unknown',
+  'admin',
+  'test',
+  'core team',
+];
+
+export function isPersonalName(name: string): boolean {
+  if (!name || typeof name !== 'string') return false;
+  const trimmed = name.trim();
+  const lower = trimmed.toLowerCase();
+
+  // Reject starting with TODO
+  if (lower.startsWith('todo')) return false;
+
+  // Reject disallowed organizational, AI, or system identifiers
+  for (const disallowed of DISALLOWED_VERIFIERS) {
+    if (lower === disallowed || lower.includes(disallowed)) {
+      return false;
+    }
+  }
+
+  // Personal name must contain only letters, dots, hyphens, or spaces, and be at least 2 characters
+  if (!/^[a-zA-Z\s.-]{2,}$/.test(trimmed)) {
+    return false;
+  }
+
+  return true;
+}
+
+export function checkRecordErrors(
+  file: string,
+  record: BaseRecord,
+  idField: string,
+  isProduction: boolean
+): string[] {
+  const errors: string[] = [];
+
+  if (!record.verification_status || !['SAMPLE', 'VERIFIED', 'UNVERIFIED'].includes(record.verification_status)) {
+    errors.push(
+      `Missing or invalid verification_status. Expected 'SAMPLE', 'VERIFIED', or 'UNVERIFIED', got '${record.verification_status}'`
+    );
+    return errors;
+  }
+
+  if (record.verification_status === 'SAMPLE') {
+    if (isProduction) {
+      errors.push(`Production failure: Record marked as 'SAMPLE' is not permitted in production`);
+    }
+  } else if (record.verification_status === 'UNVERIFIED') {
+    if (isProduction) {
+      errors.push(`Production failure: Record marked as 'UNVERIFIED' is not permitted in production`);
+    }
+  } else if (record.verification_status === 'VERIFIED') {
+    // Strict validation for VERIFIED records:
+    // 1. verified_by must be a personal human name
+    if (!record.verified_by || !isPersonalName(record.verified_by)) {
+      errors.push(
+        `Invalid verified_by for VERIFIED record: must be a personal human name (rejected: '${record.verified_by}')`
+      );
+    }
+
+    // 2. source must be an https URL
+    if (!record.source || typeof record.source !== 'string' || !record.source.startsWith('https://')) {
+      errors.push(
+        `Invalid source for VERIFIED record: must be a valid https:// URL, got '${record.source}'`
+      );
+    } else {
+      try {
+        const parsed = new URL(record.source);
+        if (parsed.protocol !== 'https:') {
+          errors.push(`Invalid source protocol for VERIFIED record: must be https://, got '${record.source}'`);
+        }
+      } catch {
+        errors.push(`Invalid source URL format for VERIFIED record: '${record.source}'`);
+      }
+    }
+
+    // 3. official_website must be a valid https:// URL if the model defines it
+    if ('official_website' in record) {
+      if (!record.official_website || typeof record.official_website !== 'string' || !record.official_website.startsWith('https://')) {
+        errors.push(`Invalid or missing official_website for VERIFIED record: must be a valid https:// URL`);
+      }
+    }
+
+    // 4. verification_date must be a valid date in the past
+    const dateVal = record.verification_date || record.source_date;
+    if (!dateVal || !/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
+      errors.push(`Invalid or missing date ('${dateVal}') for VERIFIED record. Expected YYYY-MM-DD format`);
+    } else {
+      const parsedDate = new Date(dateVal + 'T00:00:00Z');
+      if (isNaN(parsedDate.getTime())) {
+        errors.push(`Invalid calendar date ('${dateVal}') for VERIFIED record`);
+      } else {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        if (dateVal > todayStr) {
+          errors.push(`verification_date ('${dateVal}') cannot be in the future for VERIFIED record`);
+        }
+      }
+    }
+  }
+
+  // Common checks for all records (including UNVERIFIED & SAMPLE):
+  if (!record.source || typeof record.source !== 'string' || record.source.trim().length === 0) {
+    errors.push(`Missing or empty source`);
+  }
+
+  if (!record.verified_by || typeof record.verified_by !== 'string' || record.verified_by.trim().length === 0) {
+    errors.push(`Missing or empty verified_by`);
+  }
+
+  return errors;
+}
+
+export function validateRecord(file: string, record: BaseRecord, idField: string, isProduction: boolean) {
   const id = record[idField] || 'UNKNOWN_ID';
 
-  if (!record.verification_status || !['SAMPLE', 'VERIFIED'].includes(record.verification_status)) {
-    logError(file, id, `Missing or invalid verification_status. Expected 'SAMPLE' or 'VERIFIED', got '${record.verification_status}'`);
-  } else if (record.verification_status === 'SAMPLE') {
+  if (record.verification_status === 'SAMPLE') {
     sampleCount++;
-    if (isProduction) {
-      logError(file, id, `Production failure: Record marked as 'SAMPLE' is not permitted in production`);
-    }
+  } else if (record.verification_status === 'UNVERIFIED') {
+    unverifiedCount++;
   } else if (record.verification_status === 'VERIFIED') {
     verifiedCount++;
   }
 
-  if (!record.source || typeof record.source !== 'string' || record.source.trim().length === 0) {
-    logError(file, id, `Missing or empty source`);
-  }
-
-  const dateVal = record.verification_date || record.source_date;
-  if (!dateVal || !/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
-    logError(file, id, `Invalid or missing date ('${dateVal}'). Expected YYYY-MM-DD format`);
-  }
-
-  if (!record.verified_by || typeof record.verified_by !== 'string' || record.verified_by.trim().length === 0) {
-    logError(file, id, `Missing or empty verified_by`);
+  const errors = checkRecordErrors(file, record, idField, isProduction);
+  for (const err of errors) {
+    logError(file, id, err);
   }
 }
 
@@ -55,10 +164,13 @@ export function runValidation(forceProduction?: boolean): boolean {
     (process.env.NODE_ENV === 'production' || process.argv.includes('--prod'));
   errorCount = 0;
   verifiedCount = 0;
+  unverifiedCount = 0;
   sampleCount = 0;
 
   console.log(`Starting authority seed validation in ${SEED_DIR}...`);
-  console.log(`Environment mode: ${isProduction ? 'PRODUCTION (strict, no SAMPLE allowed)' : 'DEVELOPMENT/TEST'}`);
+  console.log(
+    `Environment mode: ${isProduction ? 'PRODUCTION (strict, no UNVERIFIED or SAMPLE allowed)' : 'DEVELOPMENT/TEST'}`
+  );
 
   // 1. Load JSON seed files
   const states: any[] = JSON.parse(fs.readFileSync(path.join(SEED_DIR, 'states.json'), 'utf8'));
@@ -155,7 +267,9 @@ export function runValidation(forceProduction?: boolean): boolean {
     });
   }
 
-  console.log(`Validation Complete: ${verifiedCount} VERIFIED records, ${sampleCount} SAMPLE records.`);
+  console.log(
+    `Validation Complete: ${verifiedCount} VERIFIED records, ${unverifiedCount} UNVERIFIED records, ${sampleCount} SAMPLE records.`
+  );
   if (errorCount > 0) {
     console.error(`Seed validation FAILED with ${errorCount} error(s).`);
     return false;

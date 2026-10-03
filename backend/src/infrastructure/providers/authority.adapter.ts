@@ -7,6 +7,12 @@ export interface HandoffPackage {
   authorityName: string;
   channelName: string;
   channelEndpoint: string;
+  channelUrl?: string | null;
+  channelVerified?: boolean;
+  phoneChannel?: {
+    endpoint_ref: string;
+    verification_status: string;
+  } | null;
   instructions: string[];
   preparedTextToCopy: string;
 }
@@ -29,18 +35,31 @@ Location: ${complaint.location_address || `Lat ${complaint.location_lat}, Lng ${
 Ward: ${complaint.ward?.name || 'Selected by citizen'}
 Reported via: CivicFlow (Bengaluru Pilot)`;
 
+    const isVerified = channel?.verification_status === 'VERIFIED';
+    const hasUrl = typeof channel?.endpoint_ref === 'string' && /^https?:\/\//i.test(channel.endpoint_ref);
+    const verifiedUrl = isVerified && hasUrl ? channel.endpoint_ref : null;
+
+    let step2 = '2. Open the Namma Bengaluru (Sahaaya 2.0) app';
+    if (verifiedUrl) {
+      step2 = `2. Open the official channel: ${verifiedUrl}`;
+    } else if (channel?.method === 'phone' && channel?.endpoint_ref?.startsWith('tel:')) {
+      step2 = `2. Call the official helpline: ${channel.endpoint_ref}`;
+    }
+
     return {
       complaintId: complaint.id,
       civicflowId: complaint.civicflow_id,
       category: complaint.category?.name_en || complaint.category_id,
       description: complaint.description,
       locationAddress: complaint.location_address,
-      authorityName: channel.authority?.name || 'Responsible Civic Authority',
-      channelName: channel.method === 'phone' ? 'Helpline' : 'Official Portal / App (Sahaaya 2.0)',
-      channelEndpoint: channel.endpoint_ref,
+      authorityName: channel?.authority?.name || 'Responsible Civic Authority',
+      channelName: channel?.method === 'phone' ? 'Helpline' : 'Namma Bengaluru (Sahaaya 2.0) app',
+      channelEndpoint: verifiedUrl || (channel?.method === 'phone' ? channel.endpoint_ref : ''),
+      channelUrl: verifiedUrl,
+      channelVerified: isVerified,
       instructions: [
         '1. Copy the formatted summary text below.',
-        `2. Open the official channel: ${channel.endpoint_ref}`,
+        step2,
         '3. Paste the summary and submit your complaint.',
         '4. Note your official Grievance/Reference ID and confirm here.'
       ],

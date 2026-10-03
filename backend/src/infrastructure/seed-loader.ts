@@ -5,17 +5,37 @@ import { runValidation } from '../scripts/validate-seed-data';
 
 const SEED_DIR = path.resolve(__dirname, '../../../authority-data');
 
-export async function loadSeedData(forceProduction?: boolean) {
-  const isProduction =
-    forceProduction ??
-    (process.env.NODE_ENV === 'production' || process.argv.includes('--prod'));
-  console.log(`--- Starting CivicFlow Authority Data Seed Loader (${isProduction ? 'PRODUCTION - strict guard active' : 'DEVELOPMENT'}) ---`);
+export type SeedMode = 'dev' | 'prod' | 'staging';
 
-  // Step 1: Run Seed Validation (Production guard refuses SAMPLE records)
-  const isValid = runValidation(isProduction);
+export async function loadSeedData(modeParam?: SeedMode) {
+  const isProdArg = process.argv.includes('--prod');
+  const isStagingArg = process.argv.includes('--staging');
+
+  let mode: SeedMode = modeParam || (isProdArg ? 'prod' : isStagingArg ? 'staging' : (process.env.NODE_ENV === 'production' ? 'prod' : 'dev'));
+
+  if (mode === 'staging') {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error(
+        'Refusing to run seed:staging in NODE_ENV=production. Staging seeds with non-verified records are strictly forbidden in production.'
+      );
+    }
+    const isStagingFlagSet = process.env.STAGING === 'true' || isStagingArg;
+    if (!isStagingFlagSet) {
+      throw new Error('Refusing to run seed:staging without STAGING=true environment variable or --staging flag.');
+    }
+    console.log('--- Starting CivicFlow Authority Data Seed Loader (STAGING - UNVERIFIED and SAMPLE records permitted) ---');
+  } else if (mode === 'prod') {
+    console.log('--- Starting CivicFlow Authority Data Seed Loader (PRODUCTION - strict guard active) ---');
+  } else {
+    console.log('--- Starting CivicFlow Authority Data Seed Loader (DEVELOPMENT) ---');
+  }
+
+  // Step 1: Run Seed Validation (Production guard refuses UNVERIFIED & SAMPLE records)
+  const isStrictProduction = mode === 'prod';
+  const isValid = runValidation(isStrictProduction);
   if (!isValid) {
     throw new Error(
-      'Seed validation failed. Production seed guard refuses SAMPLE records or invalid authority data. Aborting database seed.'
+      'Seed validation failed. Production seed guard refuses UNVERIFIED and SAMPLE records or invalid authority data. Aborting database seed.'
     );
   }
 

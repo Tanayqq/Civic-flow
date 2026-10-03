@@ -16,7 +16,7 @@ CivicFlow is an AI-powered municipal grievance intake and assisted-filing platfo
 - **Data-Driven Bengaluru Authority Routing Engine**:
   - Point-in-polygon and rule-based routing for the 5 newly formed City Corporations under the Greater Bengaluru Authority (Central, North, South, East, West), plus overlapping utility service areas for BWSSB (water/sewerage) and BESCOM (electricity).
 - **Assisted-Filing (Manual Handoff) Workflow**:
-  - Generates pre-formatted submission packages for official grievance channels (Sahaaya 2.0 / 1533 helpline / BWSSB 1916) with one-click clipboard copying and citizen confirmation.
+  - Generates pre-formatted submission packages for official grievance channels with one-click clipboard copying and citizen confirmation.
 - **Nearby Duplicate Detection & Clustering**:
   - Geospatial deduplication to identify matching reports within 100 meters, reducing municipal backlog.
 - **DPDP Act 2023 Privacy-Compliant Foundation**:
@@ -96,7 +96,7 @@ cd frontend
 npm install
 npm run dev
 ```
-Open [http://localhost:5173](http://localhost:5173) in your browser.
+Open http://localhost:5173 in your browser.
 
 ---
 

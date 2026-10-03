@@ -20,6 +20,7 @@ export const ReviewView: React.FC = () => {
   const [categoryCode, setCategoryCode] = useState('pothole_road_damage');
   const [categories, setCategories] = useState<any[]>([]);
   const [authorityInfo, setAuthorityInfo] = useState<any>(null);
+  const [noAuthoritiesConfigured, setNoAuthoritiesConfigured] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -28,11 +29,16 @@ export const ReviewView: React.FC = () => {
     }).catch(() => {});
 
     // Resolve authority for sample point (MG Road Shantalanagar)
+    setNoAuthoritiesConfigured(false);
     api.resolveAuthority(12.9716, 77.5946, categoryCode)
       .then((res) => {
         if (res.data) setAuthorityInfo(res.data);
       })
-      .catch(() => {});
+      .catch((err: any) => {
+        if (err.code === 'NO_AUTHORITIES_CONFIGURED' || err.message?.includes('NO_AUTHORITIES_CONFIGURED')) {
+          setNoAuthoritiesConfigured(true);
+        }
+      });
   }, [categoryCode]);
 
   const handlePreparePackage = async () => {
@@ -145,30 +151,58 @@ export const ReviewView: React.FC = () => {
           </Card>
 
           {/* Routed Authority Card */}
-          <Card className="border-l-4 border-l-[#107C10]">
+          <Card className={noAuthoritiesConfigured ? "border-l-4 border-l-[#D83B01] bg-[#FFFBF8]" : "border-l-4 border-l-[#107C10]"}>
             <div className="flex items-center justify-between mb-2">
               <span className="flex items-center text-xs font-semibold text-[#242424]">
-                <Building2 className="w-4 h-4 text-[#107C10] mr-1.5" />
+                <Building2 className={`w-4 h-4 mr-1.5 ${noAuthoritiesConfigured ? 'text-[#D83B01]' : 'text-[#107C10]'}`} />
                 <span>{t('review.authoritySection')}</span>
               </span>
-              <Badge status={authorityInfo?.routing_confidence || 'HIGH'} />
+              <Badge status={noAuthoritiesConfigured ? 'NEEDS MANUAL CHECK' : (authorityInfo?.routing_confidence || 'HIGH')} />
             </div>
 
-            <div className="text-sm font-bold text-[#242424]">
-              {authorityInfo?.authority?.name || 'Bengaluru Central City Corporation'}
-            </div>
-            <div className="text-xs text-[#616161] mt-0.5">
-              {authorityInfo?.department?.name || 'Road Infrastructure & Engineering Department'}
-            </div>
-
-            <div className="mt-3 bg-[#F8F9FA] p-2.5 rounded border border-[#E0E0E0]">
-              <div className="text-xs font-semibold text-[#242424] mb-1">
-                {t('review.routingWhy')}
+            {noAuthoritiesConfigured ? (
+              <div data-testid="no-authorities-configured-notice" className="space-y-2 mt-1">
+                <div className="text-sm font-bold text-[#A80000]">
+                  {t('review.noAuthoritiesTitle')}
+                </div>
+                <p className="text-xs text-[#616161] leading-relaxed">
+                  {t('review.noAuthoritiesDesc')}
+                </p>
+                <div className="bg-[#FFF4E5] border border-[#FFE2B8] text-[#8A3B00] text-[11px] p-2 rounded">
+                  {i18n.language === 'kn'
+                    ? "ಗಮನಿಸಿ: ಡೇಟಾಬೇಸ್‌ನಲ್ಲಿ ಅಧಿಕೃತ ನಾಗರಿಕ ಸಂಸ್ಥೆಗಳ ಪರಿಶೀಲಿಸಿದ ಪಟ್ಟಿಯನ್ನು ಲೋಡ್ ಮಾಡಬೇಕಾಗಿದೆ."
+                    : "Note: Verified authority directory must be seeded into the database before automated filing can route."}
+                </div>
               </div>
-              <p className="text-xs text-[#616161] leading-relaxed">
-                Potholes on non-arterial streets within Central Corporation are governed by the local executive engineer under GBA 2024 Act.
-              </p>
-            </div>
+            ) : (
+              <>
+                {authorityInfo?.is_unverified && (
+                  <div
+                    data-testid="authority-unverified-notice"
+                    className="mb-2.5 bg-[#FFF4E5] border border-[#FFE2B8] text-[#8A3B00] text-xs px-2.5 py-1.5 rounded flex items-center gap-1.5"
+                  >
+                    <span>ℹ️</span>
+                    <span className="font-medium">{t('review.detailsBeingVerified')}</span>
+                  </div>
+                )}
+
+                <div className="text-sm font-bold text-[#242424]">
+                  {authorityInfo?.authority?.name || 'Bengaluru Central City Corporation'}
+                </div>
+                <div className="text-xs text-[#616161] mt-0.5">
+                  {authorityInfo?.department?.name || 'Road Infrastructure & Engineering Department'}
+                </div>
+
+                <div className="mt-3 bg-[#F8F9FA] p-2.5 rounded border border-[#E0E0E0]">
+                  <div className="text-xs font-semibold text-[#242424] mb-1">
+                    {t('review.routingWhy')}
+                  </div>
+                  <p className="text-xs text-[#616161] leading-relaxed">
+                    Potholes on non-arterial streets within Central Corporation are governed by the local executive engineer under GBA 2024 Act.
+                  </p>
+                </div>
+              </>
+            )}
           </Card>
         </div>
       </div>

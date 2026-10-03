@@ -4,9 +4,9 @@
     "state_id": "state-karnataka",
     "name": "Greater Bengaluru Authority",
     "official_website": "https://gba.karnataka.gov.in",
-    "verification_status": "VERIFIED",
-    "source": "Greater Bengaluru Governance Act, 2024 / Karnataka Gazette Notification",
+    "verification_status": "UNVERIFIED",
+    "source": "TODO: needs human verification (previously cited: Greater Bengaluru Governance Act, 2024 / Karnataka Gazette Notification)",
     "verification_date": "2026-09-30",
-    "verified_by": "CivicFlow Core Team"
+    "verified_by": "TODO: human verifier"
   }
 ]

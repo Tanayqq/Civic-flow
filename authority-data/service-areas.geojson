@@ -7,9 +7,12 @@
         "service_area_id": "sa-bwssb-core",
         "authority_id": "auth-bwssb",
         "name": "BWSSB Greater Bengaluru Core Service Area",
-        "issue_types": ["water_leakage_sewage", "open_manhole"],
+        "issue_types": [
+          "water_leakage_sewage",
+          "open_manhole"
+        ],
         "verification_status": "SAMPLE",
-        "source": "BWSSB Operational Boundary Map / Water Supply Network Scheme",
+        "source": "TODO: needs human verification (previously cited: BWSSB Operational Boundary Map / Water Supply Network Scheme)",
         "verification_date": "2026-09-30",
         "verified_by": "CivicFlow Core Team"
       },
@@ -17,11 +20,26 @@
         "type": "Polygon",
         "coordinates": [
           [
-            [77.4500, 12.8000],
-            [77.7500, 12.8000],
-            [77.7500, 13.1500],
-            [77.4500, 13.1500],
-            [77.4500, 12.8000]
+            [
+              77.45,
+              12.8
+            ],
+            [
+              77.75,
+              12.8
+            ],
+            [
+              77.75,
+              13.15
+            ],
+            [
+              77.45,
+              13.15
+            ],
+            [
+              77.45,
+              12.8
+            ]
           ]
         ]
       }
@@ -32,9 +50,11 @@
         "service_area_id": "sa-bescom-core",
         "authority_id": "auth-bescom",
         "name": "BESCOM Bengaluru Metropolitan Area Zone",
-        "issue_types": ["streetlight_fault"],
+        "issue_types": [
+          "streetlight_fault"
+        ],
         "verification_status": "SAMPLE",
-        "source": "BESCOM Operational Circle Boundary Map",
+        "source": "TODO: needs human verification (previously cited: BESCOM Operational Circle Boundary Map)",
         "verification_date": "2026-09-30",
         "verified_by": "CivicFlow Core Team"
       },
@@ -42,11 +62,26 @@
         "type": "Polygon",
         "coordinates": [
           [
-            [77.4500, 12.8000],
-            [77.7500, 12.8000],
-            [77.7500, 13.1500],
-            [77.4500, 13.1500],
-            [77.4500, 12.8000]
+            [
+              77.45,
+              12.8
+            ],
+            [
+              77.75,
+              12.8
+            ],
+            [
+              77.75,
+              13.15
+            ],
+            [
+              77.45,
+              13.15
+            ],
+            [
+              77.45,
+              12.8
+            ]
           ]
         ]
       }

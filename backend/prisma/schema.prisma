@@ -1,10 +1,16 @@
+// Prisma Datasource Configuration
+// DATABASE_URL: Pooled connection string (e.g. Neon host with '-pooler' suffix) used for application queries
+// DIRECT_URL: Direct unpooled connection string (e.g. Neon host without '-pooler') used for schema migrations (migrate deploy / db push)
+// Both connection strings require ?sslmode=require for secure cloud communication.
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
 }
 
 model User {
@@ -68,7 +74,7 @@ model LocalBody {
   type                String
   name                String
   region_code         String
-  official_website    String
+  official_website    String?
   verification_status String      @default("VERIFIED")
   source              String
   verification_date   String
@@ -99,7 +105,7 @@ model Authority {
   local_body_id       String?
   name                String
   type                String
-  official_website    String
+  official_website    String?
   contact_ref         String
   verification_status String              @default("VERIFIED")
   source              String

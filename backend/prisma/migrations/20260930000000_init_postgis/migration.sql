@@ -1,6 +1,3 @@
--- Enable PostGIS Extension
-CREATE EXTENSION IF NOT EXISTS postgis;
-
 -- CreateTable
 CREATE TABLE "User" (
     "id" TEXT NOT NULL,

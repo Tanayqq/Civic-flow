@@ -3,13 +3,16 @@
     "channel_id": "chan-sahaaya-central",
     "authority_id": "auth-blr-central-corp",
     "method": "manual",
-    "endpoint_ref": "https://sahaaya.bbmp.gov.in / Namma Bengaluru App",
-    "supported_issue_types": ["garbage_dumping", "pothole_road_damage"],
+    "endpoint_ref": "Namma Bengaluru (Sahaaya 2.0) app",
+    "supported_issue_types": [
+      "garbage_dumping",
+      "pothole_road_damage"
+    ],
     "active": true,
-    "verification_status": "VERIFIED",
-    "source": "GBA / Sahaaya 2.0 Public Grievance Portal",
+    "verification_status": "UNVERIFIED",
+    "source": "TODO: needs human verification (previously cited: GBA / Sahaaya 2.0 Public Grievance Portal)",
     "verification_date": "2026-09-30",
-    "verified_by": "CivicFlow Core Team",
+    "verified_by": "TODO: human verifier",
     "permission_note": "Public citizen grievance portal (assisted filing mode)"
   },
   {
@@ -17,12 +20,15 @@
     "authority_id": "auth-blr-central-corp",
     "method": "phone",
     "endpoint_ref": "tel:1533",
-    "supported_issue_types": ["garbage_dumping", "pothole_road_damage"],
+    "supported_issue_types": [
+      "garbage_dumping",
+      "pothole_road_damage"
+    ],
     "active": true,
-    "verification_status": "VERIFIED",
-    "source": "GBA 24x7 Control Room Directory",
+    "verification_status": "UNVERIFIED",
+    "source": "TODO: needs human verification (previously cited: GBA 24x7 Control Room Directory)",
     "verification_date": "2026-09-30",
-    "verified_by": "CivicFlow Core Team",
+    "verified_by": "TODO: human verifier",
     "permission_note": "Toll-free citizen emergency civic helpline"
   },
   {
@@ -30,12 +36,15 @@
     "authority_id": "auth-bwssb",
     "method": "phone",
     "endpoint_ref": "tel:1916",
-    "supported_issue_types": ["water_leakage_sewage", "open_manhole"],
+    "supported_issue_types": [
+      "water_leakage_sewage",
+      "open_manhole"
+    ],
     "active": true,
-    "verification_status": "VERIFIED",
-    "source": "BWSSB Central Control Room Directory",
+    "verification_status": "UNVERIFIED",
+    "source": "TODO: needs human verification (previously cited: BWSSB Central Control Room Directory)",
     "verification_date": "2026-09-30",
-    "verified_by": "CivicFlow Core Team",
+    "verified_by": "TODO: human verifier",
     "permission_note": "24x7 water and sewerage grievance helpline"
   },
   {
@@ -43,12 +52,14 @@
     "authority_id": "auth-bescom",
     "method": "phone",
     "endpoint_ref": "tel:1912",
-    "supported_issue_types": ["streetlight_fault"],
+    "supported_issue_types": [
+      "streetlight_fault"
+    ],
     "active": true,
-    "verification_status": "VERIFIED",
-    "source": "BESCOM Consumer Grievance Redressal Directory",
+    "verification_status": "UNVERIFIED",
+    "source": "TODO: needs human verification (previously cited: BESCOM Consumer Grievance Redressal Directory)",
     "verification_date": "2026-09-30",
-    "verified_by": "CivicFlow Core Team",
+    "verified_by": "TODO: human verifier",
     "permission_note": "24x7 electricity and street lighting helpline"
   }
 ]

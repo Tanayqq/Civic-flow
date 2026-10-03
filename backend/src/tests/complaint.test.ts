@@ -169,7 +169,11 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
 
     expect(prepRes.status).toBe(200);
     expect(prepRes.body.data.complaint.status).toBe('READY_TO_FILE');
-    expect(prepRes.body.data.handoffPackage).toBeDefined();
+    const pkg = prepRes.body.data.handoffPackage;
+    expect(pkg).toBeDefined();
+    // Non-negotiable: No hard-coded Sahaaya URL
+    expect(JSON.stringify(pkg)).not.toContain('https://sahaaya.bbmp.gov.in');
+    expect(pkg.instructions[1]).toBe('2. Open the Namma Bengaluru (Sahaaya 2.0) app');
     expect(prepRes.body.data.complaint.status).not.toBe('SUBMITTED');
 
     // Citizen marks filed

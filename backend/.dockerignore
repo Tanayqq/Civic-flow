@@ -1,0 +1,24 @@
+# Ignore all local environment files
+.env
+.env.*
+!.env.example
+
+# Ignore dependency and build artifacts
+node_modules
+dist
+npm-debug.log*
+
+# Ignore tests, test artifacts, and coverage
+src/tests
+coverage
+vitest.config.ts
+
+# Ignore local uploaded files and development temp directories
+uploads
+*.tmp
+*.log
+
+# Ignore git and agent configs
+.git
+.agents
+.cursor

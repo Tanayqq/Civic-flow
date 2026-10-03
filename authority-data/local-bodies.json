@@ -6,11 +6,11 @@
     "type": "city_corporation",
     "name": "Bengaluru Central City Corporation",
     "region_code": "BLR",
-    "official_website": "https://gba.karnataka.gov.in/central",
-    "verification_status": "VERIFIED",
-    "source": "Greater Bengaluru Governance Act, 2024 / BBMP Restructuring Plan",
+    "official_website": null,
+    "verification_status": "UNVERIFIED",
+    "source": "TODO: needs human verification (previously cited: Greater Bengaluru Governance Act, 2024 / BBMP Restructuring Plan)",
     "verification_date": "2026-09-30",
-    "verified_by": "CivicFlow Core Team"
+    "verified_by": "TODO: human verifier"
   },
   {
     "local_body_id": "lb-blr-north",
@@ -19,11 +19,11 @@
     "type": "city_corporation",
     "name": "Bengaluru North City Corporation",
     "region_code": "BLR",
-    "official_website": "https://gba.karnataka.gov.in/north",
-    "verification_status": "VERIFIED",
-    "source": "Greater Bengaluru Governance Act, 2024 / BBMP Restructuring Plan",
+    "official_website": null,
+    "verification_status": "UNVERIFIED",
+    "source": "TODO: needs human verification (previously cited: Greater Bengaluru Governance Act, 2024 / BBMP Restructuring Plan)",
     "verification_date": "2026-09-30",
-    "verified_by": "CivicFlow Core Team"
+    "verified_by": "TODO: human verifier"
   },
   {
     "local_body_id": "lb-blr-south",
@@ -32,11 +32,11 @@
     "type": "city_corporation",
     "name": "Bengaluru South City Corporation",
     "region_code": "BLR",
-    "official_website": "https://gba.karnataka.gov.in/south",
-    "verification_status": "VERIFIED",
-    "source": "Greater Bengaluru Governance Act, 2024 / BBMP Restructuring Plan",
+    "official_website": null,
+    "verification_status": "UNVERIFIED",
+    "source": "TODO: needs human verification (previously cited: Greater Bengaluru Governance Act, 2024 / BBMP Restructuring Plan)",
     "verification_date": "2026-09-30",
-    "verified_by": "CivicFlow Core Team"
+    "verified_by": "TODO: human verifier"
   },
   {
     "local_body_id": "lb-blr-east",
@@ -45,11 +45,11 @@
     "type": "city_corporation",
     "name": "Bengaluru East City Corporation",
     "region_code": "BLR",
-    "official_website": "https://gba.karnataka.gov.in/east",
-    "verification_status": "VERIFIED",
-    "source": "Greater Bengaluru Governance Act, 2024 / BBMP Restructuring Plan",
+    "official_website": null,
+    "verification_status": "UNVERIFIED",
+    "source": "TODO: needs human verification (previously cited: Greater Bengaluru Governance Act, 2024 / BBMP Restructuring Plan)",
     "verification_date": "2026-09-30",
-    "verified_by": "CivicFlow Core Team"
+    "verified_by": "TODO: human verifier"
   },
   {
     "local_body_id": "lb-blr-west",
@@ -58,10 +58,10 @@
     "type": "city_corporation",
     "name": "Bengaluru West City Corporation",
     "region_code": "BLR",
-    "official_website": "https://gba.karnataka.gov.in/west",
-    "verification_status": "VERIFIED",
-    "source": "Greater Bengaluru Governance Act, 2024 / BBMP Restructuring Plan",
+    "official_website": null,
+    "verification_status": "UNVERIFIED",
+    "source": "TODO: needs human verification (previously cited: Greater Bengaluru Governance Act, 2024 / BBMP Restructuring Plan)",
     "verification_date": "2026-09-30",
-    "verified_by": "CivicFlow Core Team"
+    "verified_by": "TODO: human verifier"
   }
 ]

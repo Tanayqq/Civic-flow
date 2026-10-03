@@ -1,4 +1,5 @@
-export const API_BASE = '/api';
+export const SERVER_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+export const API_BASE = `${SERVER_BASE}/api`;
 
 export async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const defaultHeaders: Record<string, string> = {
@@ -17,12 +18,34 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
 
   const data = await response.json();
   if (!response.ok) {
-    throw new Error(data.error?.message || 'API request failed');
+    const error: any = new Error(data.error?.message || 'API request failed');
+    error.code = data.error?.code;
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
 
 export const api = {
+  // Server Health / Warm-up check
+  checkHealth: async (retries = 10, delayMs = 1500): Promise<boolean> => {
+    for (let i = 0; i < retries; i++) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
+        const res = await fetch(`${SERVER_BASE}/health`, { signal: controller.signal });
+        clearTimeout(timeoutId);
+        if (res.ok) return true;
+      } catch {
+        // Server spinning up
+      }
+      if (i < retries - 1) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+    return false;
+  },
+
   // Auth
   register: (payload: any) => apiRequest('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload: any) => apiRequest('/auth/login', { method: 'POST', body: JSON.stringify(payload) }),

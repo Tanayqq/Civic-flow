@@ -247,13 +247,30 @@ export async function prepareHandoff(req: AuthenticatedRequest, res: Response, n
       where: { active: true, method: 'manual' },
       include: { authority: true },
     }) || {
+      authority_id: 'auth-blr-central-corp',
       authority: { name: 'Bengaluru Central City Corporation' },
       method: 'manual',
-      endpoint_ref: 'https://sahaaya.bbmp.gov.in (Namma Bengaluru App)',
+      endpoint_ref: 'Namma Bengaluru (Sahaaya 2.0) app',
+      verification_status: 'UNVERIFIED',
     };
+
+    // Matching phone channel
+    const phoneChannel = await prisma.submissionChannel.findFirst({
+      where: {
+        active: true,
+        method: 'phone',
+        ...('authority_id' in channel && channel.authority_id ? { authority_id: channel.authority_id } : {}),
+      },
+    });
 
     const adapter = new ManualHandoffAdapter();
     const handoffPackage = await adapter.prepareHandoff(complaint, channel);
+    if (phoneChannel) {
+      handoffPackage.phoneChannel = {
+        endpoint_ref: phoneChannel.endpoint_ref,
+        verification_status: phoneChannel.verification_status,
+      };
+    }
 
     // Transition state to READY_TO_FILE
     const updated = await prisma.complaint.update({

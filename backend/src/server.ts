@@ -1,13 +1,24 @@
 import { app } from './app';
 import { env } from './config/env';
+import { verifyDatabaseConnectivity } from './infrastructure/db';
 
-const server = app.listen(env.PORT, () => {
-  console.log(`CivicFlow Backend running on port ${env.PORT} [${env.NODE_ENV}]`);
-});
+async function bootstrap() {
+  // Verify database connectivity and PostGIS extension on startup
+  await verifyDatabaseConnectivity();
 
-process.on('SIGTERM', () => {
-  console.log('SIGTERM received, closing server...');
-  server.close(() => {
-    process.exit(0);
+  const server = app.listen(env.PORT, () => {
+    console.log(`CivicFlow Backend running on port ${env.PORT} [${env.NODE_ENV}]`);
   });
+
+  process.on('SIGTERM', () => {
+    console.log('SIGTERM received, closing server...');
+    server.close(() => {
+      process.exit(0);
+    });
+  });
+}
+
+bootstrap().catch((err) => {
+  console.error('Bootstrap failed:', err.message);
+  process.exit(1);
 });

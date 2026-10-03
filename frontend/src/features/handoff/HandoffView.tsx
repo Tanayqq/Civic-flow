@@ -7,14 +7,62 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { api } from '../../services/api';
 
-export const HandoffView: React.FC = () => {
+interface HandoffViewProps {
+  handoffPackage?: {
+    channelUrl?: string | null;
+    channelEndpoint?: string;
+    channelVerified?: boolean;
+    phoneChannel?: {
+      endpoint_ref?: string;
+      verification_status?: string;
+    } | null;
+    instructions?: string[];
+  };
+  channel?: {
+    endpoint_ref?: string;
+    verification_status?: string;
+    method?: string;
+  };
+  phoneChannel?: {
+    endpoint_ref?: string;
+    verification_status?: string;
+  } | null;
+  isProduction?: boolean;
+}
+
+const toKannadaDigits = (str: string): string => {
+  const digits = ['೦', '೧', '೨', '೩', '೪', '೫', '೬', '೭', '೮', '೯'];
+  return str.replace(/[0-9]/g, (d) => digits[parseInt(d, 10)]);
+};
+
+export const HandoffView: React.FC<HandoffViewProps> = ({
+  handoffPackage: initialPackage,
+  channel: initialChannel,
+  phoneChannel: initialPhoneChannel,
+  isProduction: isProductionProp,
+}) => {
   const { id } = useParams<{ id: string }>();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
 
   const [complaint, setComplaint] = useState<any>(null);
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [storedPackage, setStoredPackage] = useState<any>(null);
+
+  useEffect(() => {
+    try {
+      const stored = sessionStorage.getItem('current_handoff');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed.handoffPackage) {
+          setStoredPackage(parsed.handoffPackage);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   useEffect(() => {
     if (id) {
@@ -35,6 +83,33 @@ export const HandoffView: React.FC = () => {
         });
     }
   }, [id]);
+
+  const pkg = initialPackage || storedPackage;
+  const channelUrl =
+    pkg?.channelUrl ||
+    (typeof pkg?.channelEndpoint === 'string' && /^https?:\/\//i.test(pkg.channelEndpoint) ? pkg.channelEndpoint : '') ||
+    (typeof initialChannel?.endpoint_ref === 'string' && /^https?:\/\//i.test(initialChannel.endpoint_ref) ? initialChannel.endpoint_ref : '');
+
+  const isVerified = Boolean(pkg?.channelVerified || initialChannel?.verification_status === 'VERIFIED');
+  const isProd = isProductionProp !== undefined ? isProductionProp : Boolean(import.meta.env.PROD);
+  const shouldRenderLink = Boolean(channelUrl && (!isProd || isVerified));
+
+  // Matching phone channel resolution
+  const phoneRecord =
+    initialPhoneChannel !== undefined
+      ? initialPhoneChannel
+      : (pkg?.phoneChannel || (initialChannel?.method === 'phone' ? initialChannel : null));
+
+  const rawPhone = phoneRecord?.endpoint_ref
+    ? phoneRecord.endpoint_ref.replace(/^tel:/, '').trim()
+    : '';
+
+  const isPhoneVerified = phoneRecord?.verification_status === 'VERIFIED';
+  const shouldRenderPhone = Boolean(rawPhone && (!isProd || isPhoneVerified));
+  const showPhoneUnverifiedNotice = Boolean(!isProd && rawPhone && !isPhoneVerified);
+
+  const displayNumber =
+    i18n.language === 'kn' ? toKannadaDigits(rawPhone) : rawPhone;
 
   const summaryText = complaint
     ? `Civic Issue Report [${complaint.civicflow_id}]
@@ -107,23 +182,39 @@ Reported via: CivicFlow (Bengaluru Pilot)`
             <Copy className="w-4 h-4 mr-1.5" />
             <span>{copied ? t('handoff.summaryCopied') : t('handoff.copySummary')}</span>
           </Button>
-          <a
-            href="https://sahaaya.bbmp.gov.in"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center px-4 py-2 text-sm font-medium rounded bg-[#0078D4] text-white hover:bg-[#106EBE]"
-          >
-            <ExternalLink className="w-4 h-4 mr-1.5" />
-            <span>{t('handoff.openOfficialChannel')}</span>
-          </a>
-          <a
-            href="tel:1533"
-            className="inline-flex items-center px-4 py-2 text-sm font-medium rounded border border-[#8A8886] text-[#242424] hover:bg-[#F3F2F1]"
-          >
-            <Phone className="w-4 h-4 mr-1.5" />
-            <span>{t('handoff.callHelpline')}</span>
-          </a>
+          {shouldRenderLink && (
+            <a
+              href={channelUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="handoff-channel-link"
+              className="inline-flex items-center px-4 py-2 text-sm font-medium rounded bg-[#0078D4] text-white hover:bg-[#106EBE]"
+            >
+              <ExternalLink className="w-4 h-4 mr-1.5" />
+              <span>{t('handoff.openOfficialChannel')}</span>
+            </a>
+          )}
+          {shouldRenderPhone && (
+            <a
+              href={`tel:${rawPhone}`}
+              data-testid="handoff-call-button"
+              className="inline-flex items-center px-4 py-2 text-sm font-medium rounded border border-[#8A8886] text-[#242424] hover:bg-[#F3F2F1]"
+            >
+              <Phone className="w-4 h-4 mr-1.5" />
+              <span>{t('handoff.callHelpline', { number: displayNumber })}</span>
+            </a>
+          )}
         </div>
+
+        {showPhoneUnverifiedNotice && (
+          <div
+            data-testid="authority-unverified-notice"
+            className="mt-2 bg-[#FFF4E5] border border-[#FFE2B8] text-[#8A3B00] text-xs px-2.5 py-1.5 rounded flex items-center gap-1.5"
+          >
+            <span>ℹ️</span>
+            <span className="font-medium">{t('review.detailsBeingVerified')}</span>
+          </div>
+        )}
       </Card>
 
       {/* Non-negotiable confirmation warning and action */}

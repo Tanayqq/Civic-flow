@@ -22,7 +22,7 @@
     "step2Title": "2. AI Suggests & Citizen Verifies",
     "step2Desc": "AI suggests category and authority; you always review and confirm.",
     "step3Title": "3. Guided Assisted Filing",
-    "step3Desc": "We prepare your formatted grievance for filing in official channels (Sahaaya 2.0 / 1533).",
+    "step3Desc": "We prepare your formatted grievance for filing in official grievance channels.",
     "recentReports": "Recent Reports"
   },
   "capture": {
@@ -51,6 +51,9 @@
     "authoritySection": "Routed Authority & Department",
     "routingWhy": "Why this Authority?",
     "routingConfidence": "Routing Confidence",
+    "noAuthoritiesTitle": "Civic Authorities Not Configured",
+    "noAuthoritiesDesc": "Verified authority records have not been loaded yet. Your issue can be drafted, but automated authority routing requires verified authority data to be seeded.",
+    "detailsBeingVerified": "Authority details are being verified",
     "proceedHandoff": "Prepare Filing Package"
   },
   "handoff": {
@@ -65,8 +68,8 @@
     ],
     "copySummary": "Copy Formatted Summary",
     "summaryCopied": "Summary Copied to Clipboard!",
-    "openOfficialChannel": "Open Sahaaya 2.0 Portal",
-    "callHelpline": "Call Toll-Free 1533",
+    "openOfficialChannel": "Open Official Channel",
+    "callHelpline": "Call {{number}}",
     "confirmFiling": "I've Filed It in Sahaaya",
     "filingWarning": "Never mark filed unless you have submitted the complaint in the official system."
   },
@@ -116,5 +119,13 @@
     "back": "Back",
     "cancel": "Cancel",
     "confirm": "Confirm"
+  },
+  "server": {
+    "wakingUp": "Waking up the server, this can take up to a minute...",
+    "wakingUpSubtitle": "Render free tier instances sleep after inactivity. Please wait while the service boots.",
+    "blockedActionNotice": "Login and issue reporting will unlock automatically once the server is ready.",
+    "timeoutTitle": "Server is taking longer than expected to respond",
+    "timeoutDesc": "The backend server could not be reached after multiple attempts. It may still be starting up or temporarily unreachable.",
+    "retry": "Retry Connection"
   }
 }

@@ -16,13 +16,18 @@ function logError(file, id, message) {
 }
 function validateRecord(file, record, idField, isProduction) {
     const id = record[idField] || 'UNKNOWN_ID';
-    if (!record.verification_status || !['SAMPLE', 'VERIFIED'].includes(record.verification_status)) {
-        logError(file, id, `Missing or invalid verification_status. Expected 'SAMPLE' or 'VERIFIED', got '${record.verification_status}'`);
+    if (!record.verification_status || !['SAMPLE', 'VERIFIED', 'UNVERIFIED'].includes(record.verification_status)) {
+        logError(file, id, `Missing or invalid verification_status. Expected 'SAMPLE', 'VERIFIED', or 'UNVERIFIED', got '${record.verification_status}'`);
     }
     else if (record.verification_status === 'SAMPLE') {
         sampleCount++;
         if (isProduction) {
             logError(file, id, `Production failure: Record marked as 'SAMPLE' is not permitted in production`);
+        }
+    }
+    else if (record.verification_status === 'UNVERIFIED') {
+        if (isProduction) {
+            logError(file, id, `Production failure: Record marked as 'UNVERIFIED' is not permitted in production`);
         }
     }
     else if (record.verification_status === 'VERIFIED') {

@@ -43,6 +43,11 @@ jobs:
           cd backend
           npm ci
 
+      - name: Run secret hygiene scan
+        run: |
+          cd backend
+          npm run check:secrets
+
       - name: Run seed data validation
         run: |
           cd backend
@@ -51,6 +56,7 @@ jobs:
       - name: Run database migrations & seed
         env:
           DATABASE_URL: "postgresql://civicflow:civicflow_password@localhost:5432/civicflow_test?schema=public"
+          DIRECT_URL: "postgresql://civicflow:civicflow_password@localhost:5432/civicflow_test?schema=public"
           JWT_SECRET: "test-jwt-secret-key-at-least-32-chars-long"
           NODE_ENV: "test"
           PORT: 4000
@@ -63,6 +69,7 @@ jobs:
       - name: Run backend tests
         env:
           DATABASE_URL: "postgresql://civicflow:civicflow_password@localhost:5432/civicflow_test?schema=public"
+          DIRECT_URL: "postgresql://civicflow:civicflow_password@localhost:5432/civicflow_test?schema=public"
           JWT_SECRET: "test-jwt-secret-key-at-least-32-chars-long"
           NODE_ENV: "test"
           PORT: 4000
