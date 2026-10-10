@@ -5,7 +5,7 @@ import cookieParser from 'cookie-parser';
 import { env } from './config/env';
 import { errorHandler } from './middleware/error.middleware';
 import { generalRateLimiter } from './middleware/rate-limit.middleware';
-import { csrfProtection, getCsrfTokenHandler } from './middleware/csrf.middleware';
+import { csrfProtection } from './middleware/csrf.middleware';
 import { authRouter } from './modules/auth/auth.routes';
 import { getMe, deleteMyData } from './modules/auth/auth.controller';
 import { authMiddleware } from './middleware/auth.middleware';
@@ -29,7 +29,10 @@ app.use(
       if (env.CORS_ORIGINS.includes(origin)) {
         return callback(null, true);
       }
-      return callback(new Error(`Origin '${origin}' not allowed by CORS`));
+      const corsErr = new Error(`Origin '${origin}' not allowed by CORS`);
+      (corsErr as any).statusCode = 403;
+      (corsErr as any).code = 'FORBIDDEN_ORIGIN';
+      return callback(corsErr);
     },
     credentials: true, // Allow cookies across explicit allowed origins (no wildcard)
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -44,32 +47,30 @@ app.use(
   })
 );
 
-// Lightweight uptime health check without auth or heavy DB work: reduced to {status: "ok"}
+// Item 1: General rate limiter mounted above cookieParser and body parsers so floods are rejected before parsing
+app.use(generalRateLimiter);
+
+// Lightweight uptime health checks without auth or heavy DB work: reduced to {status: "ok"}
 app.get('/health', (_req, res) => {
   res.status(200).json({ status: 'ok' });
 });
 
+// Secondary API Health Check: reduced to {status: "ok"} (Item 5)
+app.get('/api/health', (_req, res) => {
+  res.status(200).json({ status: 'ok' });
+});
+
 app.use(cookieParser());
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
-app.use(generalRateLimiter);
+
+// Item 2: Larger limit (7mb) specifically for AI intake photo uploads before global parser
+app.post('/api/complaints/analyze', express.json({ limit: '7mb' }));
+
+// Item 2: Global body parsers capped at 100kb
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
 // Anti-CSRF protection for state-changing requests using cookie authentication
 app.use(csrfProtection);
-
-// CSRF token retrieval endpoint
-app.get('/api/csrf-token', getCsrfTokenHandler);
-
-// Secondary API Health Check
-app.get('/api/health', (_req, res) => {
-  res.json({
-    status: 'healthy',
-    service: 'CivicFlow Bengaluru Backend',
-    version: '1.0.0',
-    phase: 'Phase 1 - Foundation & Skeleton',
-    timestamp: new Date().toISOString(),
-  });
-});
 
 // User self & data erasure routes (Doc 12 & DPDP Act 2023)
 app.get('/api/me', authMiddleware as any, getMe as any);

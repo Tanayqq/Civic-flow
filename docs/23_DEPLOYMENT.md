@@ -47,9 +47,9 @@ Every variable is strictly declared in `backend/src/config/env.ts` and templated
 | `S3_FORCE_PATH_STYLE`| Optional | No | `false` for AWS/R2, `true` for MinIO/custom. |
 | `AI_BASE_URL` | Optional | No | AI API base URL (Default: `https://api.groq.com/openai/v1`). |
 | `AI_API_KEY` | **Yes** (for AI) | **YES** | API key for AI classification and complaint drafting. |
-| `MODEL_FAST` | Optional | No | Compact model for issue classification (Default: `llama-3.1-8b-instant`). |
-| `MODEL_DRAFT` | Optional | No | Capable model for formal drafting (Default: `llama-3.3-70b-versatile`). |
-| `MODEL_VISION` | Optional | No | Vision model for photo analysis (Default: `llama-3.2-11b-vision-preview`). |
+| `MODEL_FAST` | Optional | No | Compact model for issue classification (Default: `openai/gpt-oss-20b`). |
+| `MODEL_DRAFT` | Optional | No | Capable model for formal drafting (Default: `openai/gpt-oss-120b`). |
+| `MODEL_VISION` | Optional | No | Vision model for photo analysis (Default: `qwen/qwen3.8-27b`). |
 
 ---
 

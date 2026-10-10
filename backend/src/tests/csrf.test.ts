@@ -120,12 +120,9 @@ describe('CSRF Protection for Cookie-Authenticated State-Changing Requests', () 
     expect(res.body.success).toBe(true);
   });
 
-  it('provides GET /api/csrf-token endpoint for client double-submit tokens', async () => {
+  it('confirms GET /api/csrf-token endpoint is removed (custom header check is used)', async () => {
     const res = await request(app).get('/api/csrf-token');
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data.csrfToken).toHaveLength(64);
-    const cookies = res.headers['set-cookie'];
-    expect(cookies.some((c: string) => c.includes('csrf_token='))).toBe(true);
+    expect(res.status).toBe(404);
   });
 });
+

@@ -1,34 +1,97 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Sparkles, MapPin, Building2, Check, ArrowRight } from 'lucide-react';
+import { Sparkles, MapPin, Building2, ArrowRight, AlertCircle } from 'lucide-react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { api } from '../../services/api';
 
-export const ReviewView: React.FC = () => {
+// TODO: Kannada wording needs native-speaker review
+
+export interface ReviewViewProps {
+  initialAnalysis?: {
+    category: string | null;
+    confidence?: number;
+    severity?: string;
+    explanation?: string;
+    source?: 'model' | 'fallback';
+  } | null;
+  initialDraft?: any;
+}
+
+export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initialDraft }) => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
 
-  const [description, setDescription] = useState(
-    i18n.language === 'kn'
-      ? 'ರಸ್ತೆಯ ಮೇಲ್ಮೈಯಲ್ಲಿ ಅಪಾಯಕಾರಿ ಗುಂಡಿ ಬಿದ್ದಿದ್ದು ತುರ್ತು ದುರಸ್ತಿ ಅಗತ್ಯವಿದೆ.'
-      : 'Dangerous pothole on road surface requiring urgent asphalt patching.'
-  );
+  // Load initial analysis from props or sessionStorage
+  const [analysisResult, setAnalysisResult] = useState<any>(() => {
+    if (initialAnalysis !== undefined) return initialAnalysis;
+    try {
+      const stored = sessionStorage.getItem('current_analysis');
+      if (stored) return JSON.parse(stored).classification;
+    } catch {}
+    return {
+      category: null,
+      confidence: 0,
+      severity: 'MEDIUM',
+      explanation: 'No automated analysis completed yet.',
+      source: 'fallback',
+    };
+  });
 
-  const [categoryCode, setCategoryCode] = useState('pothole_road_damage');
+  const [categoryCode, setCategoryCode] = useState<string>(() => {
+    if (initialAnalysis?.category) return initialAnalysis.category;
+    try {
+      const stored = sessionStorage.getItem('current_analysis');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed.classification?.category) return parsed.classification.category;
+      }
+    } catch {}
+    return '';
+  });
+
+  const [draftResult, setDraftResult] = useState<any>(() => {
+    if (initialDraft !== undefined) return initialDraft;
+    try {
+      const stored = sessionStorage.getItem('current_analysis');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed.draft) return parsed.draft;
+      }
+    } catch {}
+    return null;
+  });
+
+  const [description, setDescription] = useState(() => {
+    try {
+      const stored = sessionStorage.getItem('current_description');
+      if (stored !== null) return stored;
+    } catch {}
+    return i18n.language === 'kn'
+      ? 'ರಸ್ತೆಯ ಮೇಲ್ಮೈಯಲ್ಲಿ ಅಪಾಯಕಾರಿ ಗುಂಡಿ ಬಿದ್ದಿದ್ದು ತುರ್ತು ದುರಸ್ತಿ ಅಗತ್ಯವಿದೆ.'
+      : 'Dangerous pothole on road surface requiring urgent asphalt patching.';
+  });
+
   const [categories, setCategories] = useState<any[]>([]);
   const [authorityInfo, setAuthorityInfo] = useState<any>(null);
   const [noAuthoritiesConfigured, setNoAuthoritiesConfigured] = useState(false);
+  const [loadingDraft, setLoadingDraft] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     api.getCategories().then((res) => {
       if (res.data?.categories) setCategories(res.data.categories);
     }).catch(() => {});
+  }, []);
 
-    // Resolve authority for sample point (MG Road Shantalanagar)
+  useEffect(() => {
+    if (!categoryCode || categoryCode === 'other') {
+      setAuthorityInfo(null);
+      return;
+    }
+
     setNoAuthoritiesConfigured(false);
     api.resolveAuthority(12.9716, 77.5946, categoryCode)
       .then((res) => {
@@ -41,12 +104,40 @@ export const ReviewView: React.FC = () => {
       });
   }, [categoryCode]);
 
+  const handleCategorySelect = async (newCode: string) => {
+    setCategoryCode(newCode);
+
+    if (!newCode || newCode === 'other') {
+      setDraftResult(null);
+      return;
+    }
+
+    // Trigger draft request for confirmed category
+    setLoadingDraft(true);
+    try {
+      const res = await api.draftComplaint({
+        category: newCode,
+        text: description,
+        location: 'Near MG Road, Shantalanagar, Bengaluru Central',
+        severity: analysisResult?.severity || 'MEDIUM',
+      });
+      if (res.data?.draft) {
+        setDraftResult(res.data.draft);
+      }
+    } catch (err: any) {
+      console.warn('Draft generation error:', err.message);
+    } finally {
+      setLoadingDraft(false);
+    }
+  };
+
   const handlePreparePackage = async () => {
+    if (!categoryCode || categoryCode === 'other') return;
     setLoading(true);
     try {
-      // 1. Create draft complaint
+      const matchedCat = categories.find((c) => c.code === categoryCode);
       const compRes = await api.createComplaint({
-        categoryId: 'cat-pothole',
+        categoryId: matchedCat?.category_id || 'cat-pothole',
         description,
         locationLat: 12.9716,
         locationLng: 77.5946,
@@ -58,11 +149,8 @@ export const ReviewView: React.FC = () => {
       });
 
       const complaintId = compRes.data.complaint.id;
-
-      // 2. Prepare handoff filing package
       const prepRes = await api.prepareHandoff(complaintId);
       sessionStorage.setItem('current_handoff', JSON.stringify(prepRes.data));
-
       navigate(`/handoff/${complaintId}`);
     } catch (err: any) {
       alert(err.message || 'Error preparing filing package');
@@ -70,6 +158,9 @@ export const ReviewView: React.FC = () => {
       setLoading(false);
     }
   };
+
+  const isFallbackOrNull = !analysisResult?.category || analysisResult?.source === 'fallback';
+  const hasCategory = Boolean(categoryCode && categoryCode !== 'other');
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 py-4">
@@ -80,40 +171,83 @@ export const ReviewView: React.FC = () => {
         </p>
       </div>
 
+      {/* Notice: Null category or Fallback used */}
+      {isFallbackOrNull && (
+        <div
+          data-testid="photo-analysis-notice"
+          className="bg-[#FFF4E5] border border-[#FFE2B8] text-[#8A3B00] p-3 rounded-lg text-xs flex items-center gap-2 shadow-sm"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 text-[#8A3B00]" />
+          <span className="font-medium">{t('review.photoAnalysisFailed')}</span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Left Column: AI Suggestion & Issue Details */}
+        {/* Left Column: Category Picker & AI Context */}
         <div className="space-y-4">
-          {/* AI Suggestion Card */}
           <Card className="bg-gradient-to-br from-[#EFF6FC] to-white border-[#C7E0F4]">
             <div className="flex items-center justify-between mb-2">
               <span className="flex items-center text-xs font-semibold text-[#0078D4]">
                 <Sparkles className="w-4 h-4 mr-1 text-[#0078D4]" />
                 {t('review.aiSection')}
               </span>
-              <span className="text-xs font-mono bg-white px-2 py-0.5 rounded border border-[#C7E0F4] text-[#0078D4]">
-                {t('review.aiConfidence')}: 94%
-              </span>
+              {analysisResult?.source === 'fallback' ? (
+                <span
+                  data-testid="suggestion-source-label"
+                  className="text-[11px] font-medium bg-[#F3F2F1] text-[#616161] px-2 py-0.5 rounded border border-[#E0E0E0]"
+                >
+                  {t('review.fallbackSuggestionLabel')}
+                </span>
+              ) : (
+                <span className="text-xs font-mono bg-white px-2 py-0.5 rounded border border-[#C7E0F4] text-[#0078D4]">
+                  {t('review.aiConfidence')}: {Math.round((analysisResult?.confidence || 0.9) * 100)}%
+                </span>
+              )}
             </div>
+
+            {analysisResult?.source === 'fallback' && (
+              <div
+                data-testid="confirm-category-notice"
+                className="text-xs text-[#004E8C] bg-[#EFF6FC] p-2 rounded border border-[#C7E0F4] mb-3"
+              >
+                {t('review.mustConfirmCategory')}
+              </div>
+            )}
+
             <p className="text-xs text-[#616161] mb-3">
               {t('review.aiNote')}
             </p>
 
-            <div className="space-y-2">
+            {/* Category Picker */}
+            <div data-testid="category-picker-section" className="space-y-2">
               <label className="block text-xs font-medium text-[#242424]">
                 {t('review.categoryLabel')}
               </label>
               <select
+                data-testid="category-select"
                 value={categoryCode}
-                onChange={(e) => setCategoryCode(e.target.value)}
+                onChange={(e) => handleCategorySelect(e.target.value)}
                 className="w-full text-sm p-2 rounded border border-[#E0E0E0] bg-white focus:ring-2 focus:ring-[#0078D4]"
               >
+                <option value="">{t('review.chooseCategoryPlaceholder')}</option>
                 {categories.map((c) => (
                   <option key={c.category_id} value={c.code}>
                     {i18n.language === 'kn' ? c.name_kn : c.name_en}
                   </option>
                 ))}
+                <option value="other">{t('review.otherCategory')}</option>
               </select>
             </div>
+
+            {/* "Other / not sure" Option Notice */}
+            {categoryCode === 'other' && (
+              <div
+                data-testid="other-category-notice"
+                className="mt-3 text-xs text-[#D83B01] bg-[#FDF3F2] p-2.5 rounded border border-[#F9D9D6]"
+              >
+                {t('review.otherNotice')}
+              </div>
+            )}
           </Card>
 
           {/* Description Card */}
@@ -128,6 +262,32 @@ export const ReviewView: React.FC = () => {
               className="w-full text-sm p-2.5 rounded border border-[#E0E0E0] focus:ring-2 focus:ring-[#0078D4]"
             />
           </Card>
+
+          {/* Generated Draft Section - ONLY displayed when category exists */}
+          {hasCategory && draftResult && (
+            <Card data-testid="draft-card" className="border-l-4 border-l-[#0078D4]">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold text-[#242424]">
+                  {t('review.draftSection')}
+                </span>
+                <span className="text-[11px] font-mono text-[#616161]">
+                  {draftResult.source === 'fallback' ? 'deterministic' : 'AI-synthesized'}
+                </span>
+              </div>
+              <div className="text-xs text-[#242424] bg-[#F8F9FA] p-2.5 rounded border border-[#E0E0E0] mb-2">
+                {i18n.language === 'kn' ? draftResult.summaryKn : draftResult.summaryEn}
+              </div>
+              <div className="text-[11px] text-[#616161]">
+                <strong>{t('review.actionRequired')}:</strong> {draftResult.actionRequired}
+              </div>
+            </Card>
+          )}
+
+          {loadingDraft && (
+            <div data-testid="loading-draft-indicator" className="text-xs text-[#0078D4] animate-pulse">
+              Requesting draft for selected category...
+            </div>
+          )}
         </div>
 
         {/* Right Column: Location & Routed Authority */}
@@ -157,7 +317,7 @@ export const ReviewView: React.FC = () => {
                 <Building2 className={`w-4 h-4 mr-1.5 ${noAuthoritiesConfigured ? 'text-[#D83B01]' : 'text-[#107C10]'}`} />
                 <span>{t('review.authoritySection')}</span>
               </span>
-              <Badge status={noAuthoritiesConfigured ? 'NEEDS MANUAL CHECK' : (authorityInfo?.routing_confidence || 'HIGH')} />
+              <Badge status={noAuthoritiesConfigured ? 'NEEDS MANUAL CHECK' : (authorityInfo?.routing_confidence || (hasCategory ? 'HIGH' : 'PENDING CATEGORY'))} />
             </div>
 
             {noAuthoritiesConfigured ? (
@@ -174,7 +334,7 @@ export const ReviewView: React.FC = () => {
                     : "Note: Verified authority directory must be seeded into the database before automated filing can route."}
                 </div>
               </div>
-            ) : (
+            ) : hasCategory ? (
               <>
                 {authorityInfo?.is_unverified && (
                   <div
@@ -198,10 +358,14 @@ export const ReviewView: React.FC = () => {
                     {t('review.routingWhy')}
                   </div>
                   <p className="text-xs text-[#616161] leading-relaxed">
-                    Potholes on non-arterial streets within Central Corporation are governed by the local executive engineer under GBA 2024 Act.
+                    Civic issues on municipal jurisdiction are governed by the local executive engineer under GBA 2024 Act.
                   </p>
                 </div>
               </>
+            ) : (
+              <div className="text-xs text-[#616161] italic p-2">
+                Choose a category to resolve the responsible civic authority.
+              </div>
             )}
           </Card>
         </div>
@@ -212,7 +376,10 @@ export const ReviewView: React.FC = () => {
         <Button variant="subtle" onClick={() => navigate('/capture')}>
           {t('common.back')}
         </Button>
-        <Button onClick={handlePreparePackage} disabled={loading}>
+        <Button
+          onClick={handlePreparePackage}
+          disabled={loading || !hasCategory || noAuthoritiesConfigured}
+        >
           <span>{loading ? t('common.loading') : t('review.proceedHandoff')}</span>
           <ArrowRight className="w-4 h-4 ml-1.5" />
         </Button>

@@ -3,28 +3,102 @@ import { z } from 'zod';
 import { prisma } from '../../infrastructure/db';
 import { AuthenticatedRequest } from '../../middleware/auth.middleware';
 import { ManualHandoffAdapter } from '../../infrastructure/providers/authority.adapter';
-import { aiService } from '../../ai';
+import { aiService, MunicipalCategoryEnum, SeverityEnum } from '../../ai';
 
-const analyzeComplaintSchema = z.object({
-  text: z.string().min(3, 'Complaint description text is required'),
-  location: z.string().optional(),
-  hasPhoto: z.boolean().default(false),
-});
+/**
+ * Validates image magic bytes (supports JPEG, PNG, WebP)
+ */
+export function verifyImageMagicBytes(buffer: Buffer): 'jpeg' | 'png' | 'webp' | null {
+  if (buffer.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'jpeg';
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
+    return 'png';
+  }
+  // WebP: RIFF (bytes 0..3) and WEBP (bytes 8..11)
+  if (
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'webp';
+  }
+  return null;
+}
+
+const analyzeComplaintSchema = z
+  .object({
+    text: z.string().min(3, 'Complaint description text is required').max(2000, 'Complaint description must not exceed 2000 characters').optional(),
+    description: z.string().min(3).max(2000, 'Complaint description must not exceed 2000 characters').optional(),
+    location: z.string().max(500).optional(),
+    hasPhoto: z.boolean().default(false),
+    photoBase64: z.string().optional(),
+  })
+  .refine((data) => Boolean(data.text || data.description), {
+    message: 'Complaint description is required (text or description field)',
+    path: ['text'],
+  });
 
 export async function analyzeComplaint(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
     const validated = analyzeComplaintSchema.parse(req.body);
-    const classification = await aiService.classifyIssue(validated.text, {
+    const complaintText = (validated.text || validated.description)!;
+
+    if (validated.photoBase64 && validated.photoBase64.trim() !== '') {
+      // Decode base64 payload
+      const cleanBase64 = validated.photoBase64.replace(/^data:image\/[a-z0-9.+_-]+;base64,/i, '').trim();
+      const imageBuffer = Buffer.from(cleanBase64, 'base64');
+
+      // Cap decoded image at 5 MB (Rule 7)
+      const MAX_DECODED_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+      if (imageBuffer.length > MAX_DECODED_IMAGE_BYTES) {
+        return res.status(400).json({
+          success: false,
+          error: {
+            code: 'IMAGE_TOO_LARGE',
+            message: `Decoded image exceeds maximum allowed size of 5 MB (${imageBuffer.length} bytes)`,
+          },
+        });
+      }
+
+      // Verify magic bytes: accept only JPEG, PNG, and WebP (Rule 7)
+      const detectedFormat = verifyImageMagicBytes(imageBuffer);
+      if (!detectedFormat) {
+        return res.status(400).json({
+          success: false,
+          error: {
+            code: 'INVALID_IMAGE_FORMAT',
+            message: 'Invalid image format. Only JPEG, PNG, and WebP images are accepted (verified by magic bytes).',
+          },
+        });
+      }
+    }
+
+    const classification = await aiService.classifyIssue(complaintText, {
       location: validated.location,
       hasPhoto: validated.hasPhoto,
+      photoBase64: validated.photoBase64,
     });
 
-    const draft = await aiService.draftComplaint(
-      classification.category,
-      validated.text,
-      validated.location || 'Bengaluru',
-      classification.severity
-    );
+    const draft = classification.category
+      ? await aiService.draftComplaint(
+          classification.category,
+          complaintText,
+          validated.location || 'Bengaluru',
+          classification.severity
+        )
+      : null;
 
     return res.json({
       success: true,
@@ -32,6 +106,43 @@ export async function analyzeComplaint(req: AuthenticatedRequest, res: Response,
         classification,
         draft,
         modelUsed: `${aiService.getModelsConfig().fastModel} (fast) + ${aiService.getModelsConfig().draftModel} (draft)`,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+const draftComplaintSchema = z
+  .object({
+    category: MunicipalCategoryEnum,
+    text: z.string().min(3, 'Complaint description is required').max(2000, 'Complaint description must not exceed 2000 characters').optional(),
+    description: z.string().min(3).max(2000, 'Complaint description must not exceed 2000 characters').optional(),
+    location: z.string().max(500).optional(),
+    severity: SeverityEnum.default('MEDIUM'),
+  })
+  .refine((data) => Boolean(data.text || data.description), {
+    message: 'Complaint description is required (text or description field)',
+    path: ['text'],
+  });
+
+export async function draftComplaintController(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const validated = draftComplaintSchema.parse(req.body);
+    const complaintText = (validated.text || validated.description)!;
+
+    const draft = await aiService.draftComplaint(
+      validated.category,
+      complaintText,
+      validated.location || 'Bengaluru',
+      validated.severity
+    );
+
+    return res.json({
+      success: true,
+      data: {
+        draft,
+        modelUsed: aiService.getModelsConfig().draftModel,
       },
     });
   } catch (err) {

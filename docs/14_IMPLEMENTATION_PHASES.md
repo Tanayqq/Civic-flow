@@ -9,7 +9,7 @@ Repo, env, CI, DB schema + migrations (use LocalBody and data-driven regions/cat
 Accept: app runs; user can register/login; seed loads; tests pass.
 
 ## Phase 2 — Evidence
-Camera, 2-second capture, GPS/accuracy/map-pin fallback, timestamps, upload with retry, server hash, storage.
+Camera photo capture, GPS/accuracy/map-pin fallback, timestamps, upload with retry, server hash, storage.
 Accept: capture works on Android Chrome + iOS Safari; permission-denied path works; hash verified server-side; bad files rejected.
 
 ## Phase 3 — GIS + routing

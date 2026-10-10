@@ -7,6 +7,7 @@ import {
   markFiled,
   addReference,
   analyzeComplaint,
+  draftComplaintController,
   getDuplicates,
 } from './complaint.controller';
 import { authMiddleware } from '../../middleware/auth.middleware';
@@ -17,6 +18,7 @@ export const complaintRouter = Router();
 complaintRouter.use(authMiddleware as any);
 
 complaintRouter.post('/analyze', aiRateLimiter, analyzeComplaint as any);
+complaintRouter.post('/draft', aiRateLimiter, draftComplaintController as any);
 complaintRouter.get('/duplicates', getDuplicates as any);
 complaintRouter.post('/', createComplaint as any);
 complaintRouter.get('/', listComplaints as any);

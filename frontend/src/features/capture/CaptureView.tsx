@@ -1,31 +1,245 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Camera, Video, MapPin, AlertCircle, Shield, CheckCircle2 } from 'lucide-react';
+import {
+  Camera,
+  MapPin,
+  AlertCircle,
+  Shield,
+  CheckCircle2,
+  Upload,
+  RefreshCw,
+  Map,
+} from 'lucide-react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
+import { api } from '../../services/api';
+import {
+  prepareImageForUpload,
+  ProcessedImageResult,
+} from '../../services/image-processor';
+import { MapPinPicker } from './MapPinPicker';
 
 export const CaptureView: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const [isLiveCaptured, setIsLiveCaptured] = useState(true);
-  const [gpsAccuracy, setGpsAccuracy] = useState(4.2);
-  const [capturedMedia, setCapturedMedia] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
 
-  const handleCapture = () => {
-    // Phase 1 Mock Capture: create simulated live image representation
-    setCapturedMedia('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="%23242424"/><text x="50%" y="45%" fill="white" font-size="16" text-anchor="middle" font-family="sans-serif">Live In-App Photo</text><text x="50%" y="60%" fill="%230078D4" font-size="12" text-anchor="middle" font-family="sans-serif">GPS: 12.9716 N, 77.5946 E (±4.2m)</text></svg>');
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [isLiveCaptured, setIsLiveCaptured] = useState(true);
+
+  // GPS / Location state
+  const [gpsLat, setGpsLat] = useState(12.9716);
+  const [gpsLng, setGpsLng] = useState(77.5946);
+  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(4.2);
+  const [locationSource, setLocationSource] = useState<'live_gps' | 'map_pin'>('live_gps');
+  const [showMapPicker, setShowMapPicker] = useState(false);
+
+  // Optional citizen description before analysis (max 2000 chars)
+  const [description, setDescription] = useState('');
+
+  // Media state (strictly photo-only)
+  const [capturedMedia, setCapturedMedia] = useState<string | null>(null);
+  const [processedResult, setProcessedResult] = useState<ProcessedImageResult | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  // Initialize camera stream
+  const startCamera = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError('CAMERA_UNSUPPORTED');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false,
+      });
+      mediaStreamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+      }
+      setIsCameraActive(true);
+      setCameraError(null);
+    } catch (err: any) {
+      setCameraError(err.name || 'PERMISSION_DENIED');
+      setIsCameraActive(false);
+    }
   };
 
-  const handleProceed = () => {
+  const stopCamera = () => {
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+    }
+    setIsCameraActive(false);
+  };
+
+  useEffect(() => {
+    startCamera();
+
+    // Geolocation watching
+    let watchId: number | null = null;
+    if (navigator.geolocation) {
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          setGpsLat(Number(pos.coords.latitude.toFixed(6)));
+          setGpsLng(Number(pos.coords.longitude.toFixed(6)));
+          setGpsAccuracy(pos.coords.accuracy);
+        },
+        () => {
+          setLocationSource('map_pin');
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    } else {
+      setLocationSource('map_pin');
+    }
+
+    return () => {
+      stopCamera();
+      if (watchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchId);
+      }
+    };
+  }, []);
+
+  const processImageBlobOrFile = async (fileOrBlob: File | Blob) => {
+    setIsProcessing(true);
+    setErrorMessage(null);
+    try {
+      // Re-encodes through canvas: longest side <= 1600 px, ~0.8 quality, target < 1 MB, EXIF stripped
+      const processed = await prepareImageForUpload(fileOrBlob);
+      setProcessedResult(processed);
+      setCapturedMedia(processed.base64);
+    } catch {
+      setErrorMessage(t('capture.photoTooLargeOrFailed'));
+      setCapturedMedia(null);
+      setProcessedResult(null);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleTakePhoto = async () => {
+    if (isCameraActive && videoRef.current) {
+      const video = videoRef.current;
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth || 1280;
+      canvas.height = video.videoHeight || 720;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      }
+      canvas.toBlob(async (blob) => {
+        if (blob) {
+          await processImageBlobOrFile(blob);
+          stopCamera();
+        }
+      }, 'image/jpeg', 0.9);
+      return;
+    }
+
+    // Fallback simulated capture if no camera device or mock environment
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 800;
+      canvas.height = 600;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#242424';
+        ctx.fillRect(0, 0, 800, 600);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '24px sans-serif';
+        ctx.fillText('Live In-App Photo', 280, 280);
+        ctx.fillStyle = '#0078D4';
+        ctx.font = '18px sans-serif';
+        ctx.fillText(`GPS: ${gpsLat.toFixed(4)} N, ${gpsLng.toFixed(4)} E`, 240, 330);
+      }
+      canvas.toBlob(async (blob) => {
+        if (blob) {
+          await processImageBlobOrFile(blob);
+        }
+      }, 'image/jpeg', 0.9);
+    } catch {
+      setErrorMessage(t('capture.photoTooLargeOrFailed'));
+    }
+  };
+
+  const handleFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsLiveCaptured(false);
+    stopCamera();
+    await processImageBlobOrFile(file);
+  };
+
+  const handleRetake = () => {
+    setCapturedMedia(null);
+    setProcessedResult(null);
+    setErrorMessage(null);
+    startCamera();
+  };
+
+  const handleProceed = async () => {
+    if (errorMessage || !capturedMedia || !processedResult) {
+      return;
+    }
+
+    setIsProcessing(true);
+    const citizenText = description.trim();
+
+    try {
+      const analyzePayload = {
+        text: citizenText,
+        location: `Lat: ${gpsLat}, Lng: ${gpsLng}`,
+        hasPhoto: true,
+        photoBase64: processedResult.base64,
+      };
+
+      const res = await api.analyzeComplaint(analyzePayload);
+      sessionStorage.setItem(
+        'current_analysis',
+        JSON.stringify({
+          classification: res.data?.classification || {
+            category: null,
+            source: 'fallback',
+            confidence: 0,
+          },
+          draft: null,
+        })
+      );
+    } catch {
+      sessionStorage.setItem(
+        'current_analysis',
+        JSON.stringify({
+          classification: {
+            category: null,
+            source: 'fallback',
+            confidence: 0,
+          },
+          draft: null,
+        })
+      );
+    } finally {
+      setIsProcessing(false);
+    }
+
+    // Store citizen's description for the draft review screen
+    sessionStorage.setItem('current_description', citizenText);
+
     const evidencePayload = {
-      image: capturedMedia || 'sample_image_data',
+      image: processedResult.base64,
       isLiveCaptured,
-      locationSource: isLiveCaptured ? 'live_gps' : 'fallback',
-      gpsLat: 12.9716,
-      gpsLng: 77.5946,
-      gpsAccuracy,
+      locationSource,
+      gpsLat,
+      gpsLng,
+      gpsAccuracy: gpsAccuracy || 4.2,
       timestamp: new Date().toISOString(),
     };
     sessionStorage.setItem('current_evidence', JSON.stringify(evidencePayload));
@@ -37,44 +251,69 @@ export const CaptureView: React.FC = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-[#242424]">{t('capture.title')}</h1>
-          <p className="text-xs text-[#616161]">Phase 1 Camera Skeleton & Evidence Metadata</p>
+          <p className="text-xs text-[#616161]">Photo-Only In-App Capture & Location</p>
         </div>
         <div className="flex items-center space-x-1.5 bg-[#EFF6FC] border border-[#C7E0F4] text-[#0078D4] text-xs font-semibold px-2.5 py-1 rounded-full">
           <Shield className="w-3.5 h-3.5" />
-          <span>{isLiveCaptured ? t('capture.cameraNotice') : 'Imported/Fallback Media'}</span>
+          <span>{isLiveCaptured ? t('capture.cameraNotice') : t('capture.notLiveCaptured')}</span>
         </div>
       </div>
 
-      {/* Camera Viewfinder Skeleton */}
+      {/* Error Notice */}
+      {errorMessage && (
+        <div
+          data-testid="image-process-error"
+          className="bg-[#FFF4E5] border border-[#FFE2B8] text-[#8A3B00] p-3 rounded-lg text-xs flex items-center gap-2 shadow-sm"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 text-[#8A3B00]" />
+          <span className="font-medium">{errorMessage}</span>
+        </div>
+      )}
+
+      {/* Camera Viewfinder */}
       <Card className="p-0 overflow-hidden bg-black text-white relative rounded-xl border border-[#333]">
-        <div className="aspect-[4/3] flex flex-col items-center justify-center p-6 bg-gradient-to-b from-neutral-900 to-black relative">
+        <div className="aspect-[4/3] flex flex-col items-center justify-center bg-gradient-to-b from-neutral-900 to-black relative overflow-hidden">
           {capturedMedia ? (
             <img src={capturedMedia} alt="Evidence Preview" className="w-full h-full object-cover" />
+          ) : isCameraActive ? (
+            <video
+              ref={videoRef}
+              data-testid="camera-video-preview"
+              autoPlay
+              playsInline
+              muted
+              className="w-full h-full object-cover"
+            />
           ) : (
-            <div className="text-center space-y-3">
+            <div className="text-center space-y-3 p-6">
               <Camera className="w-16 h-16 text-neutral-500 mx-auto animate-pulse" />
               <div className="text-sm font-medium text-neutral-300">
-                In-App Camera Viewfinder Skeleton
+                In-App Camera Viewfinder
               </div>
               <div className="text-xs text-neutral-500 max-w-xs mx-auto">
-                Live viewfinder stream with server-side SHA-256 hash computation (Phase 2 integration)
+                Live viewfinder stream with server-side SHA-256 hash computation
               </div>
             </div>
           )}
 
           {/* Overlay GPS Indicator */}
-          <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-md px-3 py-1.5 rounded-md text-xs font-mono flex items-center space-x-2 border border-white/10">
+          <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-md px-3 py-1.5 rounded-md text-xs font-mono flex items-center space-x-2 border border-white/10 z-10">
             <MapPin className="w-3.5 h-3.5 text-emerald-400" />
             <span>
-              {isLiveCaptured
-                ? t('capture.gpsGood', { meters: gpsAccuracy.toFixed(1) })
+              {locationSource === 'live_gps' && gpsAccuracy !== null
+                ? gpsAccuracy <= 15
+                  ? t('capture.gpsGood', { meters: gpsAccuracy.toFixed(1) })
+                  : t('capture.gpsCoarse', { meters: gpsAccuracy.toFixed(1) })
                 : t('capture.gpsFallback')}
             </span>
           </div>
 
-          {/* Fallback Notice if Permission Denied */}
-          {!isLiveCaptured && (
-            <div className="absolute bottom-3 inset-x-3 bg-amber-500/90 text-white p-2.5 rounded text-xs flex items-center space-x-2">
+          {/* Permission Denied Fallback Notice */}
+          {(!isLiveCaptured || cameraError) && (
+            <div
+              data-testid="permission-denied-notice"
+              className="absolute bottom-3 inset-x-3 bg-amber-500/95 text-white p-2.5 rounded text-xs flex items-center space-x-2 z-10 shadow-lg"
+            >
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{t('capture.permissionDenied')}</span>
             </div>
@@ -82,36 +321,140 @@ export const CaptureView: React.FC = () => {
         </div>
 
         {/* Viewfinder Controls */}
-        <div className="p-4 bg-neutral-900 flex items-center justify-between border-t border-neutral-800">
+        <div className="p-4 bg-neutral-900 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-800">
           <div className="flex items-center space-x-2">
             <button
-              onClick={() => setIsLiveCaptured(!isLiveCaptured)}
+              onClick={() => {
+                if (isLiveCaptured) {
+                  stopCamera();
+                  setIsLiveCaptured(false);
+                } else {
+                  startCamera();
+                }
+              }}
               className="text-xs text-neutral-400 hover:text-white underline underline-offset-2"
             >
               Toggle {isLiveCaptured ? 'Permission-Denied Simulation' : 'Live Capture Mode'}
             </button>
+            <label
+              htmlFor="photo-file-input"
+              className="cursor-pointer text-xs bg-neutral-800 hover:bg-neutral-700 text-neutral-200 px-2 py-1 rounded border border-neutral-700 flex items-center gap-1"
+            >
+              <Upload className="w-3 h-3" />
+              <span>{t('capture.selectPhoto')}</span>
+            </label>
+            <input
+              id="photo-file-input"
+              type="file"
+              data-testid="photo-file-input"
+              accept="image/*"
+              className="hidden"
+              onChange={handleFileInputChange}
+            />
           </div>
 
           <div className="flex items-center space-x-3">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleCapture}
-              className="bg-neutral-800 text-white hover:bg-neutral-700 border border-neutral-700"
-            >
-              <Video className="w-4 h-4 mr-1.5" />
-              <span>{t('capture.recordVideo')}</span>
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleCapture}
-              className="bg-[#0078D4] text-white hover:bg-[#106EBE]"
-            >
-              <Camera className="w-4 h-4 mr-1.5" />
-              <span>{t('capture.takePhoto')}</span>
-            </Button>
+            {capturedMedia ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleRetake}
+                className="bg-neutral-800 text-white hover:bg-neutral-700 border border-neutral-700"
+              >
+                <RefreshCw className="w-4 h-4 mr-1.5" />
+                <span>{t('capture.retake')}</span>
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={handleTakePhoto}
+                className="bg-[#0078D4] text-white hover:bg-[#106EBE]"
+              >
+                <Camera className="w-4 h-4 mr-1.5" />
+                <span>{t('capture.takePhoto')}</span>
+              </Button>
+            )}
           </div>
         </div>
+      </Card>
+
+      {/* Location Details & Map Pin Fallback */}
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-2 text-xs font-semibold text-[#242424]">
+            <MapPin className="w-4 h-4 text-[#0078D4]" />
+            <span>{t('capture.gpsAccuracy')}</span>
+          </div>
+          <Button
+            variant="subtle"
+            size="sm"
+            onClick={() => {
+              setShowMapPicker(!showMapPicker);
+              if (!showMapPicker) {
+                setLocationSource('map_pin');
+              }
+            }}
+            className="text-xs"
+          >
+            <Map className="w-3.5 h-3.5 mr-1" />
+            <span>{showMapPicker ? t('capture.useGps') : t('capture.useMapPin')}</span>
+          </Button>
+        </div>
+
+        {showMapPicker ? (
+          <div className="space-y-2 pt-1">
+            <p className="text-xs text-[#616161]">{t('capture.pinLocation')}</p>
+            <MapPinPicker
+              lat={gpsLat}
+              lng={gpsLng}
+              onChange={(newLat, newLng) => {
+                setGpsLat(newLat);
+                setGpsLng(newLng);
+                setLocationSource('map_pin');
+              }}
+            />
+          </div>
+        ) : (
+          <div className="flex items-center justify-between text-xs bg-[#F8F9FA] p-2.5 rounded border border-[#E0E0E0]">
+            <div>
+              <span className="font-medium text-[#242424]">
+                {locationSource === 'live_gps'
+                  ? gpsAccuracy !== null && gpsAccuracy <= 15
+                    ? t('capture.gpsGood', { meters: gpsAccuracy.toFixed(1) })
+                    : t('capture.gpsCoarse', { meters: (gpsAccuracy || 20).toFixed(1) })
+                  : t('capture.gpsFallback')}
+              </span>
+              <div className="text-[11px] text-[#616161] font-mono mt-0.5">
+                {gpsLat.toFixed(5)}° N, {gpsLng.toFixed(5)}° E
+              </div>
+            </div>
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-white border border-[#E0E0E0]">
+              {locationSource}
+            </span>
+          </div>
+        )}
+      </Card>
+
+      {/* Optional Citizen Description Box (Max 2000 characters) */}
+      <Card className="space-y-2">
+        <div className="flex items-center justify-between">
+          <label htmlFor="capture-description" className="block text-xs font-semibold text-[#242424]">
+            {t('capture.descriptionLabel')} <span className="font-normal text-[#616161]">({t('capture.optional')})</span>
+          </label>
+          <span className="text-[11px] font-mono text-[#616161]">
+            {description.length}/2000
+          </span>
+        </div>
+        <textarea
+          id="capture-description"
+          data-testid="capture-description-input"
+          rows={3}
+          maxLength={2000}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder={t('capture.descriptionPlaceholder')}
+          className="w-full text-sm p-2.5 rounded border border-[#E0E0E0] focus:ring-2 focus:ring-[#0078D4]"
+        />
       </Card>
 
       {/* Action / Next step */}
@@ -119,9 +462,13 @@ export const CaptureView: React.FC = () => {
         <Button variant="subtle" onClick={() => navigate('/')}>
           {t('common.cancel')}
         </Button>
-        <Button onClick={handleProceed} disabled={!capturedMedia}>
+        <Button
+          data-testid="proceed-review-button"
+          onClick={handleProceed}
+          disabled={!capturedMedia || Boolean(errorMessage) || isProcessing}
+        >
           <CheckCircle2 className="w-4 h-4 mr-1.5" />
-          <span>{t('capture.proceedReview')}</span>
+          <span>{isProcessing ? t('common.loading') : t('capture.proceedReview')}</span>
         </Button>
       </div>
     </div>

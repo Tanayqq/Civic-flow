@@ -6,6 +6,8 @@ import {
   ClassificationResultSchema,
   DraftResult,
   DraftResultSchema,
+  MunicipalCategory,
+  SeverityLevel,
 } from './types';
 import {
   buildClassificationSystemPrompt,
@@ -16,6 +18,56 @@ import {
   buildDraftingUserPrompt,
 } from './prompts/drafting.prompt';
 import { buildVisionSystemPrompt } from './prompts/vision.prompt';
+
+export interface DraftValidationResult {
+  valid: boolean;
+  violation?: string;
+}
+
+export function validateDraftContent(
+  draft: DraftResult,
+  rawDescription: string,
+  location: string
+): DraftValidationResult {
+  const combinedDraftText = `${draft.summaryEn} ${draft.summaryKn} ${draft.summaryHi || ''} ${draft.actionRequired} ${draft.urgencyRationale}`;
+  const inputLower = `${rawDescription} ${location}`.toLowerCase();
+
+  // 1. Forbidden deadlines: number + hours/days, or "within N" (supports ASCII, Kannada, and Devanagari digits)
+  const digitsPattern = '[0-9\\u0CE6-\\u0CEF\\u0966-\\u096F]+';
+  const deadlineRegexEn = new RegExp(`\\b${digitsPattern}\\s*(?:hour|hr|day)s?\\b|\\bwithin\\s+${digitsPattern}`, 'i');
+  const deadlineRegexReg = new RegExp(`${digitsPattern}\\s*(?:ಗಂಟೆ|ದಿನ|घंटे|घंटा|दिन)`, 'i');
+
+  if (deadlineRegexEn.test(combinedDraftText) || deadlineRegexReg.test(combinedDraftText)) {
+    return { valid: false, violation: 'Invented deadline with hours/days' };
+  }
+
+  // 2. Unstated road classifications
+  const roadClasses = ['arterial', 'sub-arterial', 'highway', 'major corridor', 'expressway'];
+  for (const rc of roadClasses) {
+    if (new RegExp(`\\b${rc}\\b`, 'i').test(combinedDraftText) && !inputLower.includes(rc)) {
+      return { valid: false, violation: `Unstated road classification: ${rc}` };
+    }
+  }
+
+  // 3. First-person words and gendered Hindi forms
+  if (/\b(?:I|my|me|we|our|us)\b/i.test(draft.summaryEn) || /\b(?:I|my|me|we|our|us)\b/i.test(draft.actionRequired)) {
+    return { valid: false, violation: 'English first-person pronoun' };
+  }
+  if (/(?:ನಾನು|ನನ್ನ|ನಾವು|ನಮ್ಮ|ನಮಗೆ)/.test(draft.summaryKn)) {
+    return { valid: false, violation: 'Kannada first-person pronoun' };
+  }
+  if (draft.summaryHi && /(?:मैं|मेरा|मेरी|मेरे|हम|हमारा|हमारी|हमारे|चाहता|चाहती)/.test(draft.summaryHi)) {
+    return { valid: false, violation: 'Hindi first-person pronoun or gendered verb form' };
+  }
+
+  // 4. Invented telephone numbers or personal names not in input
+  const phoneMatch = combinedDraftText.match(/\b(?:\+?\d{1,3}[- ]?)?\(?\d{2,5}\)?[- ]?\d{3,5}[- ]?\d{3,5}\b|\b\d{10}\b/);
+  if (phoneMatch && !inputLower.includes(phoneMatch[0].trim())) {
+    return { valid: false, violation: 'Invented telephone number not present in citizen input' };
+  }
+
+  return { valid: true };
+}
 
 export class ProviderAgnosticAiService implements AiModule {
   private client: OpenAI | null = null;
@@ -91,42 +143,63 @@ export class ProviderAgnosticAiService implements AiModule {
     text: string,
     metadata?: { location?: string; hasPhoto?: boolean; photoBase64?: string }
   ): Promise<ClassificationResult> {
+    const isVision = Boolean(metadata?.photoBase64);
+
     if (!this.client) {
-      return this.fallbackClassify(text);
+      return isVision ? this.fallbackVisionClassify(text) : this.fallbackClassify(text);
     }
 
-    const systemPrompt = metadata?.photoBase64 && this.visionModel
+    const systemPrompt = isVision && this.visionModel
       ? buildVisionSystemPrompt()
       : buildClassificationSystemPrompt();
 
     const userPrompt = buildClassificationUserPrompt(text, metadata?.location, metadata?.hasPhoto);
+    const userMessageContent = metadata?.photoBase64
+      ? [
+          {
+            type: 'text' as const,
+            text: userPrompt,
+          },
+          {
+            type: 'image_url' as const,
+            image_url: {
+              url: metadata.photoBase64.startsWith('data:')
+                ? metadata.photoBase64
+                : `data:image/jpeg;base64,${metadata.photoBase64}`,
+            },
+          },
+        ]
+      : userPrompt;
 
     // Attempt with 1 retry on invalid output
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         const response = await this.client.chat.completions.create({
-          model: metadata?.photoBase64 ? this.visionModel : this.fastModel,
+          model: isVision ? this.visionModel : this.fastModel,
           messages: [
             { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
+            { role: 'user', content: userMessageContent as any },
           ],
           temperature: 0.1,
-          max_tokens: 500, // Capped per requirement 4
+          max_tokens: 1000, // Raised to 1000 for reasoning models headroom
           response_format: { type: 'json_object' },
         });
 
         const rawContent = response.choices?.[0]?.message?.content || '{}';
         const parsedJson = this.cleanModelOutput(rawContent);
-        return ClassificationResultSchema.parse(parsedJson);
+        return ClassificationResultSchema.parse({
+          ...parsedJson,
+          source: 'model',
+        });
       } catch (err: any) {
         console.warn(`[AI Layer] Classification attempt ${attempt} failed: ${err.message}`);
         if (attempt === 2) {
-          return this.fallbackClassify(text);
+          return isVision ? this.fallbackVisionClassify(text) : this.fallbackClassify(text);
         }
       }
     }
 
-    return this.fallbackClassify(text);
+    return isVision ? this.fallbackVisionClassify(text) : this.fallbackClassify(text);
   }
 
   async draftComplaint(
@@ -142,7 +215,7 @@ export class ProviderAgnosticAiService implements AiModule {
     const systemPrompt = buildDraftingSystemPrompt();
     const userPrompt = buildDraftingUserPrompt(category, rawDescription, location, severity);
 
-    // Attempt with 1 retry on invalid output
+    // Attempt with 1 retry on invalid output or runtime guard violation
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         const response = await this.client.chat.completions.create({
@@ -152,13 +225,28 @@ export class ProviderAgnosticAiService implements AiModule {
             { role: 'user', content: userPrompt },
           ],
           temperature: 0.2,
-          max_tokens: 1500, // Capped per requirement 4
+          max_tokens: 2000, // Raised to 2000 for bilingual draft + reasoning headroom
           response_format: { type: 'json_object' },
         });
 
         const rawContent = response.choices?.[0]?.message?.content || '{}';
         const parsedJson = this.cleanModelOutput(rawContent);
-        return DraftResultSchema.parse(parsedJson);
+        const draft = DraftResultSchema.parse({
+          ...parsedJson,
+          source: 'model',
+        });
+
+        // Runtime guard: validate output for forbidden patterns
+        const guardResult = validateDraftContent(draft, rawDescription, location);
+        if (!guardResult.valid) {
+          console.warn(`[AI Layer] Draft runtime guard violation on attempt ${attempt}: ${guardResult.violation}`);
+          if (attempt === 2) {
+            return this.fallbackDraft(category, rawDescription, location, severity);
+          }
+          continue; // retry once
+        }
+
+        return draft;
       } catch (err: any) {
         console.warn(`[AI Layer] Drafting attempt ${attempt} failed: ${err.message}`);
         if (attempt === 2) {
@@ -170,61 +258,76 @@ export class ProviderAgnosticAiService implements AiModule {
     return this.fallbackDraft(category, rawDescription, location, severity);
   }
 
+  public fallbackVisionClassify(_text?: string): ClassificationResult {
+    return {
+      category: null,
+      confidence: 0,
+      severity: 'MEDIUM',
+      explanation: 'Vision processing failed or unavailable. Please choose an issue category manually.',
+      detectedEntities: [],
+      source: 'fallback',
+    };
+  }
+
   public fallbackClassify(text: string): ClassificationResult {
     const lower = text.toLowerCase();
+    let res: { category: MunicipalCategory; confidence: number; severity: SeverityLevel; explanation: string; detectedEntities: string[] };
     if (lower.includes('manhole') || lower.includes('chamber')) {
-      return {
+      res = {
         category: 'open_manhole',
         confidence: 0.98,
         severity: 'CRITICAL',
         explanation: 'Open or broken chamber lid posing immediate physical danger to pedestrians and traffic.',
         detectedEntities: ['open_manhole', 'broken_lid'],
       };
-    }
-    if (lower.includes('light') || lower.includes('dark') || lower.includes('electric') || lower.includes('lamp') || lower.includes('wire')) {
-      return {
+    } else if (lower.includes('light') || lower.includes('dark') || lower.includes('electric') || lower.includes('lamp') || lower.includes('wire')) {
+      res = {
         category: 'streetlight_fault',
         confidence: 0.89,
         severity: 'MEDIUM',
         explanation: 'Non-functional street luminaire or electrical hazard.',
         detectedEntities: ['streetlight', 'pole_outage'],
       };
-    }
-    if (lower.includes('water') || lower.includes('sewage') || lower.includes('drain') || lower.includes('pipe')) {
-      return {
+    } else if (lower.includes('water') || lower.includes('sewage') || lower.includes('drain') || lower.includes('pipe')) {
+      res = {
         category: 'water_leakage_sewage',
         confidence: 0.91,
         severity: 'HIGH',
         explanation: 'Detected pipeline leak or overflowing sewer line managed by BWSSB.',
         detectedEntities: ['pipe_leakage', 'sewage_overflow'],
       };
-    }
-    if (lower.includes('pothole') || lower.includes('crater') || lower.includes('asphalt') || lower.includes('road damage')) {
-      return {
+    } else if (lower.includes('pothole') || lower.includes('crater') || lower.includes('asphalt') || lower.includes('road damage')) {
+      res = {
         category: 'pothole_road_damage',
         confidence: 0.94,
         severity: 'HIGH',
         explanation: 'Detected asphalt roadway crater posing hazardous conditions for two-wheelers and vehicular traffic.',
         detectedEntities: ['pothole', 'asphalt_damage', 'roadway'],
       };
+    } else {
+      res = {
+        category: 'garbage_dumping',
+        confidence: 0.88,
+        severity: 'MEDIUM',
+        explanation: 'Accumulated solid municipal waste or uncollected garbage.',
+        detectedEntities: ['solid_waste', 'uncollected_garbage'],
+      };
     }
     return {
-      category: 'garbage_dumping',
-      confidence: 0.88,
-      severity: 'MEDIUM',
-      explanation: 'Accumulated solid municipal waste or uncollected garbage.',
-      detectedEntities: ['solid_waste', 'uncollected_garbage'],
+      ...res,
+      source: 'fallback',
     };
   }
 
   public fallbackDraft(category: string, rawDescription: string, location: string, severity: string): DraftResult {
     const categoryTitle = category.replace(/_/g, ' ');
     return {
-      summaryEn: `Urgent municipal intervention required regarding ${categoryTitle} at ${location}. Description: ${rawDescription}`,
-      summaryKn: `${location} ಬಳಿ ${categoryTitle} ಕುರಿತು ತುರ್ತು ಕ್ರಮ ಅಗತ್ಯವಿದೆ. ವಿವರ: ${rawDescription}`,
-      summaryHi: `${location} के पास ${categoryTitle} के संबंध में त्वरित कार्रवाई आवश्यक है। विवरण: ${rawDescription}`,
-      actionRequired: 'Inspect site and dispatch emergency field crew for immediate rectification.',
-      urgencyRationale: `Rated as ${severity} priority due to civic hazard and public safety impact.`,
+      summaryEn: `A municipal complaint is submitted regarding ${categoryTitle} at ${location}. Reported details: ${rawDescription}`,
+      summaryKn: `${location} ಬಳಿ ${categoryTitle} ಕುರಿತು ಪುರಸಭೆಯ ದೂರು ದಾಖಲಿಸಲಾಗಿದೆ. ವಿವರ: ${rawDescription}`,
+      summaryHi: `${location} के पास ${categoryTitle} के संबंध में शिकायत दर्ज की गई है। विवरण: ${rawDescription}`,
+      actionRequired: 'Inspect and repair the reported issue.',
+      urgencyRationale: `AI-suggested severity rating: ${severity} based on reported civic concern.`,
+      source: 'fallback',
     };
   }
 }

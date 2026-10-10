@@ -9,7 +9,7 @@ How to use: put AGENTS.md at the repo root and the plan in /docs. Paste ONE prom
 "Set up the CivicFlow monorepo per docs/11: React+TS frontend, Node+Express+TS backend, PostgreSQL+PostGIS via docker-compose, migrations for docs/12 entities, a seed loader reading /authority-data (use a few clearly-marked SAMPLE records), email/Google auth, design tokens, i18n (en, kn) and empty screens with mock data. Acceptance: docs/14 Phase 1."
 
 ## Phase 2
-"Implement evidence capture per docs/05: in-app camera photo + 2-second clip, GPS with accuracy, map-pin fallback, permission-denied fallback flagged 'not live-captured', client compression, resumable upload, server-side validation and SHA-256 hash, private storage behind a StorageProvider. Add unit + integration tests. Acceptance: docs/14 Phase 2."
+"Implement evidence capture per docs/05: in-app camera photo, GPS with accuracy, map-pin fallback, permission-denied fallback flagged 'not live-captured', client compression, resumable upload, server-side validation and SHA-256 hash, private storage behind a StorageProvider. Add unit + integration tests. Acceptance: docs/14 Phase 2."
 
 ## Phase 3
 "Implement routing per docs/04 using PostGIS point-in-polygon on seed data: corporation/ward, ServiceAreas, explanation text, MANUAL_CHECK. Endpoint GET /api/authorities/resolve. Table-driven tests including boundary and out-of-city points."

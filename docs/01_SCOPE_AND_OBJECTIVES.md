@@ -4,7 +4,7 @@
 Bengaluru only. Five issue categories. One end-to-end workflow.
 
 ## MVP
-- Live in-app camera capture with a 2-second clip and photo
+- Live in-app camera photo capture
 - GPS with accuracy, and map-pin fallback
 - Capture and server timestamps
 - Server-computed evidence hash

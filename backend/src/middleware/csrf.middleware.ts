@@ -1,5 +1,4 @@
 import { Request, Response, NextFunction } from 'express';
-import crypto from 'crypto';
 
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -55,20 +54,4 @@ export function csrfProtection(req: Request, res: Response, next: NextFunction) 
   }
 
   return next();
-}
-
-/**
- * Generates an anti-CSRF token endpoint for clients utilizing double-submit cookie patterns.
- */
-export function getCsrfTokenHandler(_req: Request, res: Response) {
-  const token = crypto.randomBytes(32).toString('hex');
-  res.cookie('csrf_token', token, {
-    httpOnly: false, // Accessible by JavaScript client to send in X-CSRF-Token header
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-  });
-  return res.json({
-    success: true,
-    data: { csrfToken: token },
-  });
 }

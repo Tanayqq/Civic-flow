@@ -40,7 +40,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
   it('renders ReviewView with AI suggestion card and citizen confirmation', () => {
     render(
       <BrowserRouter>
-        <ReviewView />
+        <ReviewView initialAnalysis={{ category: 'cat-pothole', source: 'model', confidence: 0.92 }} />
       </BrowserRouter>
     );
 
@@ -205,7 +205,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
 
     render(
       <BrowserRouter>
-        <ReviewView />
+        <ReviewView initialAnalysis={{ category: 'cat-pothole', source: 'model' }} />
       </BrowserRouter>
     );
 
@@ -215,4 +215,121 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
       expect(screen.getByText(/NEEDS MANUAL CHECK/i)).toBeInTheDocument();
     });
   });
+
+  it('displays photo analysis failed notice and category picker when analysis category is null', () => {
+    render(
+      <BrowserRouter>
+        <ReviewView initialAnalysis={{ category: null, source: 'fallback' }} />
+      </BrowserRouter>
+    );
+
+    // Shows clear notice
+    expect(screen.getByTestId('photo-analysis-notice')).toBeInTheDocument();
+    expect(
+      screen.getByText(/AI could not analyse the photo. Please choose the issue type./i)
+    ).toBeInTheDocument();
+
+    // Category picker is present
+    expect(screen.getByTestId('category-picker-section')).toBeInTheDocument();
+    expect(screen.getByTestId('category-select')).toBeInTheDocument();
+
+    // No draft is shown before category is selected
+    expect(screen.queryByTestId('draft-card')).not.toBeInTheDocument();
+  });
+
+  it('labels fallback results as "automatic text-based suggestion" and displays citizen confirmation notice', () => {
+    render(
+      <BrowserRouter>
+        <ReviewView initialAnalysis={{ category: 'cat-garbage', source: 'fallback' }} />
+      </BrowserRouter>
+    );
+
+    // Labeled as automatic text-based suggestion
+    const sourceLabel = screen.getByTestId('suggestion-source-label');
+    expect(sourceLabel).toBeInTheDocument();
+    expect(sourceLabel).toHaveTextContent(/automatic text-based suggestion/i);
+
+    // Shows citizen confirmation notice
+    const confirmNotice = screen.getByTestId('confirm-category-notice');
+    expect(confirmNotice).toBeInTheDocument();
+    expect(confirmNotice).toHaveTextContent(/Category must be confirmed by you before filing/i);
+  });
+
+  it('requests draft only after citizen chooses a category, never before', async () => {
+    const { api } = await import('../services/api');
+    const { waitFor } = await import('@testing-library/react');
+    const { vi } = await import('vitest');
+
+    vi.spyOn(api, 'getCategories').mockResolvedValue({
+      success: true,
+      data: {
+        categories: [
+          { category_id: 'cat-garbage', code: 'cat-garbage', name_en: 'Solid Waste & Garbage', name_kn: 'ಘನತ್ಯಾಜ್ಯ ಮತ್ತು ಕಸ' },
+          { category_id: 'cat-pothole', code: 'cat-pothole', name_en: 'Pothole & Road Damage', name_kn: 'ರಸ್ತೆ ಗುಂಡಿ' },
+        ],
+      },
+    } as any);
+
+    const draftSpy = vi.spyOn(api, 'draftComplaint').mockResolvedValue({
+      success: true,
+      data: {
+        draft: {
+          summaryEn: 'A complaint is submitted regarding garbage dumping.',
+          summaryKn: 'ಕಸ ವಿಲೇವಾರಿ ಕುರಿತು ದೂರು ದಾಖಲಿಸಲಾಗಿದೆ.',
+          actionRequired: 'Inspect and repair the reported issue.',
+          urgencyRationale: 'AI-suggested severity rating: MEDIUM based on reported civic concern.',
+          source: 'model',
+        },
+      },
+    } as any);
+
+    render(
+      <BrowserRouter>
+        <ReviewView initialAnalysis={{ category: null, source: 'fallback' }} />
+      </BrowserRouter>
+    );
+
+    // Initial state: no draft shown, no draft request fired
+    expect(screen.queryByTestId('draft-card')).not.toBeInTheDocument();
+    expect(draftSpy).not.toHaveBeenCalled();
+
+    // Wait for categories to load in select
+    await waitFor(() => {
+      expect(screen.getByText(/Solid Waste & Garbage/i)).toBeInTheDocument();
+    });
+
+    // Citizen chooses category
+    const select = screen.getByTestId('category-select');
+    fireEvent.change(select, { target: { value: 'cat-garbage' } });
+
+    // Draft API is called
+    await waitFor(() => {
+      expect(draftSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          category: 'cat-garbage',
+        })
+      );
+      // Draft card appears
+      expect(screen.getByTestId('draft-card')).toBeInTheDocument();
+      expect(
+        screen.getByText(/A complaint is submitted regarding garbage dumping/i)
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('renders photo analysis failed notice in Kannada when language is switched', () => {
+    i18n.changeLanguage('kn');
+
+    render(
+      <BrowserRouter>
+        <ReviewView initialAnalysis={{ category: null, source: 'fallback' }} />
+      </BrowserRouter>
+    );
+
+    expect(screen.getByTestId('photo-analysis-notice')).toBeInTheDocument();
+    expect(
+      screen.getByText(/ಫೋಟೋವನ್ನು ವಿಶ್ಲೇಷಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ/i)
+    ).toBeInTheDocument();
+  });
 });
+

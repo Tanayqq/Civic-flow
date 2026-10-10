@@ -77,11 +77,16 @@ export const envSchema = z
       .transform((val) => val === 'true'),
 
     // Provider-Agnostic AI Configuration (OpenAI-compatible)
+    // Groq retires models often; check https://console.groq.com/docs/deprecations before relying on a model ID. Model IDs are configured only via environment variables.
     AI_BASE_URL: z.string().default('https://api.groq.com/openai/v1'),
     AI_API_KEY: z.string().optional(),
-    MODEL_FAST: z.string().default('llama-3.1-8b-instant'),
-    MODEL_DRAFT: z.string().default('llama-3.3-70b-versatile'),
-    MODEL_VISION: z.string().default('llama-3.2-11b-vision-preview'),
+    MODEL_FAST: z.string().default('openai/gpt-oss-20b'),
+    MODEL_DRAFT: z.string().default('openai/gpt-oss-120b'),
+    MODEL_VISION: z.string().default('qwen/qwen3.8-27b'),
+
+    // AI Quota & Rate Limiting Controls
+    AI_RATE_LIMIT_HOURLY: z.coerce.number().positive().default(30),
+    AI_DAILY_GLOBAL_CAP: z.coerce.number().positive().default(1000),
   })
   .superRefine((data, ctx) => {
     const isProduction = data.NODE_ENV === 'production';

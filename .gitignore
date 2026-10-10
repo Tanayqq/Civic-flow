@@ -23,6 +23,7 @@ uploads/
 *.png
 *.mp4
 *.webm
+!backend/src/scripts/fixtures/**
 
 # System & logs
 *.log

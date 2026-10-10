@@ -1,4 +1,5 @@
 import rateLimit from 'express-rate-limit';
+import { env } from '../config/env';
 
 // Requirement (6): Login rate limit to prevent brute-force attacks
 export const loginRateLimiter = rateLimit({
@@ -22,18 +23,64 @@ export const generalRateLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// AI analysis rate limit to cap token usage and prevent abuse
-export const aiRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: process.env.NODE_ENV === 'test' ? 1000 : 30, // 30 AI requests per 15 minutes
+// Daily System-Wide AI Call Counter to protect upstream provider quota
+let dailyAiCallCount = 0;
+let currentAiDay = new Date().toISOString().slice(0, 10);
+
+export function checkAndIncrementGlobalAiDailyCap(): boolean {
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== currentAiDay) {
+    currentAiDay = today;
+    dailyAiCallCount = 0;
+  }
+  if (dailyAiCallCount >= env.AI_DAILY_GLOBAL_CAP) {
+    return false;
+  }
+  dailyAiCallCount++;
+  return true;
+}
+
+export function resetGlobalAiDailyUsageForTesting() {
+  dailyAiCallCount = 0;
+}
+
+export function setGlobalAiDailyUsageForTesting(count: number) {
+  dailyAiCallCount = count;
+}
+
+// AI per-user hourly rate limiter: keyed by authenticated user ID (falls back to IP)
+export const aiPerUserRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: () => env.AI_RATE_LIMIT_HOURLY,
+  keyGenerator: (req: any) => {
+    return req.user?.id || req.ip || 'anonymous';
+  },
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     success: false,
     error: {
       code: 'TOO_MANY_AI_REQUESTS',
-      message: 'Too many AI analysis requests. Please try again after 15 minutes.',
+      message: 'Hourly AI request limit exceeded. Please try again after one hour.',
     },
   },
 });
+
+// Chained AI Rate Limiter: checks per-user hourly limit and global daily quota
+export const aiRateLimiter = (req: any, res: any, next: any) => {
+  aiPerUserRateLimiter(req, res, (err: any) => {
+    if (err) return next(err);
+    if (!checkAndIncrementGlobalAiDailyCap()) {
+      return res.status(429).json({
+        success: false,
+        error: {
+          code: 'AI_DAILY_QUOTA_EXCEEDED',
+          message: 'Daily system-wide AI processing quota has been reached. Please try again tomorrow.',
+        },
+      });
+    }
+    next();
+  });
+};
+
 

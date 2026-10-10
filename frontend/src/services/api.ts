@@ -60,7 +60,11 @@ export const api = {
   resolveAuthority: (lat: number, lng: number, issueType: string) =>
     apiRequest(`/authorities/resolve?lat=${lat}&lng=${lng}&issueType=${issueType}`),
 
-  // Complaints
+  // Complaints & AI Intake
+  analyzeComplaint: (payload: { text: string; location?: string; hasPhoto?: boolean; photoBase64?: string }) =>
+    apiRequest('/complaints/analyze', { method: 'POST', body: JSON.stringify(payload) }),
+  draftComplaint: (payload: { category: string; text: string; location?: string; severity?: string }) =>
+    apiRequest('/complaints/draft', { method: 'POST', body: JSON.stringify(payload) }),
   createComplaint: (payload: any, idempotencyKey?: string) =>
     apiRequest('/complaints', {
       method: 'POST',

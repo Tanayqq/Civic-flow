@@ -68,11 +68,12 @@ JWT_SECRET="your_secure_32_character_jwt_secret"
 FRONTEND_URL="http://localhost:5173"
 
 # Provider-Agnostic AI Layer (OpenAI SDK Compatible)
+# Groq retires models often; check https://console.groq.com/docs/deprecations before relying on a model ID. Model IDs are configured only via environment variables.
 AI_BASE_URL="https://api.groq.com/openai/v1"
 AI_API_KEY="your_api_key_here"
-MODEL_FAST="llama-3.1-8b-instant"
-MODEL_DRAFT="llama-3.3-70b-versatile"
-MODEL_VISION="llama-3.2-11b-vision-preview"
+MODEL_FAST="openai/gpt-oss-20b"
+MODEL_DRAFT="openai/gpt-oss-120b"
+MODEL_VISION="qwen/qwen3.8-27b"
 ```
 
 ### 3. Setup Database Schema & Seed Data
@@ -139,9 +140,9 @@ See [`docs/23_DEPLOYMENT.md`](docs/23_DEPLOYMENT.md) for full architectural guid
   S3_SECRET_ACCESS_KEY="your_s3_secret_key"
   AI_BASE_URL="https://api.groq.com/openai/v1"
   AI_API_KEY="your_production_ai_key"
-  MODEL_FAST="llama-3.1-8b-instant"
-  MODEL_DRAFT="llama-3.3-70b-versatile"
-  MODEL_VISION="llama-3.2-11b-vision-preview"
+  MODEL_FAST="openai/gpt-oss-20b"
+  MODEL_DRAFT="openai/gpt-oss-120b"
+  MODEL_VISION="qwen/qwen3.8-27b"
   ```
 
 ### 3. Production Authority Seeding

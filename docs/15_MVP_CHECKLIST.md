@@ -2,7 +2,7 @@
 
 ## Citizen
 - [ ] Register/login: given valid credentials, when submitted, then session starts; invalid → clear error
-- [ ] Capture: given permissions granted, when capturing, then photo + 2s clip + GPS stored
+- [ ] Capture: given permissions granted, when capturing, then photo + GPS stored
 - [ ] Permission denied: given camera/location denied, then fallback (upload + map pin) offered and flagged "not live-captured"
 - [ ] Review AI result: low confidence → citizen must choose the category
 - [ ] Confirm location & authority; can override with reason

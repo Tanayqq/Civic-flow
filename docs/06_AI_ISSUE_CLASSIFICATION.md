@@ -4,7 +4,7 @@
 Behind an `AiProvider` interface (model swappable). Record model name/version with every result.
 
 ## Input
-Image, optional clip frame(s), citizen description, location, selected language.
+Image, citizen description, location, selected language.
 
 ## Output
 issue_type, confidence (0–1), severity (low/medium/high) with reason, short description (in selected language), suggested department.
