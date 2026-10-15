@@ -15,7 +15,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
     i18n.changeLanguage('en');
   });
 
-  it('renders HomeView with Bengaluru pilot banner and categories', () => {
+  it('renders HomeView with Bengaluru pilot banner, categories, and readable inverted Report Issue button', () => {
     render(
       <BrowserRouter>
         <HomeView />
@@ -24,6 +24,12 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
 
     expect(screen.getByText(/Bengaluru Civic Redressal/i)).toBeInTheDocument();
     expect(screen.getByText(/How CivicFlow Works/i)).toBeInTheDocument();
+
+    const reportBtn = screen.getByTestId('home-report-issue-button');
+    expect(reportBtn).toBeInTheDocument();
+    expect(reportBtn.className).toContain('bg-white');
+    expect(reportBtn.className).toContain('text-[#0078D4]');
+    expect(reportBtn.className).not.toMatch(/\bbg-\[#0078D4\] text-white\b/);
   });
 
   it('renders CaptureView with "Captured in-app" wording (Non-negotiable rule)', () => {

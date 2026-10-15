@@ -59,9 +59,11 @@ export const HomeView: React.FC = () => {
             {t('home.subtitle')}
           </p>
           <Button
+            variant="inverted"
             size="lg"
+            data-testid="home-report-issue-button"
             onClick={() => navigate('/capture')}
-            className="bg-white text-[#0078D4] hover:bg-white/90 font-semibold shadow"
+            className="font-semibold shadow"
           >
             <Camera className="w-5 h-5 mr-2" />
             <span>{t('nav.report')}</span>

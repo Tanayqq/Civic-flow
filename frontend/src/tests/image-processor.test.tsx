@@ -431,7 +431,73 @@ describe('Client-Side Image Preparation & Capture Guard (Requirement 1-5, 7)', (
       expect(isMediaRecorderSupported()).toBe(false);
     });
 
-    it('handles getUserMedia stream and displays camera video viewfinder', async () => {
+    it('attaches resolved getUserMedia stream to mounted video element and cleans up on unmount', async () => {
+      const stopTrackMock = vi.fn();
+      const mockStream = {
+        getTracks: () => [{ stop: stopTrackMock }],
+      };
+      Object.defineProperty(navigator, 'mediaDevices', {
+        value: {
+          getUserMedia: vi.fn().mockResolvedValue(mockStream),
+        },
+        configurable: true,
+      });
+
+      const { unmount } = render(
+        <BrowserRouter>
+          <CaptureView />
+        </BrowserRouter>
+      );
+
+      await waitFor(() => {
+        const video = screen.getByTestId('camera-video-preview') as HTMLVideoElement;
+        expect(video).toBeInTheDocument();
+        expect(video.srcObject).toBe(mockStream);
+      });
+
+      unmount();
+      expect(stopTrackMock).toHaveBeenCalled();
+    });
+
+    it('handles camera playback failure visibly and provides retry option', async () => {
+      const mockStream = {
+        getTracks: () => [{ stop: vi.fn() }],
+      };
+      const getUserMediaMock = vi.fn().mockResolvedValue(mockStream);
+      Object.defineProperty(navigator, 'mediaDevices', {
+        value: {
+          getUserMedia: getUserMediaMock,
+        },
+        configurable: true,
+      });
+
+      const originalPlay = HTMLVideoElement.prototype.play;
+      HTMLVideoElement.prototype.play = vi.fn().mockRejectedValue(new Error('Playback failed'));
+
+      try {
+        render(
+          <BrowserRouter>
+            <CaptureView />
+          </BrowserRouter>
+        );
+
+        await waitFor(() => {
+          expect(screen.getByTestId('camera-playback-error')).toBeInTheDocument();
+          expect(screen.getByText(/Video preview failed to play/i)).toBeInTheDocument();
+        });
+
+        const retryBtn = screen.getByRole('button', { name: /retake/i });
+        fireEvent.click(retryBtn);
+
+        await waitFor(() => {
+          expect(getUserMediaMock).toHaveBeenCalledTimes(2);
+        });
+      } finally {
+        HTMLVideoElement.prototype.play = originalPlay;
+      }
+    });
+
+    it('disables capture button and blocks snapshot until video dimensions are valid', async () => {
       const mockStream = {
         getTracks: () => [{ stop: vi.fn() }],
       };
@@ -448,9 +514,178 @@ describe('Client-Side Image Preparation & Capture Guard (Requirement 1-5, 7)', (
         </BrowserRouter>
       );
 
+      let video: HTMLVideoElement | null = null;
       await waitFor(() => {
-        expect(screen.getByTestId('camera-video-preview')).toBeInTheDocument();
+        video = screen.getByTestId('camera-video-preview') as HTMLVideoElement;
+        expect(video).toBeInTheDocument();
       });
+
+      const captureBtn = screen.getByTestId('capture-photo-button');
+      // Dimension is initially 0 in jsdom, so capture button is disabled
+      expect(captureBtn).toBeDisabled();
+
+      // Simulate valid dimensions and loaded metadata event
+      Object.defineProperty(video!, 'videoWidth', { value: 1280, configurable: true, writable: true });
+      Object.defineProperty(video!, 'videoHeight', { value: 720, configurable: true, writable: true });
+      fireEvent.loadedMetadata(video!);
+
+      await waitFor(() => {
+        expect(captureBtn).not.toBeDisabled();
+      });
+    });
+
+    it('invalidates pending camera request and immediately stops all tracks if unmounted before getUserMedia resolves', async () => {
+      const stopTrackMock = vi.fn();
+      const mockStream = {
+        getTracks: () => [{ stop: stopTrackMock }],
+      };
+
+      let resolveGetUserMedia: (stream: any) => void = () => {};
+      const pendingPromise = new Promise((resolve) => {
+        resolveGetUserMedia = resolve;
+      });
+
+      Object.defineProperty(navigator, 'mediaDevices', {
+        value: {
+          getUserMedia: vi.fn().mockReturnValue(pendingPromise),
+        },
+        configurable: true,
+      });
+
+      const { unmount } = render(
+        <BrowserRouter>
+          <CaptureView />
+        </BrowserRouter>
+      );
+
+      // Unmount while getUserMedia is still pending
+      unmount();
+      expect(stopTrackMock).not.toHaveBeenCalled();
+
+      // Now resolve the outdated promise
+      resolveGetUserMedia(mockStream);
+      await Promise.resolve(); // flush microtasks
+
+      // Outdated stream must have all its tracks stopped immediately
+      expect(stopTrackMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('handles overlapping camera requests resolving out of order, stopping outdated tracks without overwriting newer state', async () => {
+      const stopTrack1 = vi.fn();
+      const stream1 = {
+        id: 'stream-1',
+        getTracks: () => [{ stop: stopTrack1 }],
+      };
+
+      const stopTrack2 = vi.fn();
+      const stream2 = {
+        id: 'stream-2',
+        getTracks: () => [{ stop: stopTrack2 }],
+      };
+
+      let resolveRequest1: (stream: any) => void = () => {};
+      const promise1 = new Promise((resolve) => {
+        resolveRequest1 = resolve;
+      });
+
+      let resolveRequest2: (stream: any) => void = () => {};
+      const promise2 = new Promise((resolve) => {
+        resolveRequest2 = resolve;
+      });
+
+      const getUserMediaMock = vi.fn()
+        .mockReturnValueOnce(promise1)
+        .mockReturnValueOnce(promise2);
+
+      Object.defineProperty(navigator, 'mediaDevices', {
+        value: {
+          getUserMedia: getUserMediaMock,
+        },
+        configurable: true,
+      });
+
+      render(
+        <BrowserRouter>
+          <CaptureView />
+        </BrowserRouter>
+      );
+
+      expect(getUserMediaMock).toHaveBeenCalledTimes(1);
+
+      // Trigger a retry / mode toggle while request 1 is still pending
+      const toggleBtn = screen.getByText(/Toggle Permission-Denied Simulation/i);
+      fireEvent.click(toggleBtn);
+      fireEvent.click(toggleBtn);
+
+      expect(getUserMediaMock).toHaveBeenCalledTimes(2);
+
+      // Request 2 (newer) resolves first with stream2
+      resolveRequest2(stream2);
+
+      await waitFor(() => {
+        const video = screen.getByTestId('camera-video-preview') as HTMLVideoElement;
+        expect(video).toBeInTheDocument();
+        expect(video.srcObject).toBe(stream2);
+      });
+
+      // Now older request 1 resolves with stream1
+      resolveRequest1(stream1);
+      await Promise.resolve();
+
+      // Stream 1 tracks must be stopped immediately
+      expect(stopTrack1).toHaveBeenCalledTimes(1);
+
+      // Active video stream must STILL be stream2 and stream2 tracks must NOT be stopped
+      const currentVideo = screen.getByTestId('camera-video-preview') as HTMLVideoElement;
+      expect(currentVideo.srcObject).toBe(stream2);
+      expect(stopTrack2).not.toHaveBeenCalled();
+    });
+
+    it('ignores errors from outdated camera requests when a newer retry is in-flight', async () => {
+      let rejectRequest1: (err: any) => void = () => {};
+      const promise1 = new Promise((_, reject) => {
+        rejectRequest1 = reject;
+      });
+
+      const mockStream2 = {
+        id: 'stream-2',
+        getTracks: () => [{ stop: vi.fn() }],
+      };
+
+      const getUserMediaMock = vi.fn()
+        .mockReturnValueOnce(promise1)
+        .mockResolvedValueOnce(mockStream2);
+
+      Object.defineProperty(navigator, 'mediaDevices', {
+        value: {
+          getUserMedia: getUserMediaMock,
+        },
+        configurable: true,
+      });
+
+      render(
+        <BrowserRouter>
+          <CaptureView />
+        </BrowserRouter>
+      );
+
+      // Trigger retry while request 1 is pending
+      const toggleBtn = screen.getByText(/Toggle Permission-Denied Simulation/i);
+      fireEvent.click(toggleBtn);
+      fireEvent.click(toggleBtn);
+
+      // Newer request 2 resolves successfully
+      await waitFor(() => {
+        const video = screen.getByTestId('camera-video-preview') as HTMLVideoElement;
+        expect(video.srcObject).toBe(mockStream2);
+      });
+
+      // Older request 1 now rejects with PermissionDenied
+      rejectRequest1(new Error('PermissionDenied'));
+      await Promise.resolve();
+
+      // Does not show permission denied notice because request 1 was outdated
+      expect(screen.queryByTestId('permission-denied-notice')).not.toBeInTheDocument();
     });
 
     it('shows permission-denied fallback notice and flags imported file as not live-captured', async () => {

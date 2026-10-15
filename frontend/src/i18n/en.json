@@ -44,6 +44,7 @@
     "descriptionLabel": "Issue Description",
     "descriptionPlaceholder": "Describe what you observed (optional)...",
     "optional": "Optional",
+    "playbackError": "Video preview failed to play. Please retry or select a photo.",
     "proceedReview": "Proceed to Review"
   },
   "review": {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -24,11 +24,15 @@ export const CaptureView: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const activeRequestIdRef = useRef<number>(0);
 
   const [isCameraActive, setIsCameraActive] = useState(false);
+  const [mediaStream, setMediaStream] = useState<MediaStream | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
+  const [isVideoReady, setIsVideoReady] = useState(false);
   const [isLiveCaptured, setIsLiveCaptured] = useState(true);
 
   // GPS / Location state
@@ -47,10 +51,35 @@ export const CaptureView: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
+  // Stop and clean up any active media stream and invalidate pending requests
+  const stopCamera = useCallback(() => {
+    activeRequestIdRef.current += 1;
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setMediaStream(null);
+    setIsCameraActive(false);
+    setIsVideoReady(false);
+  }, []);
+
   // Initialize camera stream
-  const startCamera = async () => {
+  const startCamera = useCallback(async () => {
+    // Invalidate any in-flight request and clean up active streams before starting
+    stopCamera();
+    const requestId = activeRequestIdRef.current;
+
+    setPlaybackError(null);
+    setCameraError(null);
+    setIsLiveCaptured(true);
+
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('CAMERA_UNSUPPORTED');
+      if (activeRequestIdRef.current === requestId) {
+        setCameraError('CAMERA_UNSUPPORTED');
+      }
       return;
     }
 
@@ -59,26 +88,66 @@ export const CaptureView: React.FC = () => {
         video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: false,
       });
-      mediaStreamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => {});
+
+      // When an outdated request resolves, immediately stop all its tracks without updating state
+      if (activeRequestIdRef.current !== requestId) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
       }
+
+      mediaStreamRef.current = stream;
+      setMediaStream(stream);
       setIsCameraActive(true);
       setCameraError(null);
     } catch (err: any) {
-      setCameraError(err.name || 'PERMISSION_DENIED');
+      // Ignore errors from outdated requests
+      if (activeRequestIdRef.current !== requestId) {
+        return;
+      }
+      setCameraError(err?.name || 'PERMISSION_DENIED');
       setIsCameraActive(false);
+      setMediaStream(null);
     }
-  };
+  }, [stopCamera]);
 
-  const stopCamera = () => {
-    if (mediaStreamRef.current) {
-      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
-      mediaStreamRef.current = null;
+  // Single stream attachment and playback path
+  useEffect(() => {
+    if (!isCameraActive || !mediaStream || !videoRef.current) {
+      return;
     }
-    setIsCameraActive(false);
-  };
+
+    const video = videoRef.current;
+    const currentStream = mediaStream;
+    const currentRequestId = activeRequestIdRef.current;
+
+    if (video.srcObject !== currentStream) {
+      video.srcObject = currentStream;
+    }
+
+    try {
+      const playPromise = typeof video.play === 'function' ? video.play() : null;
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch((err: any) => {
+          // Prevent stale playback promises from changing the current camera error state
+          if (activeRequestIdRef.current === currentRequestId && mediaStreamRef.current === currentStream) {
+            setPlaybackError(err?.message || 'PLAYBACK_ERROR');
+          }
+        });
+      }
+    } catch (err: any) {
+      if (activeRequestIdRef.current === currentRequestId && mediaStreamRef.current === currentStream) {
+        setPlaybackError(err?.message || 'PLAYBACK_ERROR');
+      }
+    }
+  }, [isCameraActive, mediaStream]);
+
+  // Prevent capture until video dimensions are valid
+  const checkVideoDimensions = useCallback(() => {
+    if (videoRef.current && videoRef.current.videoWidth > 0 && videoRef.current.videoHeight > 0) {
+      setIsVideoReady(true);
+      setPlaybackError(null);
+    }
+  }, []);
 
   useEffect(() => {
     startCamera();
@@ -107,7 +176,7 @@ export const CaptureView: React.FC = () => {
         navigator.geolocation.clearWatch(watchId);
       }
     };
-  }, []);
+  }, [startCamera, stopCamera]);
 
   const processImageBlobOrFile = async (fileOrBlob: File | Blob) => {
     setIsProcessing(true);
@@ -127,11 +196,14 @@ export const CaptureView: React.FC = () => {
   };
 
   const handleTakePhoto = async () => {
-    if (isCameraActive && videoRef.current) {
+    if (isCameraActive) {
       const video = videoRef.current;
+      if (!video || !isVideoReady || video.videoWidth <= 0 || video.videoHeight <= 0) {
+        return;
+      }
       const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth || 1280;
-      canvas.height = video.videoHeight || 720;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
       const ctx = canvas.getContext('2d');
       if (ctx) {
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -282,6 +354,10 @@ export const CaptureView: React.FC = () => {
               autoPlay
               playsInline
               muted
+              onLoadedMetadata={checkVideoDimensions}
+              onCanPlay={checkVideoDimensions}
+              onPlaying={checkVideoDimensions}
+              onError={() => setPlaybackError('PLAYBACK_ERROR')}
               className="w-full h-full object-cover"
             />
           ) : (
@@ -293,6 +369,26 @@ export const CaptureView: React.FC = () => {
               <div className="text-xs text-neutral-500 max-w-xs mx-auto">
                 Live viewfinder stream with server-side SHA-256 hash computation
               </div>
+            </div>
+          )}
+
+          {/* Playback Error Notice */}
+          {playbackError && (
+            <div
+              data-testid="camera-playback-error"
+              className="absolute top-12 inset-x-3 bg-red-600/95 text-white p-2.5 rounded text-xs flex items-center justify-between z-20 shadow-lg"
+            >
+              <div className="flex items-center space-x-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{t('capture.playbackError')}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => startCamera()}
+                className="underline text-xs ml-2 hover:text-white"
+              >
+                {t('capture.retake')}
+              </button>
             </div>
           )}
 
@@ -367,7 +463,9 @@ export const CaptureView: React.FC = () => {
             ) : (
               <Button
                 size="sm"
+                data-testid="capture-photo-button"
                 onClick={handleTakePhoto}
+                disabled={isCameraActive && !isVideoReady}
                 className="bg-[#0078D4] text-white hover:bg-[#106EBE]"
               >
                 <Camera className="w-4 h-4 mr-1.5" />
