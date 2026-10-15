@@ -10,6 +10,8 @@ import { HandoffView } from '../features/handoff/HandoffView';
 import { ComplaintDetailView } from '../features/complaints/ComplaintDetailView';
 import { LanguageSwitch } from '../components/ui/LanguageSwitch';
 import { Navbar } from '../components/ui/Navbar';
+import { RegisterView } from '../features/auth/RegisterView';
+import { api } from '../services/api';
 
 describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
   beforeEach(() => {
@@ -613,5 +615,226 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
       expect(screen.queryByText(/DPDP Act 2023 Compliant/i)).not.toBeInTheDocument();
     });
   });
-});
 
+  describe('Registration Validation & Security (Requirements 1-5)', () => {
+    it('renders RegisterView with unverified phone notice, min 15 chars placeholder, and new-password autocomplete', () => {
+      render(
+        <BrowserRouter>
+          <RegisterView onRegisterSuccess={() => {}} />
+        </BrowserRouter>
+      );
+
+      // Phone is labeled as optional and unverified
+      expect(screen.getByText(/Phone Number \(Optional - Unverified\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/Phone numbers are unverified and will not be used for login or recovery/i)).toBeInTheDocument();
+
+      // Password input supports password managers with new-password and minLength=15
+      const passwordInput = screen.getByPlaceholderText(/Minimum 15 characters/i);
+      expect(passwordInput).toBeInTheDocument();
+      expect(passwordInput).toHaveAttribute('type', 'password');
+      expect(passwordInput).toHaveAttribute('autocomplete', 'new-password');
+      expect(passwordInput).toHaveAttribute('minlength', '15');
+    });
+
+    it('rejects invalid Indian mobile number with English error message', () => {
+      render(
+        <BrowserRouter>
+          <RegisterView onRegisterSuccess={() => {}} />
+        </BrowserRouter>
+      );
+
+      const nameInput = screen.getByPlaceholderText(/e\.g\. Ramesh Kumar/i);
+      const emailInput = screen.getByPlaceholderText(/citizen@bengaluru\.in/i);
+      const phoneInput = screen.getByPlaceholderText(/98765 43210/i);
+      const passwordInput = screen.getByPlaceholderText(/Minimum 15 characters/i);
+      const consentCheckbox = screen.getByRole('checkbox');
+      const submitBtn = screen.getByRole('button', { name: /Register Account/i });
+
+      fireEvent.change(nameInput, { target: { value: 'Ramesh Kumar' } });
+      fireEvent.change(emailInput, { target: { value: 'ramesh@example.com' } });
+      fireEvent.change(phoneInput, { target: { value: '1234567890' } }); // Invalid prefix
+      fireEvent.change(passwordInput, { target: { value: 'ValidPassphrase2026!WithSpaces' } });
+      fireEvent.click(consentCheckbox);
+
+      expect(submitBtn).not.toBeDisabled();
+      fireEvent.click(submitBtn);
+
+      // English error
+      expect(screen.getByText(/Please enter a valid Indian mobile number starting with 6-9/i)).toBeInTheDocument();
+    });
+
+    it('rejects invalid Indian mobile number with Kannada error message when Kannada is active', () => {
+      i18n.changeLanguage('kn');
+      render(
+        <BrowserRouter>
+          <RegisterView onRegisterSuccess={() => {}} />
+        </BrowserRouter>
+      );
+
+      const nameInput = screen.getByPlaceholderText(/Ramesh Kumar/i);
+      const emailInput = screen.getByPlaceholderText(/citizen@bengaluru\.in/i);
+      const phoneInput = screen.getByPlaceholderText(/98765 43210/i);
+      const passwordInput = screen.getByPlaceholderText(/ಕನಿಷ್ಠ 15 ಅಕ್ಷರಗಳು/i);
+      const consentCheckbox = screen.getByRole('checkbox');
+      const submitBtn = screen.getByRole('button', { name: /ಖಾತೆಯನ್ನು ನೋಂದಾಯಿಸಿ/i });
+
+      fireEvent.change(nameInput, { target: { value: 'ರಮೇಶ್ ಕುಮಾರ್' } });
+      fireEvent.change(emailInput, { target: { value: 'ramesh@example.com' } });
+      fireEvent.change(phoneInput, { target: { value: '98765' } }); // Invalid length
+      fireEvent.change(passwordInput, { target: { value: 'ValidPassphrase2026!WithSpaces' } });
+      fireEvent.click(consentCheckbox);
+
+      expect(submitBtn).not.toBeDisabled();
+      fireEvent.click(submitBtn);
+
+      expect(screen.getByText(/ದಯವಿಟ್ಟು 6-9 ರಿಂದ ಪ್ರಾರಂಭವಾಗುವ ಮಾನ್ಯವಾದ ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ/i)).toBeInTheDocument();
+      i18n.changeLanguage('en');
+    });
+
+    it('rejects passwords shorter than 15 characters or from the common blocklist', () => {
+      i18n.changeLanguage('en');
+      render(
+        <BrowserRouter>
+          <RegisterView onRegisterSuccess={() => {}} />
+        </BrowserRouter>
+      );
+
+      const nameInput = screen.getByPlaceholderText(/e\.g\. Ramesh Kumar/i);
+      const emailInput = screen.getByPlaceholderText(/citizen@bengaluru\.in/i);
+      const phoneInput = screen.getByPlaceholderText(/98765 43210/i);
+      const passwordInput = screen.getByPlaceholderText(/Minimum 15 characters/i);
+      const consentCheckbox = screen.getByRole('checkbox');
+      const submitBtn = screen.getByRole('button', { name: /Register Account/i });
+
+      fireEvent.change(nameInput, { target: { value: 'Ramesh Kumar' } });
+      fireEvent.change(emailInput, { target: { value: 'ramesh@example.com' } });
+      fireEvent.change(phoneInput, { target: { value: '+91 98765 43210' } });
+      fireEvent.change(passwordInput, { target: { value: 'ShortPass1234!' } }); // 14 chars
+      fireEvent.click(consentCheckbox);
+
+      expect(submitBtn).not.toBeDisabled();
+      fireEvent.click(submitBtn);
+
+      expect(screen.getByText(/Password must be at least 15 characters long/i)).toBeInTheDocument();
+
+      // Blocklisted common password
+      fireEvent.change(passwordInput, { target: { value: 'passwordpassword' } }); // 16 chars, but in blocklist
+      fireEvent.click(submitBtn);
+
+      expect(screen.getByText(/This password is too common or easily guessable/i)).toBeInTheDocument();
+    });
+
+    it('allows valid Indian phone normalization and passphrases with spaces upon submission', async () => {
+      i18n.changeLanguage('en');
+      const mockRegister = vi.spyOn(api, 'register').mockResolvedValueOnce({
+        success: true,
+        data: {
+          user: {
+            id: 'usr-123',
+            name: 'Ramesh Kumar',
+            email: 'ramesh@example.com',
+            phone: '+919876543210',
+            phone_verified: false,
+          },
+        },
+      } as any);
+
+      render(
+        <BrowserRouter>
+          <RegisterView onRegisterSuccess={() => {}} />
+        </BrowserRouter>
+      );
+
+      const nameInput = screen.getByPlaceholderText(/e\.g\. Ramesh Kumar/i);
+      const emailInput = screen.getByPlaceholderText(/citizen@bengaluru\.in/i);
+      const phoneInput = screen.getByPlaceholderText(/98765 43210/i);
+      const passwordInput = screen.getByPlaceholderText(/Minimum 15 characters/i);
+      const consentCheckbox = screen.getByRole('checkbox');
+      const submitBtn = screen.getByRole('button', { name: /Register Account/i });
+
+      fireEvent.change(nameInput, { target: { value: 'Ramesh Kumar' } });
+      fireEvent.change(emailInput, { target: { value: 'ramesh@example.com' } });
+      fireEvent.change(phoneInput, { target: { value: '+91 98765 43210' } });
+      // Passphrase with spaces (NIST SP 800-63B)
+      fireEvent.change(passwordInput, { target: { value: 'bengaluru metro purple line' } });
+      fireEvent.click(consentCheckbox);
+
+      fireEvent.click(submitBtn);
+
+      expect(mockRegister).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Ramesh Kumar',
+          email: 'ramesh@example.com',
+          phone: '+919876543210', // Normalized
+          password: 'bengaluru metro purple line', // Spaces preserved
+          consentGiven: true,
+        })
+      );
+    });
+
+    it('rejects passwords with fewer than 15 supplementary Unicode characters despite string.length >= 15', () => {
+      i18n.changeLanguage('en');
+      render(
+        <BrowserRouter>
+          <RegisterView onRegisterSuccess={() => {}} />
+        </BrowserRouter>
+      );
+
+      const nameInput = screen.getByPlaceholderText(/e\.g\. Ramesh Kumar/i);
+      const emailInput = screen.getByPlaceholderText(/citizen@bengaluru\.in/i);
+      const passwordInput = screen.getByPlaceholderText(/Minimum 15 characters/i);
+      const consentCheckbox = screen.getByRole('checkbox');
+      const submitBtn = screen.getByRole('button', { name: /Register Account/i });
+
+      fireEvent.change(nameInput, { target: { value: 'Ramesh Kumar' } });
+      fireEvent.change(emailInput, { target: { value: 'ramesh@example.com' } });
+      // 10 emojis: UTF-16 length is 20, but Unicode code point count is 10 (< 15)
+      fireEvent.change(passwordInput, { target: { value: '😀'.repeat(10) } });
+      fireEvent.click(consentCheckbox);
+
+      fireEvent.click(submitBtn);
+      expect(screen.getByText(/Password must be at least 15 characters long/i)).toBeInTheDocument();
+    });
+
+    it('allows valid multibyte passwords meeting both Unicode code point count and 72-byte limit', async () => {
+      i18n.changeLanguage('en');
+      const mockRegister = vi.spyOn(api, 'register').mockResolvedValueOnce({
+        success: true,
+        data: {
+          user: {
+            id: 'usr-124',
+            name: 'Ramesh Kumar',
+            email: 'ramesh@example.com',
+            phone: null,
+            phone_verified: false,
+          },
+        },
+      } as any);
+
+      render(
+        <BrowserRouter>
+          <RegisterView onRegisterSuccess={() => {}} />
+        </BrowserRouter>
+      );
+
+      const nameInput = screen.getByPlaceholderText(/e\.g\. Ramesh Kumar/i);
+      const emailInput = screen.getByPlaceholderText(/citizen@bengaluru\.in/i);
+      const passwordInput = screen.getByPlaceholderText(/Minimum 15 characters/i);
+      const consentCheckbox = screen.getByRole('checkbox');
+      const submitBtn = screen.getByRole('button', { name: /Register Account/i });
+
+      fireEvent.change(nameInput, { target: { value: 'Ramesh Kumar' } });
+      fireEvent.change(emailInput, { target: { value: 'ramesh@example.com' } });
+      // 15 Kannada characters: 15 Unicode code points, 45 bytes (<= 72 bytes)
+      fireEvent.change(passwordInput, { target: { value: 'ಕನ್ನಡಭಾಷೆ೧೨೩೪೫೬೭' } });
+      fireEvent.click(consentCheckbox);
+
+      fireEvent.click(submitBtn);
+      expect(mockRegister).toHaveBeenCalledWith(
+        expect.objectContaining({
+          password: 'ಕನ್ನಡಭಾಷೆ೧೨೩೪೫೬೭',
+        })
+      );
+    });
+  });
+});

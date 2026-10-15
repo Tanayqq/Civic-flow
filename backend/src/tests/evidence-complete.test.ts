@@ -17,7 +17,7 @@ describe('Evidence Verification & Authoritative Hashing (POST /api/evidence/:id/
       .post('/api/auth/register')
       .send({
         email: `evidence-test-${Date.now()}@example.com`,
-        password: 'Password123!',
+        password: 'CivicFlowPass123!',
         name: 'Evidence Tester',
         consentGiven: true,
       });

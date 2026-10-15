@@ -6,6 +6,8 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { api } from '../../services/api';
 
+import { validateIndianPhone, validatePassword } from './auth-validation';
+
 interface RegisterViewProps {
   onRegisterSuccess: (user: any) => void;
 }
@@ -29,6 +31,20 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onRegisterSuccess })
       return;
     }
 
+    // Client-side phone validation
+    const phoneCheck = validateIndianPhone(phone);
+    if (!phoneCheck.isValid) {
+      setError(t(phoneCheck.errorKey || 'auth.invalidPhone'));
+      return;
+    }
+
+    // Client-side password validation (min 15 chars, max 72 bytes, blocklist)
+    const passwordCheck = validatePassword(password);
+    if (!passwordCheck.isValid) {
+      setError(t(passwordCheck.errorKey || 'auth.passwordMinLength'));
+      return;
+    }
+
     setError(null);
     setLoading(true);
 
@@ -36,7 +52,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onRegisterSuccess })
       const res = await api.register({
         name,
         email,
-        phone: phone.trim() || undefined,
+        phone: phoneCheck.normalized || (phone.trim() || undefined),
         password,
         consentGiven: true,
       });
@@ -74,6 +90,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onRegisterSuccess })
             <input
               type="text"
               required
+              autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full text-sm p-2.5 rounded border border-[#E0E0E0] focus:ring-2 focus:ring-[#0078D4]"
@@ -88,6 +105,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onRegisterSuccess })
             <input
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full text-sm p-2.5 rounded border border-[#E0E0E0] focus:ring-2 focus:ring-[#0078D4]"
@@ -101,11 +119,13 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onRegisterSuccess })
             </label>
             <input
               type="tel"
+              autoComplete="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               className="w-full text-sm p-2.5 rounded border border-[#E0E0E0] focus:ring-2 focus:ring-[#0078D4]"
-              placeholder="+91 98765 43210"
+              placeholder={t('auth.phonePlaceholder')}
             />
+            <p className="text-xs text-[#616161] mt-1">{t('auth.phoneUnverifiedNote')}</p>
           </div>
 
           <div>
@@ -115,11 +135,12 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onRegisterSuccess })
             <input
               type="password"
               required
-              minLength={8}
+              autoComplete="new-password"
+              minLength={15}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full text-sm p-2.5 rounded border border-[#E0E0E0] focus:ring-2 focus:ring-[#0078D4]"
-              placeholder="Minimum 8 characters"
+              placeholder={t('auth.passwordPlaceholder')}
             />
           </div>
 

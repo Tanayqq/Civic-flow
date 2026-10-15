@@ -13,15 +13,16 @@ describe('CSRF Protection for Cookie-Authenticated State-Changing Requests', () 
       .post('/api/auth/register')
       .send({
         email: `csrf-test-${Date.now()}@example.com`,
-        password: 'Password123!',
+        password: 'CivicFlowPass123!',
         name: 'CSRF Tester',
         consentGiven: true,
       });
 
     testUserId = res.body.data.user.id;
-    authToken = res.body.data.token;
     const cookies = res.headers['set-cookie'];
-    authCookie = cookies.find((c: string) => c.includes('token=')).split(';')[0];
+    const tokenCookie = cookies.find((c: string) => c.includes('token='));
+    authCookie = tokenCookie.split(';')[0];
+    authToken = tokenCookie.split('token=')[1].split(';')[0];
   });
 
   afterAll(async () => {

@@ -13,7 +13,7 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
       .post('/api/auth/register')
       .send({
         email: `complaint-test-${Date.now()}@example.com`,
-        password: 'Password123!',
+        password: 'CivicFlowPass123!',
         name: 'Citizen Tester',
         consentGiven: true,
       });

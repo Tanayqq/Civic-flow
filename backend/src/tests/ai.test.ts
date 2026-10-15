@@ -26,7 +26,7 @@ describe('Provider-Agnostic AI Integration', () => {
       .post('/api/auth/register')
       .send({
         email: `ai-test-${Date.now()}@example.com`,
-        password: 'Password123!',
+        password: 'CivicFlowPass123!',
         name: 'AI Tester',
         consentGiven: true,
       });

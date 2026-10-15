@@ -6,11 +6,32 @@ import { prisma } from '../../infrastructure/db';
 import { env } from '../../config/env';
 import { AuthenticatedRequest } from '../../middleware/auth.middleware';
 
+import { validateAndNormalizeIndianPhone } from './phone-validator';
+import { validateNewPassword } from './password-validator';
+
 const registerSchema = z.object({
   email: z.string().email('Invalid email address'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  password: z.string().superRefine((val, ctx) => {
+    const result = validateNewPassword(val);
+    if (!result.isValid) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: result.error,
+      });
+    }
+  }),
   name: z.string().min(2, 'Name must be at least 2 characters'),
-  phone: z.string().optional(),
+  phone: z.string().optional().nullable().superRefine((val, ctx) => {
+    if (val !== undefined && val !== null && val.trim() !== '') {
+      const result = validateAndNormalizeIndianPhone(val);
+      if (!result.isValid) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: result.error,
+        });
+      }
+    }
+  }),
   consentGiven: z.literal(true, {
     errorMap: () => ({ message: 'DPDP consent must be accepted to register' }),
   }),
@@ -49,6 +70,8 @@ export async function register(req: Request, res: Response, next: NextFunction) 
       });
     }
 
+    const normalizedPhone = validateAndNormalizeIndianPhone(validated.phone).normalized ?? null;
+
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(validated.password, salt);
 
@@ -57,7 +80,7 @@ export async function register(req: Request, res: Response, next: NextFunction) 
         email: validated.email.toLowerCase(),
         password_hash: passwordHash,
         name: validated.name,
-        phone: validated.phone,
+        phone: normalizedPhone,
         consent_given_at: new Date(),
         consent_version: 'dpdp_2023_v1',
       },
@@ -79,14 +102,17 @@ export async function register(req: Request, res: Response, next: NextFunction) 
       { expiresIn: '7d' }
     );
 
-    // Configurable production cookie settings (Item 5)
+    // Secure authentication cookie
     res.cookie('token', token, getAuthCookieOptions());
 
+    // Token and password hash are not exposed in response body
     return res.status(201).json({
       success: true,
       data: {
-        user,
-        token, // Included for cross-environment testing
+        user: {
+          ...user,
+          phone_verified: false,
+        },
       },
     });
   } catch (err) {
@@ -98,6 +124,13 @@ export async function login(req: Request, res: Response, next: NextFunction) {
   try {
     const validated = loginSchema.parse(req.body);
 
+    // Legacy Bcrypt Account Compatibility:
+    // Bcrypt natively processes the first 72 bytes of password key material.
+    // Legacy accounts that registered with passwords longer than 72 bytes had their
+    // hashes generated based on this initial 72-byte segment. To preserve existing users'
+    // ability to log in without locking them out or silently altering stored hashes,
+    // we do not reject longer inputs at login; verification is delegated directly to
+    // bcrypt.compare. New registrations remain strictly guarded to <= 72 bytes.
     const user = await prisma.user.findUnique({
       where: { email: validated.email.toLowerCase() },
     });
@@ -129,9 +162,10 @@ export async function login(req: Request, res: Response, next: NextFunction) {
       { expiresIn: '7d' }
     );
 
-    // Configurable production cookie settings (Item 5)
+    // Secure authentication cookie
     res.cookie('token', token, getAuthCookieOptions());
 
+    // Token and password hash are not exposed in response body
     return res.json({
       success: true,
       data: {
@@ -140,11 +174,11 @@ export async function login(req: Request, res: Response, next: NextFunction) {
           email: user.email,
           name: user.name,
           phone: user.phone,
+          phone_verified: false,
           role: user.role,
           consent_given_at: user.consent_given_at,
           consent_version: user.consent_version,
         },
-        token,
       },
     });
   } catch (err) {
@@ -186,7 +220,12 @@ export async function getMe(req: AuthenticatedRequest, res: Response, next: Next
 
     return res.json({
       success: true,
-      data: { user },
+      data: {
+        user: {
+          ...user,
+          phone_verified: false,
+        },
+      },
     });
   } catch (err) {
     return next(err);

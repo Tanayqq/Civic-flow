@@ -18,7 +18,7 @@ describe('App Hardening & AI Endpoints Security Guards', () => {
       .post('/api/auth/register')
       .send({
         email: `hardening-${Date.now()}@example.com`,
-        password: 'Password123!',
+        password: 'CivicFlowPass123!',
         name: 'Hardening Tester',
         consentGiven: true,
       });
