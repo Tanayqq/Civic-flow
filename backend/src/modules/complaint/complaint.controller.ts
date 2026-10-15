@@ -95,7 +95,7 @@ export async function analyzeComplaint(req: AuthenticatedRequest, res: Response,
       ? await aiService.draftComplaint(
           classification.category,
           complaintText,
-          validated.location || 'Bengaluru',
+          validated.location || 'Location not specified',
           classification.severity
         )
       : null;
@@ -134,7 +134,7 @@ export async function draftComplaintController(req: AuthenticatedRequest, res: R
     const draft = await aiService.draftComplaint(
       validated.category,
       complaintText,
-      validated.location || 'Bengaluru',
+      validated.location || 'Location not specified',
       validated.severity
     );
 
@@ -193,9 +193,9 @@ const createComplaintSchema = z.object({
   locationAddress: z.string().optional(),
   localBodyId: z.string().optional(),
   wardId: z.string().optional(),
-  wardSource: z.enum(['official_polygon', 'citizen_selected', 'unknown']).default('citizen_selected'),
+  wardSource: z.enum(['official_polygon', 'citizen_selected', 'unknown']).default('unknown'),
   idempotencyKey: z.string().optional(),
-  routingConfidence: z.enum(['HIGH', 'MEDIUM', 'LOW', 'MANUAL_CHECK']).default('HIGH'),
+  routingConfidence: z.enum(['HIGH', 'MEDIUM', 'LOW', 'MANUAL_CHECK']).default('MANUAL_CHECK'),
 });
 
 function generateCivicFlowId(regionCode: string = 'BLR'): string {

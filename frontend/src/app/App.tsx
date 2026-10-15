@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Navbar } from '../components/ui/Navbar';
 import { ServerWarmupNotice } from '../components/ui/ServerWarmupNotice';
 import { HomeView } from '../features/home/HomeView';
@@ -13,6 +14,7 @@ import { RegisterView } from '../features/auth/RegisterView';
 import { api } from '../services/api';
 
 export const App: React.FC = () => {
+  const { t } = useTranslation();
   const [user, setUser] = useState<any>(null);
   const [serverReady, setServerReady] = useState(false);
   const [serverError, setServerError] = useState(false);
@@ -52,7 +54,7 @@ export const App: React.FC = () => {
 
   return (
     <BrowserRouter>
-      <div className="min-h-screen flex flex-col bg-[#F8F9FA]">
+      <div className="min-h-screen flex flex-col bg-[#F8F9FA] overflow-x-hidden w-full max-w-full">
         {/* Banner shown if server is waking up or failed to respond */}
         {!serverReady && (
           <ServerWarmupNotice
@@ -125,9 +127,9 @@ export const App: React.FC = () => {
 
         <footer className="bg-white border-t border-[#E0E0E0] py-4 text-center text-xs text-[#616161]">
           <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-            <div>CivicFlow Bengaluru Pilot — Greater Bengaluru Authority Area</div>
+            <div>{t('app.footerPilot')}</div>
             <div className="text-[11px] text-[#8A8886]">
-              DPDP Act 2023 Compliant • Assisted Filing by Default
+              {t('app.footerTagline')}
             </div>
           </div>
         </footer>

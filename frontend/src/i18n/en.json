@@ -2,7 +2,9 @@
   "app": {
     "name": "CivicFlow",
     "subtitle": "Bengaluru Pilot",
-    "tagline": "Citizen → CivicFlow → Responsible Authority"
+    "tagline": "Citizen → CivicFlow → Responsible Authority",
+    "footerPilot": "CivicFlow Bengaluru Pilot — Greater Bengaluru Authority Area",
+    "footerTagline": "Assisted Filing by Default • Citizen-Confirmed Data"
   },
   "nav": {
     "home": "Home",
@@ -33,12 +35,17 @@
     "gpsGood": "High Accuracy (±{{meters}}m)",
     "gpsCoarse": "Coarse GPS (±{{meters}}m)",
     "gpsFallback": "Map-Pin Selected",
+    "locationUnknown": "Location Unknown",
+    "noLocationCaptured": "No coordinates confirmed yet",
     "permissionDenied": "Camera/Location permission denied. Uploading from file picker flagged as 'Imported/Fallback'.",
     "photoTooLargeOrFailed": "This photo is too large or could not be processed. Please try another photo.",
     "notLiveCaptured": "Imported file (not live-captured)",
     "selectPhoto": "Select a Photo",
     "useMapPin": "Pin on Map",
     "useGps": "Use Live GPS",
+    "returnToLiveGps": "Return to Live GPS",
+    "closeMap": "Close Map",
+    "mapPinPrompt": "No pin placed. Click on the map to select a location.",
     "retake": "Retake",
     "pinLocation": "Select location on map",
     "descriptionLabel": "Issue Description",
@@ -62,7 +69,7 @@
     "routingWhy": "Why this Authority?",
     "routingConfidence": "Routing Confidence",
     "noAuthoritiesTitle": "Civic Authorities Not Configured",
-    "noAuthoritiesDesc": "Verified authority records have not been loaded yet. Your issue can be drafted, but automated authority routing requires verified authority data to be seeded.",
+    "noAuthoritiesDesc": "Verified authority records have not been loaded yet. Your issue can be drafted, but assisted authority routing requires verified authority data to be seeded.",
     "detailsBeingVerified": "Authority details are being verified",
     "proceedHandoff": "Prepare Filing Package",
     "photoAnalysisFailed": "AI could not analyse the photo. Please choose the issue type.",
@@ -72,7 +79,17 @@
     "otherNotice": "Manual routing check required: 'Other / not sure' reports cannot be auto-routed to an official authority.",
     "chooseCategoryPlaceholder": "-- Select an issue category --",
     "draftSection": "Generated Grievance Draft",
-    "actionRequired": "Action Required"
+    "actionRequired": "Action Required",
+    "locationUnknown": "Location Unknown (needs GPS or map pin)",
+    "jurisdictionUnknown": "Jurisdiction: Unknown (needs manual check)",
+    "locationSourceGps": "GPS Location",
+    "locationSourcePin": "Manually selected location",
+    "locationSourceUnknown": "Location: Unknown",
+    "locationRequiredBeforePreparation": "A confirmed location (GPS or map pin) is required before preparing the filing package.",
+    "locationRequiredNotice": "Location is required before filing package can be prepared. Please go back to capture and enable GPS or pin on map.",
+    "authorityNeedsCheck": "Unknown (needs manual check)",
+    "departmentNeedsCheck": "Unknown (needs manual check)",
+    "chooseCategoryToResolve": "Choose a category to resolve the responsible civic authority."
   },
   "handoff": {
     "title": "Assisted Filing Handoff",

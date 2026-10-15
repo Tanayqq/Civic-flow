@@ -18,9 +18,14 @@ export interface ReviewViewProps {
     source?: 'model' | 'fallback';
   } | null;
   initialDraft?: any;
+  initialEvidence?: {
+    locationLat?: number | null;
+    locationLng?: number | null;
+    locationSource?: 'live_gps' | 'map_pin' | 'unknown';
+  } | null;
 }
 
-export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initialDraft }) => {
+export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initialDraft, initialEvidence }) => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
 
@@ -35,10 +40,39 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
       category: null,
       confidence: 0,
       severity: 'MEDIUM',
-      explanation: 'No automated analysis completed yet.',
+      explanation: 'No analysis completed yet.',
       source: 'fallback',
     };
   });
+
+  // Read location coordinates and source from stored evidence
+  const storedEvidence = (() => {
+    try {
+      const raw = sessionStorage.getItem('current_evidence');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const [locationLat, setLocationLat] = useState<number | null>(() =>
+    initialEvidence?.locationLat !== undefined ? initialEvidence.locationLat : (storedEvidence?.gpsLat ?? null)
+  );
+  const [locationLng, setLocationLng] = useState<number | null>(() =>
+    initialEvidence?.locationLng !== undefined ? initialEvidence.locationLng : (storedEvidence?.gpsLng ?? null)
+  );
+  const [locationSource, setLocationSource] = useState<'live_gps' | 'map_pin' | 'unknown'>(() =>
+    initialEvidence?.locationSource ?? storedEvidence?.locationSource ?? 'unknown'
+  );
+  const isLocationConfirmed = locationLat !== null && locationLng !== null && locationSource !== 'unknown';
+
+  useEffect(() => {
+    if (initialEvidence) {
+      if (initialEvidence.locationLat !== undefined) setLocationLat(initialEvidence.locationLat);
+      if (initialEvidence.locationLng !== undefined) setLocationLng(initialEvidence.locationLng);
+      if (initialEvidence.locationSource !== undefined) setLocationSource(initialEvidence.locationSource);
+    }
+  }, [initialEvidence]);
 
   const [categoryCode, setCategoryCode] = useState<string>(() => {
     if (initialAnalysis?.category) return initialAnalysis.category;
@@ -69,16 +103,24 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
       const stored = sessionStorage.getItem('current_description');
       if (stored !== null) return stored;
     } catch {}
-    return i18n.language === 'kn'
-      ? 'ರಸ್ತೆಯ ಮೇಲ್ಮೈಯಲ್ಲಿ ಅಪಾಯಕಾರಿ ಗುಂಡಿ ಬಿದ್ದಿದ್ದು ತುರ್ತು ದುರಸ್ತಿ ಅಗತ್ಯವಿದೆ.'
-      : 'Dangerous pothole on road surface requiring urgent asphalt patching.';
+    return '';
   });
 
   const [categories, setCategories] = useState<any[]>([]);
   const [authorityInfo, setAuthorityInfo] = useState<any>(null);
   const [noAuthoritiesConfigured, setNoAuthoritiesConfigured] = useState(false);
   const [loadingDraft, setLoadingDraft] = useState(false);
+  const [loadingAuthority, setLoadingAuthority] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (initialAnalysis !== undefined) {
+      setAnalysisResult(initialAnalysis);
+      if (initialAnalysis?.category !== undefined) {
+        setCategoryCode(initialAnalysis?.category || '');
+      }
+    }
+  }, [initialAnalysis]);
 
   useEffect(() => {
     api.getCategories().then((res) => {
@@ -87,22 +129,45 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
   }, []);
 
   useEffect(() => {
-    if (!categoryCode || categoryCode === 'other') {
-      setAuthorityInfo(null);
+    // Clear previous authority state when category or location changes
+    setAuthorityInfo(null);
+    setNoAuthoritiesConfigured(false);
+
+    if (!categoryCode || categoryCode === 'other' || locationLat === null || locationLng === null) {
+      setLoadingAuthority(false);
       return;
     }
 
-    setNoAuthoritiesConfigured(false);
-    api.resolveAuthority(12.9716, 77.5946, categoryCode)
+    setLoadingAuthority(true);
+    let isCurrent = true;
+
+    api.resolveAuthority(locationLat, locationLng, categoryCode)
       .then((res) => {
-        if (res.data) setAuthorityInfo(res.data);
+        if (!isCurrent) return;
+        if (res.data) {
+          setAuthorityInfo(res.data);
+        } else {
+          setAuthorityInfo(null);
+        }
       })
       .catch((err: any) => {
-        if (err.code === 'NO_AUTHORITIES_CONFIGURED' || err.message?.includes('NO_AUTHORITIES_CONFIGURED')) {
+        if (!isCurrent) return;
+        // On lookup failure, do not retain or submit a previous authority
+        setAuthorityInfo(null);
+        if (err?.code === 'NO_AUTHORITIES_CONFIGURED' || err?.message?.includes('NO_AUTHORITIES_CONFIGURED')) {
           setNoAuthoritiesConfigured(true);
         }
+      })
+      .finally(() => {
+        if (isCurrent) {
+          setLoadingAuthority(false);
+        }
       });
-  }, [categoryCode]);
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [categoryCode, locationLat, locationLng]);
 
   const handleCategorySelect = async (newCode: string) => {
     setCategoryCode(newCode);
@@ -115,10 +180,14 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
     // Trigger draft request for confirmed category
     setLoadingDraft(true);
     try {
+      const locationString =
+        locationLat !== null && locationLng !== null
+          ? `${locationLat.toFixed(5)}, ${locationLng.toFixed(5)}`
+          : 'Location unknown';
       const res = await api.draftComplaint({
         category: newCode,
         text: description,
-        location: 'Near MG Road, Shantalanagar, Bengaluru Central',
+        location: locationString,
         severity: analysisResult?.severity || 'MEDIUM',
       });
       if (res.data?.draft) {
@@ -133,19 +202,29 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
 
   const handlePreparePackage = async () => {
     if (!categoryCode || categoryCode === 'other') return;
+    if (loadingAuthority) return;
+    if (!isLocationConfirmed || locationLat === null || locationLng === null) {
+      alert(t('review.locationRequiredBeforePreparation'));
+      return;
+    }
     setLoading(true);
     try {
       const matchedCat = categories.find((c) => c.code === categoryCode);
+      const categoryId = matchedCat?.category_id || categoryCode;
+      const locationAddress = authorityInfo?.ward
+        ? `Ward ${authorityInfo.ward.number} (${authorityInfo.ward.name}), ${authorityInfo.local_body?.name || ''}`.trim()
+        : `${locationLat.toFixed(5)}, ${locationLng.toFixed(5)}`;
+
       const compRes = await api.createComplaint({
-        categoryId: matchedCat?.category_id || 'cat-pothole',
+        categoryId,
         description,
-        locationLat: 12.9716,
-        locationLng: 77.5946,
-        locationAddress: 'Near MG Road, Shantalanagar, Bengaluru Central',
-        localBodyId: 'lb-blr-central',
-        wardId: 'ward-blr-111',
-        wardSource: 'citizen_selected',
-        routingConfidence: 'HIGH',
+        locationLat,
+        locationLng,
+        locationAddress,
+        localBodyId: authorityInfo?.local_body?.id || undefined,
+        wardId: authorityInfo?.ward?.id || undefined,
+        wardSource: authorityInfo?.ward?.ward_source || 'unknown',
+        routingConfidence: authorityInfo?.routing_confidence || 'MANUAL_CHECK',
       });
 
       const complaintId = compRes.data.complaint.id;
@@ -191,18 +270,21 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
                 <Sparkles className="w-4 h-4 mr-1 text-[#0078D4]" />
                 {t('review.aiSection')}
               </span>
-              {analysisResult?.source === 'fallback' ? (
+              {analysisResult?.category && analysisResult?.source === 'model' && analysisResult?.confidence !== undefined ? (
+                <span
+                  data-testid="ai-confidence-badge"
+                  className="text-xs font-mono bg-white px-2 py-0.5 rounded border border-[#C7E0F4] text-[#0078D4]"
+                >
+                  {t('review.aiConfidence')}: {Math.round(analysisResult.confidence * 100)}%
+                </span>
+              ) : analysisResult?.category && analysisResult?.source === 'fallback' ? (
                 <span
                   data-testid="suggestion-source-label"
                   className="text-[11px] font-medium bg-[#F3F2F1] text-[#616161] px-2 py-0.5 rounded border border-[#E0E0E0]"
                 >
                   {t('review.fallbackSuggestionLabel')}
                 </span>
-              ) : (
-                <span className="text-xs font-mono bg-white px-2 py-0.5 rounded border border-[#C7E0F4] text-[#0078D4]">
-                  {t('review.aiConfidence')}: {Math.round((analysisResult?.confidence || 0.9) * 100)}%
-                </span>
-              )}
+              ) : null}
             </div>
 
             {analysisResult?.source === 'fallback' && (
@@ -298,26 +380,48 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
               <MapPin className="w-4 h-4 text-[#0078D4]" />
               <span>{t('review.locationSection')}</span>
             </div>
-            <div className="text-sm font-medium text-[#242424]">
-              Near MG Road, Shantalanagar, Ward 111
+            <div className="text-sm font-medium text-[#242424]" data-testid="location-coordinates">
+              {locationLat !== null && locationLng !== null
+                ? `${locationLat.toFixed(5)}° N, ${locationLng.toFixed(5)}° E`
+                : t('review.locationUnknown')}
             </div>
-            <div className="text-xs text-[#616161] mt-1">
-              Bengaluru Central City Corporation (GBA)
+            <div className="text-xs text-[#616161] mt-1" data-testid="location-ward-jurisdiction">
+              {authorityInfo?.ward
+                ? `Ward ${authorityInfo.ward.number} (${authorityInfo.ward.name}) • ${authorityInfo.local_body?.name || ''}`
+                : authorityInfo?.explanation
+                ? authorityInfo.explanation
+                : t('review.jurisdictionUnknown')}
             </div>
             <div className="mt-3 flex items-center justify-between text-xs bg-[#F8F9FA] p-2 rounded border border-[#E0E0E0]">
-              <span className="text-[#616161]">{t('review.wardSource')}</span>
-              <span className="font-medium text-[#242424]">citizen_selected</span>
+              <span className="text-[#616161]">
+                {locationSource === 'live_gps'
+                  ? t('review.locationSourceGps')
+                  : locationSource === 'map_pin'
+                  ? t('review.locationSourcePin')
+                  : t('review.locationSourceUnknown')}
+              </span>
+              <span className="font-medium text-[#242424]" data-testid="ward-source-label">
+                {authorityInfo?.ward?.ward_source || 'unknown'}
+              </span>
             </div>
+            {!isLocationConfirmed && (
+              <div
+                data-testid="location-unconfirmed-notice"
+                className="mt-2 text-xs text-[#A80000] bg-[#FDF3F2] p-2 rounded border border-[#F9D9D6]"
+              >
+                {t('review.locationRequiredNotice')}
+              </div>
+            )}
           </Card>
 
           {/* Routed Authority Card */}
-          <Card className={noAuthoritiesConfigured ? "border-l-4 border-l-[#D83B01] bg-[#FFFBF8]" : "border-l-4 border-l-[#107C10]"}>
+          <Card className={noAuthoritiesConfigured || (authorityInfo && !authorityInfo.resolved) ? "border-l-4 border-l-[#D83B01] bg-[#FFFBF8]" : "border-l-4 border-l-[#107C10]"}>
             <div className="flex items-center justify-between mb-2">
               <span className="flex items-center text-xs font-semibold text-[#242424]">
                 <Building2 className={`w-4 h-4 mr-1.5 ${noAuthoritiesConfigured ? 'text-[#D83B01]' : 'text-[#107C10]'}`} />
                 <span>{t('review.authoritySection')}</span>
               </span>
-              <Badge status={noAuthoritiesConfigured ? 'NEEDS MANUAL CHECK' : (authorityInfo?.routing_confidence || (hasCategory ? 'HIGH' : 'PENDING CATEGORY'))} />
+              <Badge status={noAuthoritiesConfigured ? 'NEEDS MANUAL CHECK' : loadingAuthority ? 'RESOLVING' : (authorityInfo?.routing_confidence || (hasCategory ? 'PENDING RESOLUTION' : 'PENDING CATEGORY'))} />
             </div>
 
             {noAuthoritiesConfigured ? (
@@ -331,7 +435,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
                 <div className="bg-[#FFF4E5] border border-[#FFE2B8] text-[#8A3B00] text-[11px] p-2 rounded">
                   {i18n.language === 'kn'
                     ? "ಗಮನಿಸಿ: ಡೇಟಾಬೇಸ್‌ನಲ್ಲಿ ಅಧಿಕೃತ ನಾಗರಿಕ ಸಂಸ್ಥೆಗಳ ಪರಿಶೀಲಿಸಿದ ಪಟ್ಟಿಯನ್ನು ಲೋಡ್ ಮಾಡಬೇಕಾಗಿದೆ."
-                    : "Note: Verified authority directory must be seeded into the database before automated filing can route."}
+                    : "Note: Verified authority directory must be seeded into the database before assisted filing can route."}
                 </div>
               </div>
             ) : hasCategory ? (
@@ -346,25 +450,28 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
                   </div>
                 )}
 
-                <div className="text-sm font-bold text-[#242424]">
-                  {authorityInfo?.authority?.name || 'Bengaluru Central City Corporation'}
+                <div className="text-sm font-bold text-[#242424]" data-testid="routed-authority-name">
+                  {authorityInfo?.authority?.name || t('review.authorityNeedsCheck')}
                 </div>
-                <div className="text-xs text-[#616161] mt-0.5">
-                  {authorityInfo?.department?.name || 'Road Infrastructure & Engineering Department'}
+                <div className="text-xs text-[#616161] mt-0.5" data-testid="routed-department-name">
+                  {authorityInfo?.department?.name || t('review.departmentNeedsCheck')}
                 </div>
 
                 <div className="mt-3 bg-[#F8F9FA] p-2.5 rounded border border-[#E0E0E0]">
                   <div className="text-xs font-semibold text-[#242424] mb-1">
                     {t('review.routingWhy')}
                   </div>
-                  <p className="text-xs text-[#616161] leading-relaxed">
-                    Civic issues on municipal jurisdiction are governed by the local executive engineer under GBA 2024 Act.
+                  <p className="text-xs text-[#616161] leading-relaxed" data-testid="routing-explanation">
+                    {authorityInfo?.explanation ||
+                      (authorityInfo?.resolved
+                        ? 'Resolved based on verified municipal jurisdiction boundary.'
+                        : 'Coverage could not be verified; routing needs manual checking.')}
                   </p>
                 </div>
               </>
             ) : (
               <div className="text-xs text-[#616161] italic p-2">
-                Choose a category to resolve the responsible civic authority.
+                {t('review.chooseCategoryToResolve')}
               </div>
             )}
           </Card>
@@ -377,10 +484,11 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
           {t('common.back')}
         </Button>
         <Button
+          data-testid="prepare-package-button"
           onClick={handlePreparePackage}
-          disabled={loading || !hasCategory || noAuthoritiesConfigured}
+          disabled={loading || loadingAuthority || !hasCategory || noAuthoritiesConfigured || !isLocationConfirmed}
         >
-          <span>{loading ? t('common.loading') : t('review.proceedHandoff')}</span>
+          <span>{loading || loadingAuthority ? t('common.loading') : t('review.proceedHandoff')}</span>
           <ArrowRight className="w-4 h-4 ml-1.5" />
         </Button>
       </div>

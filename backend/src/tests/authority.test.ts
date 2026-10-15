@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import { app } from '../app';
 import { prisma } from '../infrastructure/db';
@@ -8,6 +8,7 @@ describe('Authority Configuration & Verification Modes', () => {
 
   afterEach(() => {
     process.env.NODE_ENV = originalEnv;
+    vi.restoreAllMocks();
   });
 
   describe('Development & Staging Modes', () => {
@@ -22,7 +23,7 @@ describe('Authority Configuration & Verification Modes', () => {
       expect(res.body.data[0].is_unverified).toBe(true);
     });
 
-    it('GET /api/authorities/resolve allows unverified records and flags verification_notice', async () => {
+    it('GET /api/authorities/resolve allows unverified records, flags verification_notice, and never labels sample geometry as official_polygon', async () => {
       process.env.NODE_ENV = 'test';
       const res = await request(app)
         .get('/api/authorities/resolve')
@@ -30,9 +31,100 @@ describe('Authority Configuration & Verification Modes', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
-      expect(res.body.data.resolved).toBe(true);
       expect(res.body.data.is_unverified).toBe(true);
       expect(res.body.data.verification_notice).toBe('Authority details are being verified');
+      // Sample geometry must never be labelled official_polygon or presented as verified coverage
+      expect(res.body.data.ward?.ward_source).not.toBe('official_polygon');
+      expect(res.body.data.ward?.ward_source).toBe('unknown');
+      expect(res.body.data.routing_confidence).toBe('MANUAL_CHECK');
+    });
+
+    it('GET /api/authorities/resolve distinguishes missing verified coverage (e.g. Tumkur without verified boundary)', async () => {
+      process.env.NODE_ENV = 'test';
+      const res = await request(app)
+        .get('/api/authorities/resolve')
+        .query({ lat: 13.3400, lng: 77.1000, issueType: 'pothole_road_damage' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.resolved).toBe(false);
+      expect(res.body.data.routing_confidence).toBe('MANUAL_CHECK');
+      expect(res.body.data.authority).toBeNull();
+      expect(res.body.data.ward).toBeNull();
+      expect(res.body.data.local_body).toBeNull();
+      expect(res.body.data.explanation).toMatch(/coverage/i);
+    });
+
+    it('distinguishes confirmed outside coverage when verified coverage boundaries exist', async () => {
+      process.env.NODE_ENV = 'test';
+      // Temporarily mark one ward as VERIFIED to simulate verified coverage existing
+      await prisma.$executeRawUnsafe(`UPDATE "Ward" SET verification_status = 'VERIFIED' WHERE ward_id = 'ward-blr-111'`);
+
+      try {
+        const res = await request(app)
+          .get('/api/authorities/resolve')
+          .query({ lat: 13.3400, lng: 77.1000, issueType: 'pothole_road_damage' });
+
+        expect(res.status).toBe(200);
+        expect(res.body.success).toBe(true);
+        expect(res.body.data.resolved).toBe(false);
+        expect(res.body.data.routing_confidence).toBe('MANUAL_CHECK');
+        expect(res.body.data.explanation).toBe('Location is outside verified coverage boundaries; routing needs manual checking.');
+      } finally {
+        await prisma.$executeRawUnsafe(`UPDATE "Ward" SET verification_status = 'SAMPLE' WHERE ward_id = 'ward-blr-111'`);
+      }
+    });
+
+    it('returns MANUAL_CHECK with incomplete lookup explanation when ward lookup fails and service-area has no match (Requirement 1)', async () => {
+      process.env.NODE_ENV = 'test';
+      const originalQueryRaw = prisma.$queryRawUnsafe.bind(prisma);
+
+      vi.spyOn(prisma, '$queryRawUnsafe').mockImplementation(async (sql: string, ...args: any[]) => {
+        if (typeof sql === 'string' && sql.includes('FROM "Ward"')) {
+          throw new Error('Database spatial index failure on Ward table');
+        }
+        return originalQueryRaw(sql, ...args);
+      });
+
+      const res = await request(app)
+        .get('/api/authorities/resolve')
+        .query({ lat: 13.3400, lng: 77.1000, issueType: 'pothole_road_damage' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.resolved).toBe(false);
+      expect(res.body.data.routing_confidence).toBe('MANUAL_CHECK');
+      expect(res.body.data.authority).toBeNull();
+      expect(res.body.data.ward).toBeNull();
+      expect(res.body.data.local_body).toBeNull();
+      expect(res.body.data.explanation).toBe('Coverage lookup could not be completed; routing needs manual checking.');
+      expect(res.body.data.explanation).not.toContain('outside');
+    });
+
+    it('returns MANUAL_CHECK with incomplete lookup explanation when service-area lookup fails and ward has no match (Requirement 2)', async () => {
+      process.env.NODE_ENV = 'test';
+      const originalQueryRaw = prisma.$queryRawUnsafe.bind(prisma);
+
+      vi.spyOn(prisma, '$queryRawUnsafe').mockImplementation(async (sql: string, ...args: any[]) => {
+        if (typeof sql === 'string' && sql.includes('FROM "ServiceArea"')) {
+          throw new Error('PostGIS geometry calculation error on ServiceArea table');
+        }
+        return originalQueryRaw(sql, ...args);
+      });
+
+      const res = await request(app)
+        .get('/api/authorities/resolve')
+        .query({ lat: 13.3400, lng: 77.1000, issueType: 'pothole_road_damage' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.resolved).toBe(false);
+      expect(res.body.data.routing_confidence).toBe('MANUAL_CHECK');
+      expect(res.body.data.authority).toBeNull();
+      expect(res.body.data.ward).toBeNull();
+      expect(res.body.data.local_body).toBeNull();
+      expect(res.body.data.explanation).toBe('Coverage lookup could not be completed; routing needs manual checking.');
+      expect(res.body.data.explanation).not.toContain('outside');
     });
   });
 

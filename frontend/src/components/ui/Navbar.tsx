@@ -25,7 +25,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
           <div>
             <div className="font-bold text-lg text-[#242424] leading-tight flex items-center space-x-2">
               <span>{t('app.name')}</span>
-              <span className="text-xs bg-[#EFF6FC] text-[#0078D4] font-semibold px-2 py-0.5 rounded border border-[#C7E0F4]">
+              <span className="text-xs bg-[#EFF6FC] text-[#0078D4] font-semibold px-2 py-0.5 rounded border border-[#C7E0F4] hidden sm:inline-block">
                 {t('app.subtitle')}
               </span>
             </div>
@@ -34,7 +34,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
         </Link>
 
         {/* Navigation links & controls */}
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center space-x-1.5 sm:space-x-3">
           <LanguageSwitch />
 
           {user ? (
@@ -46,7 +46,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
                 </Button>
               </Link>
               <Link to="/reports">
-                <Button variant="subtle" size="sm" className="inline-flex items-center space-x-1">
+                <Button variant="subtle" size="sm" className="inline-flex items-center space-x-1 px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm">
                   <FileText className="w-4 h-4 mr-1" />
                   <span>{t('nav.myReports')}</span>
                 </Button>
@@ -56,17 +56,17 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
                 size="sm"
                 onClick={onLogout}
                 title={t('nav.logout')}
-                className="text-[#A80000]"
+                className="text-[#A80000] px-2"
               >
                 <LogOut className="w-4 h-4" />
               </Button>
             </>
           ) : (
-            <div className="flex items-center space-x-2">
-              <Button variant="subtle" size="sm" onClick={() => navigate('/login')}>
+            <div className="flex items-center space-x-1 sm:space-x-2">
+              <Button variant="subtle" size="sm" className="px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm" onClick={() => navigate('/login')}>
                 {t('nav.login')}
               </Button>
-              <Button size="sm" onClick={() => navigate('/register')}>
+              <Button size="sm" className="px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm" onClick={() => navigate('/register')}>
                 {t('nav.register')}
               </Button>
             </div>

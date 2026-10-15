@@ -10,6 +10,7 @@ import {
   isMediaRecorderSupported,
 } from '../services/image-processor';
 import { CaptureView } from '../features/capture/CaptureView';
+import { MapPinPicker } from '../features/capture/MapPinPicker';
 import { api } from '../services/api';
 
 describe('Client-Side Image Preparation & Capture Guard (Requirement 1-5, 7)', () => {
@@ -721,24 +722,58 @@ describe('Client-Side Image Preparation & Capture Guard (Requirement 1-5, 7)', (
       });
     });
 
-    it('toggles map-pin fallback and renders MapPinPicker with bilingual support', async () => {
+    it('opening the map does not confirm a location, keeping unknown location unknown until explicit pin selection', async () => {
       render(
         <BrowserRouter>
           <CaptureView />
         </BrowserRouter>
       );
 
+      // Initially location is unknown
+      expect(screen.getAllByText(/Location Unknown/i).length).toBeGreaterThan(0);
+      expect(screen.getByText(/No coordinates confirmed yet/i)).toBeInTheDocument();
+
+      // Open map
       const mapPinToggle = screen.getByText(/Pin on Map/i);
       fireEvent.click(mapPinToggle);
 
+      // Map container is rendered
       expect(screen.getByTestId('map-pin-container')).toBeInTheDocument();
-      expect(screen.getByText(/Select location on map/i)).toBeInTheDocument();
+      expect(screen.getByTestId('map-pin-unselected')).toHaveTextContent(/No pin placed/i);
 
-      // Test Kannada language switch
-      i18n.changeLanguage('kn');
-      await waitFor(() => {
-        expect(screen.getByText(/ನಕ್ಷೆಯಲ್ಲಿ ಸ್ಥಳವನ್ನು ಆಯ್ಕೆಮಾಡಿ/i)).toBeInTheDocument();
-      });
+      // Location still remains unconfirmed and unknown
+      expect(screen.getAllByText(/Location Unknown/i).length).toBeGreaterThan(0);
+    });
+
+    it('renders MapPinPicker with unselected prompt when selected coordinates are null', () => {
+      const onChange = vi.fn();
+      render(
+        <MapPinPicker
+          selectedLat={null}
+          selectedLng={null}
+          initialCenterLat={12.9716}
+          initialCenterLng={77.5946}
+          onChange={onChange}
+        />
+      );
+
+      expect(screen.getByTestId('map-pin-unselected')).toHaveTextContent(/No pin placed\. Click on the map to select a location\./i);
+      expect(screen.queryByTestId('map-pin-coordinates')).not.toBeInTheDocument();
+    });
+
+    it('renders MapPinPicker with formatted coordinates when coordinates are selected', () => {
+      const onChange = vi.fn();
+      render(
+        <MapPinPicker
+          selectedLat={13.3400}
+          selectedLng={77.1000}
+          onChange={onChange}
+        />
+      );
+
+      expect(screen.getByTestId('map-pin-coordinates')).toHaveTextContent('Latitude: 13.34000');
+      expect(screen.getByTestId('map-pin-coordinates')).toHaveTextContent('Longitude: 77.10000');
+      expect(screen.queryByTestId('map-pin-unselected')).not.toBeInTheDocument();
     });
   });
 });

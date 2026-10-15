@@ -44,7 +44,42 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.phase_status).toBe('PHASE_1_STUB');
-    expect(res.body.data.routing_confidence).toBe('HIGH');
+    expect(res.body.data.routing_confidence).toBe('MANUAL_CHECK');
+    expect(res.body.data.is_unverified).toBe(true);
+  });
+
+  it('creates complaint with Tumkur coordinates without fabricating ward, authority, or local body IDs (Requirement 6)', async () => {
+    const res = await request(app)
+      .post('/api/complaints')
+      .set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest')
+      .send({
+        categoryId: 'cat-pothole',
+        description: 'Road hazard in Tumkur district',
+        locationLat: 13.3400,
+        locationLng: 77.1000,
+        locationAddress: '13.34000, 77.10000',
+        wardSource: 'unknown',
+        routingConfidence: 'MANUAL_CHECK',
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.success).toBe(true);
+    const complaint = res.body.data.complaint;
+    expect(complaint.location_lat).toBe(13.3400);
+    expect(complaint.location_lng).toBe(77.1000);
+    expect(complaint.ward_id).toBeNull();
+    expect(complaint.local_body_id).toBeNull();
+    expect(complaint.ward_source).toBe('unknown');
+    expect(complaint.routing_confidence).toBe('MANUAL_CHECK');
+
+    // Verify in database that no fabricated IDs were saved
+    const dbComplaint = await prisma.complaint.findUnique({
+      where: { id: complaint.id },
+    });
+    expect(dbComplaint?.ward_id).toBeNull();
+    expect(dbComplaint?.local_body_id).toBeNull();
+    expect(dbComplaint?.ward_source).toBe('unknown');
   });
 
   it('creates draft complaint with doc 07 state DRAFT and routing_confidence (Requirement 3)', async () => {

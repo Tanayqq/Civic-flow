@@ -17,27 +17,7 @@ export const ReportsListView: React.FC = () => {
         if (res.data?.complaints) setReports(res.data.complaints);
       })
       .catch(() => {
-        // Fallback sample reports
-        setReports([
-          {
-            id: 'sample-1',
-            civicflow_id: 'CF-BLR-2026-104928',
-            category: { name_en: 'Potholes & Road Damage' },
-            description: 'Dangerous pothole on road surface requiring urgent patching.',
-            location_address: 'Near MG Road, Shantalanagar',
-            status: 'FILED_BY_CITIZEN',
-            created_at: new Date().toISOString(),
-          },
-          {
-            id: 'sample-2',
-            civicflow_id: 'CF-BLR-2026-104929',
-            category: { name_en: 'Garbage Dumping & Sanitation' },
-            description: 'Overflowing blackspot garbage on street corner.',
-            location_address: 'Sampangiramnagar, Bengaluru',
-            status: 'READY_TO_FILE',
-            created_at: new Date(Date.now() - 86400000).toISOString(),
-          },
-        ]);
+        setReports([]);
       });
   }, []);
 

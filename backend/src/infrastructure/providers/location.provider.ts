@@ -12,10 +12,7 @@ export interface LocationProvider {
 export class MockLocationProvider implements LocationProvider {
   async reverseGeocode(lat: number, lng: number): Promise<GeocodeResult> {
     return {
-      formattedAddress: `Near MG Road, Shantalanagar, Bengaluru Central (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
-      suburb: 'Shantalanagar',
-      city: 'Bengaluru',
-      postcode: '560001',
+      formattedAddress: `Coordinates: ${lat.toFixed(4)}, ${lng.toFixed(4)}`,
     };
   }
 }

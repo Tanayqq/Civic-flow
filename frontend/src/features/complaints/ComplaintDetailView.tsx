@@ -7,16 +7,20 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { api } from '../../services/api';
 
-export const ComplaintDetailView: React.FC = () => {
+export interface ComplaintDetailViewProps {
+  initialComplaint?: any;
+}
+
+export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initialComplaint }) => {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation();
 
-  const [complaint, setComplaint] = useState<any>(null);
-  const [reference, setReference] = useState('');
+  const [complaint, setComplaint] = useState<any>(initialComplaint || null);
+  const [reference, setReference] = useState(initialComplaint?.official_reference || '');
   const [savingRef, setSavingRef] = useState(false);
 
   useEffect(() => {
-    if (id) {
+    if (id && !initialComplaint) {
       api.getComplaint(id)
         .then((res) => {
           if (res.data?.complaint) {
@@ -25,46 +29,10 @@ export const ComplaintDetailView: React.FC = () => {
           }
         })
         .catch(() => {
-          // Fallback mock
-          setComplaint({
-            id,
-            civicflow_id: 'CF-BLR-2026-104928',
-            status: 'FILED_BY_CITIZEN',
-            official_reference: 'SHY-2026-98124',
-            description: 'Dangerous pothole on road surface requiring urgent patching.',
-            location_address: 'Near MG Road, Shantalanagar, Bengaluru Central',
-            category: { name_en: 'Potholes & Road Damage' },
-            created_at: new Date().toISOString(),
-            status_history: [
-              {
-                id: '1',
-                status: 'FILED_BY_CITIZEN',
-                source: 'citizen_reported',
-                is_verified: false,
-                notes: 'Citizen confirmed filing in official Sahaaya 2.0 channel.',
-                timestamp: new Date().toISOString(),
-              },
-              {
-                id: '2',
-                status: 'READY_TO_FILE',
-                source: 'system',
-                is_verified: true,
-                notes: 'Filing package prepared for assisted filing.',
-                timestamp: new Date(Date.now() - 300000).toISOString(),
-              },
-              {
-                id: '3',
-                status: 'DRAFT',
-                source: 'citizen_reported',
-                is_verified: false,
-                notes: 'Draft complaint created.',
-                timestamp: new Date(Date.now() - 600000).toISOString(),
-              },
-            ],
-          });
+          setComplaint(null);
         });
     }
-  }, [id]);
+  }, [id, initialComplaint]);
 
   const handleSaveReference = async () => {
     if (!id || !reference.trim()) return;
@@ -80,6 +48,22 @@ export const ComplaintDetailView: React.FC = () => {
     }
   };
 
+  if (!complaint) {
+    return (
+      <div className="max-w-2xl mx-auto space-y-6 py-4">
+        <Link to="/reports" className="inline-flex items-center text-xs text-[#0078D4] hover:underline">
+          <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+          <span>{t('nav.myReports')}</span>
+        </Link>
+        <Card className="text-center py-10 space-y-2">
+          <AlertCircle className="w-8 h-8 text-[#616161] mx-auto" />
+          <h2 className="text-sm font-semibold text-[#242424]">Report Not Found</h2>
+          <p className="text-xs text-[#616161]">The requested complaint record could not be loaded.</p>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-2xl mx-auto space-y-6 py-4">
       <Link to="/reports" className="inline-flex items-center text-xs text-[#0078D4] hover:underline">
@@ -92,15 +76,15 @@ export const ComplaintDetailView: React.FC = () => {
         <div>
           <div className="flex items-center space-x-2">
             <span className="font-mono text-sm font-bold text-[#0078D4] bg-[#EFF6FC] px-2 py-0.5 rounded border border-[#C7E0F4]">
-              {complaint?.civicflow_id || 'CF-BLR-2026-104928'}
+              {complaint.civicflow_id}
             </span>
           </div>
           <h1 className="text-xl font-bold text-[#242424] mt-1">
-            {complaint?.category?.name_en || 'Pothole Report'}
+            {complaint.category?.name_en || 'Civic Grievance'}
           </h1>
-          <p className="text-xs text-[#616161]">{complaint?.location_address}</p>
+          <p className="text-xs text-[#616161]">{complaint.location_address || 'Location unknown'}</p>
         </div>
-        <Badge status={complaint?.status || 'FILED_BY_CITIZEN'} />
+        <Badge status={complaint.status} />
       </div>
 
       {/* Official Grievance Reference Input */}

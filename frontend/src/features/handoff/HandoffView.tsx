@@ -71,15 +71,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({
           if (res.data?.complaint) setComplaint(res.data.complaint);
         })
         .catch(() => {
-          // Fallback mock
-          setComplaint({
-            id,
-            civicflow_id: 'CF-BLR-2026-104928',
-            status: 'READY_TO_FILE',
-            description: 'Dangerous pothole on road surface requiring urgent patching.',
-            location_address: 'Near MG Road, Shantalanagar, Bengaluru Central',
-            category: { name_en: 'Potholes & Road Damage' },
-          });
+          setComplaint(null);
         });
     }
   }, [id]);
@@ -113,8 +105,8 @@ export const HandoffView: React.FC<HandoffViewProps> = ({
 
   const summaryText = complaint
     ? `Civic Issue Report [${complaint.civicflow_id}]
-Category: ${complaint.category?.name_en || 'Potholes & Road Damage'}
-Location: ${complaint.location_address || 'MG Road, Bengaluru'}
+Category: ${complaint.category?.name_en || 'Civic Grievance'}
+Location: ${complaint.location_address || 'Location unknown'}
 Description: ${complaint.description}
 Reported via: CivicFlow (Bengaluru Pilot)`
     : '';

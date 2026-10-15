@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { BrowserRouter } from 'react-router-dom';
@@ -9,9 +9,12 @@ import { ReviewView } from '../features/review/ReviewView';
 import { HandoffView } from '../features/handoff/HandoffView';
 import { ComplaintDetailView } from '../features/complaints/ComplaintDetailView';
 import { LanguageSwitch } from '../components/ui/LanguageSwitch';
+import { Navbar } from '../components/ui/Navbar';
 
 describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
   beforeEach(() => {
+    sessionStorage.clear();
+    vi.restoreAllMocks();
     i18n.changeLanguage('en');
   });
 
@@ -174,9 +177,28 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
   });
 
   it('renders ComplaintDetailView with honest timeline', () => {
+    const mockComplaint = {
+      id: 'test-123',
+      civicflow_id: 'CF-BLR-2026-104928',
+      status: 'FILED_BY_CITIZEN',
+      official_reference: 'SHY-2026-98124',
+      description: 'Dangerous pothole on road surface requiring urgent patching.',
+      location_address: '12.97160, 77.59460',
+      category: { name_en: 'Potholes & Road Damage' },
+      status_history: [
+        {
+          id: '1',
+          status: 'FILED_BY_CITIZEN',
+          is_verified: false,
+          notes: 'Reported by citizen',
+          timestamp: new Date().toISOString(),
+        },
+      ],
+    };
+
     render(
       <BrowserRouter>
-        <ComplaintDetailView />
+        <ComplaintDetailView initialComplaint={mockComplaint} />
       </BrowserRouter>
     );
 
@@ -211,14 +233,17 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
 
     render(
       <BrowserRouter>
-        <ReviewView initialAnalysis={{ category: 'cat-pothole', source: 'model' }} />
+        <ReviewView
+          initialAnalysis={{ category: 'cat-pothole', source: 'model' }}
+          initialEvidence={{ locationLat: 12.9716, locationLng: 77.5946, locationSource: 'live_gps' }}
+        />
       </BrowserRouter>
     );
 
     await waitFor(() => {
       expect(screen.getByTestId('no-authorities-configured-notice')).toBeInTheDocument();
       expect(screen.getByText(/Civic Authorities Not Configured/i)).toBeInTheDocument();
-      expect(screen.getByText(/NEEDS MANUAL CHECK/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/NEEDS MANUAL CHECK/i).length).toBeGreaterThan(0);
     });
   });
 
@@ -336,6 +361,257 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
     expect(
       screen.getByText(/ಫೋಟೋವನ್ನು ವಿಶ್ಲೇಷಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ/i)
     ).toBeInTheDocument();
+  });
+
+  describe('Regression: Location Accuracy, Distinguishing AI/Fallback, and No Fabricated Data (Rules 1-7)', () => {
+    it('proves non-Bengaluru coordinates (e.g. Tumkur) survive entire flow without fabricating Bengaluru authority', async () => {
+      const { api } = await import('../services/api');
+      const { waitFor } = await import('@testing-library/react');
+      const { vi } = await import('vitest');
+
+      vi.spyOn(api, 'resolveAuthority').mockResolvedValue({
+        success: true,
+        data: {
+          resolved: false,
+          routing_confidence: 'MANUAL_CHECK',
+          authority: null,
+          department: null,
+          local_body: null,
+          ward: null,
+          channels: [],
+          explanation: 'Routing needs manual verification: location is outside verified coverage boundaries.',
+        },
+      } as any);
+
+      const createSpy = vi.spyOn(api, 'createComplaint').mockResolvedValue({
+        success: true,
+        data: {
+          complaint: { id: 'cmp-tumkur-123' },
+        },
+      } as any);
+
+      vi.spyOn(api, 'prepareHandoff').mockResolvedValue({
+        success: true,
+        data: { handoffPackage: {} },
+      } as any);
+
+      render(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: 'cat-pothole', source: 'model' }}
+            initialEvidence={{ locationLat: 13.3400, locationLng: 77.1000, locationSource: 'map_pin' }}
+          />
+        </BrowserRouter>
+      );
+
+      // Verify non-Bengaluru coordinates rendered accurately
+      expect(screen.getByTestId('location-coordinates')).toHaveTextContent('13.34000° N, 77.10000° E');
+      expect(screen.getByText(/Manually selected location/i)).toBeInTheDocument();
+
+      // Verify Tumkur does not receive fabricated Bengaluru authority
+      await waitFor(() => {
+        expect(screen.getByTestId('routed-authority-name')).toHaveTextContent(/Unknown \(needs manual check\)/i);
+        expect(screen.queryByText(/Bengaluru Central City Corporation/i)).not.toBeInTheDocument();
+        expect(screen.getByTestId('routing-explanation')).toHaveTextContent(/outside verified coverage boundaries/i);
+      });
+
+      // Prepare package button is enabled because location is confirmed (via map_pin)
+      const prepBtn = screen.getByTestId('prepare-package-button');
+      expect(prepBtn).not.toBeDisabled();
+      fireEvent.click(prepBtn);
+
+      await waitFor(() => {
+        expect(createSpy).toHaveBeenCalledWith({
+          categoryId: 'cat-pothole',
+          description: '',
+          locationLat: 13.3400,
+          locationLng: 77.1000,
+          locationAddress: '13.34000, 77.10000',
+          localBodyId: undefined,
+          wardId: undefined,
+          wardSource: 'unknown',
+          routingConfidence: 'MANUAL_CHECK',
+        });
+      });
+    });
+
+    it('clears previous authority state on category/location change, disables prepare button while pending, and does not retain previous authority on lookup failure', async () => {
+      const { api } = await import('../services/api');
+      const { waitFor } = await import('@testing-library/react');
+      const { vi } = await import('vitest');
+
+      let resolveFirstCall: (data: any) => void = () => {};
+      const firstPromise = new Promise((resolve) => {
+        resolveFirstCall = resolve;
+      });
+
+      const resolveSpy = vi.spyOn(api, 'resolveAuthority')
+        .mockImplementationOnce(() => firstPromise as any);
+
+      vi.spyOn(api, 'getCategories').mockResolvedValue({
+        success: true,
+        data: {
+          categories: [
+            { category_id: 'cat-garbage', code: 'cat-garbage', name_en: 'Solid Waste & Garbage', name_kn: 'ಘನತ್ಯಾಜ್ಯ ಮತ್ತು ಕಸ' },
+            { category_id: 'cat-pothole', code: 'cat-pothole', name_en: 'Pothole & Road Damage', name_kn: 'ರಸ್ತೆ ಗುಂಡಿ' },
+          ],
+        },
+      } as any);
+
+      render(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: 'cat-pothole', source: 'model' }}
+            initialEvidence={{ locationLat: 12.9716, locationLng: 77.5946, locationSource: 'live_gps' }}
+          />
+        </BrowserRouter>
+      );
+
+      // Wait for categories to load
+      await waitFor(() => {
+        expect(screen.getByText(/Solid Waste & Garbage/i)).toBeInTheDocument();
+      });
+
+      // Preparation button is disabled while routing is pending
+      const prepBtn = screen.getByTestId('prepare-package-button');
+      expect(prepBtn).toBeDisabled();
+
+      // Resolve initial lookup
+      resolveFirstCall({
+        success: true,
+        data: {
+          resolved: true,
+          routing_confidence: 'HIGH',
+          authority: { id: 'auth-central', name: 'Bengaluru Central Corporation' },
+          department: { id: 'dept-roads', name: 'Road Infrastructure' },
+          local_body: { id: 'lb-blr-central', name: 'Greater Bengaluru Central' },
+          ward: { id: 'ward-blr-111', number: 111, name: 'Shantalanagar', ward_source: 'official_polygon' },
+          channels: [],
+          explanation: 'Resolved based on verified municipal jurisdiction boundary.',
+        },
+      });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('routed-authority-name')).toHaveTextContent('Bengaluru Central Corporation');
+        expect(prepBtn).toBeEnabled();
+      });
+
+      // Change category: immediately clears authority state and disables button while new lookup is pending
+      let rejectSecondCall: (err: any) => void = () => {};
+      const secondPromise = new Promise((_, reject) => {
+        rejectSecondCall = reject;
+      });
+      resolveSpy.mockImplementationOnce(() => secondPromise as any);
+
+      const select = screen.getByTestId('category-select');
+      fireEvent.change(select, { target: { value: 'cat-garbage' } });
+
+      // State is immediately cleared and button is disabled
+      expect(prepBtn).toBeDisabled();
+      expect(screen.getByTestId('routed-authority-name')).toHaveTextContent(/Unknown \(needs manual check\)/i);
+
+      // Now lookup fails: must NOT retain or restore the previous Bengaluru Central authority
+      rejectSecondCall(new Error('Network error'));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('routed-authority-name')).toHaveTextContent(/Unknown \(needs manual check\)/i);
+      });
+    });
+
+    it('blocks package preparation when location is unknown', () => {
+      render(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: 'cat-pothole', source: 'model' }}
+            initialEvidence={{ locationLat: null, locationLng: null, locationSource: 'unknown' }}
+          />
+        </BrowserRouter>
+      );
+
+      expect(screen.getByTestId('location-coordinates')).toHaveTextContent(/Location Unknown/i);
+      expect(screen.getByTestId('location-unconfirmed-notice')).toBeInTheDocument();
+      expect(screen.getByTestId('prepare-package-button')).toBeDisabled();
+    });
+
+    it('ensures missing data never becomes placeholder data in review screen', () => {
+      sessionStorage.clear();
+
+      render(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: null, source: 'fallback' }}
+            initialEvidence={{ locationLat: null, locationLng: null, locationSource: 'unknown' }}
+          />
+        </BrowserRouter>
+      );
+
+      // No fake pothole text
+      const textarea = screen.getByRole('textbox');
+      expect((textarea as HTMLTextAreaElement).value).toBe('');
+
+      // No fake MG Road / Ward 111 / Shantalanagar
+      expect(screen.queryByText(/Near MG Road/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Shantalanagar/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Ward 111/i)).not.toBeInTheDocument();
+
+      // Ward source is unknown, not citizen_selected
+      expect(screen.getByTestId('ward-source-label')).toHaveTextContent('unknown');
+    });
+
+    it('distinguishes AI model results, fallback results, and failed analysis without presenting fallback score as model confidence', () => {
+      const { rerender } = render(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: 'cat-pothole', source: 'model', confidence: 0.94 }}
+            initialEvidence={{ locationLat: 12.9716, locationLng: 77.5946, locationSource: 'live_gps' }}
+          />
+        </BrowserRouter>
+      );
+
+      // AI model: shows confidence %
+      expect(screen.getByTestId('ai-confidence-badge')).toHaveTextContent('94%');
+      expect(screen.queryByTestId('suggestion-source-label')).not.toBeInTheDocument();
+
+      // Fallback: shows fallback label, never shows confidence score
+      rerender(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: 'cat-pothole', source: 'fallback', confidence: 0.88 }}
+            initialEvidence={{ locationLat: 12.9716, locationLng: 77.5946, locationSource: 'live_gps' }}
+          />
+        </BrowserRouter>
+      );
+      expect(screen.getByTestId('suggestion-source-label')).toHaveTextContent(/automatic text-based suggestion/i);
+      expect(screen.queryByTestId('ai-confidence-badge')).not.toBeInTheDocument();
+      expect(screen.queryByText(/88%/i)).not.toBeInTheDocument();
+
+      // Failed analysis: null category shows failure alert and no confidence score
+      rerender(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: null, source: 'fallback', confidence: 0 }}
+            initialEvidence={{ locationLat: 12.9716, locationLng: 77.5946, locationSource: 'live_gps' }}
+          />
+        </BrowserRouter>
+      );
+      expect(screen.getByTestId('photo-analysis-notice')).toBeInTheDocument();
+      expect(screen.queryByTestId('ai-confidence-badge')).not.toBeInTheDocument();
+    });
+
+    it('verifies unsupported "DPDP Act 2023 Compliant" claim is removed and mobile overflow protection is active', () => {
+      render(
+        <BrowserRouter>
+          <Navbar user={null} onLogout={() => {}} />
+        </BrowserRouter>
+      );
+
+      // Subtitle badge is hidden on mobile screens
+      const subtitle = screen.getByText(/Bengaluru Pilot/i);
+      expect(subtitle.className).toContain('hidden sm:inline-block');
+
+      // No "DPDP Act 2023 Compliant" claim
+      expect(screen.queryByText(/DPDP Act 2023 Compliant/i)).not.toBeInTheDocument();
+    });
   });
 });
 
