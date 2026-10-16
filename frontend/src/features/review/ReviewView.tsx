@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Sparkles, MapPin, Building2, ArrowRight, AlertCircle } from 'lucide-react';
@@ -113,6 +113,74 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
   const [loadingAuthority, setLoadingAuthority] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  // Suggested Address & Citizen Edit States (Reverse Geocoding)
+  const [addressText, setAddressText] = useState<string>('');
+  const [hasCitizenEdited, setHasCitizenEdited] = useState<boolean>(false);
+  const hasCitizenEditedRef = useRef<boolean>(false);
+  const editVersionRef = useRef<number>(0);
+  const [suggestedAddress, setSuggestedAddress] = useState<string | null>(null);
+  const [loadingAddress, setLoadingAddress] = useState<boolean>(false);
+  const [addressError, setAddressError] = useState<string | null>(null);
+  const activeGeocodeRequestIdRef = useRef<number>(0);
+
+  // Invalidate any in-flight geocode requests when coordinates, language change, or on unmount
+  useEffect(() => {
+    activeGeocodeRequestIdRef.current += 1;
+    setLoadingAddress(false);
+    setAddressError(null);
+    setSuggestedAddress(null);
+    if (!hasCitizenEditedRef.current) {
+      setAddressText('');
+    }
+    return () => {
+      // Invalidate requests on unmount
+      activeGeocodeRequestIdRef.current += 1;
+    };
+  }, [locationLat, locationLng, i18n.language]);
+
+  const handleSuggestAddress = async () => {
+    if (locationLat === null || locationLng === null || loadingAddress) return;
+
+    activeGeocodeRequestIdRef.current += 1;
+    const currentRequestId = activeGeocodeRequestIdRef.current;
+    const currentEditVersion = editVersionRef.current;
+    setLoadingAddress(true);
+    setAddressError(null);
+
+    try {
+      const res = await api.reverseGeocode(locationLat, locationLng, i18n.language);
+      if (
+        activeGeocodeRequestIdRef.current !== currentRequestId ||
+        editVersionRef.current !== currentEditVersion
+      ) {
+        // Discard outdated/stale response
+        return;
+      }
+      if (res.data?.formattedAddress) {
+        setSuggestedAddress(res.data.formattedAddress);
+        setAddressText(res.data.formattedAddress);
+      } else {
+        setSuggestedAddress(null);
+        setAddressError(t('review.addressLookupFailed'));
+      }
+    } catch {
+      if (
+        activeGeocodeRequestIdRef.current !== currentRequestId ||
+        editVersionRef.current !== currentEditVersion
+      ) {
+        // Discard outdated/stale response
+        return;
+      }
+      setSuggestedAddress(null);
+      setAddressError(t('review.addressLookupFailed'));
+    } finally {
+      if (activeGeocodeRequestIdRef.current === currentRequestId) {
+        setLoadingAddress(false);
+      }
+    }
+  };
+
+
   useEffect(() => {
     if (initialAnalysis !== undefined) {
       setAnalysisResult(initialAnalysis);
@@ -149,6 +217,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
         } else {
           setAuthorityInfo(null);
         }
+        setLoadingAuthority(false);
       })
       .catch((err: any) => {
         if (!isCurrent) return;
@@ -157,11 +226,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
         if (err?.code === 'NO_AUTHORITIES_CONFIGURED' || err?.message?.includes('NO_AUTHORITIES_CONFIGURED')) {
           setNoAuthoritiesConfigured(true);
         }
-      })
-      .finally(() => {
-        if (isCurrent) {
-          setLoadingAuthority(false);
-        }
+        setLoadingAuthority(false);
       });
 
     return () => {
@@ -211,7 +276,9 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
     try {
       const matchedCat = categories.find((c) => c.code === categoryCode);
       const categoryId = matchedCat?.category_id || categoryCode;
-      const locationAddress = authorityInfo?.ward
+      const locationAddress = addressText.trim()
+        ? addressText.trim()
+        : authorityInfo?.ward
         ? `Ward ${authorityInfo.ward.number} (${authorityInfo.ward.name}), ${authorityInfo.local_body?.name || ''}`.trim()
         : `${locationLat.toFixed(5)}, ${locationLng.toFixed(5)}`;
 
@@ -338,6 +405,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
               {t('review.descriptionLabel')}
             </label>
             <textarea
+              data-testid="description-input"
+              aria-label={t('review.descriptionLabel')}
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -412,6 +481,83 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
                 {t('review.locationRequiredNotice')}
               </div>
             )}
+
+            {/* Optional Reverse Geocoded Address / Citizen Landmark Input */}
+            <div className="mt-4 pt-3 border-t border-[#E0E0E0] space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#242424]">{t('review.addressLabel')}</span>
+                {isLocationConfirmed && (
+                  <button
+                    type="button"
+                    data-testid="suggest-address-button"
+                    onClick={handleSuggestAddress}
+                    disabled={loadingAddress}
+                    className="text-xs text-[#0078D4] hover:underline font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {loadingAddress ? t('review.suggestingAddress') : t('review.suggestAddress')}
+                  </button>
+                )}
+              </div>
+
+              {/* Bilingual Geoapify Coordinate Transmission Disclosure */}
+              <p className="text-[11px] text-[#616161] leading-relaxed" data-testid="geocoding-disclosure">
+                {t('review.addressDisclosure')}
+              </p>
+
+              {/* Citizen-editable address field */}
+              <textarea
+                data-testid="citizen-address-input"
+                rows={2}
+                value={addressText}
+                onChange={(e) => {
+                  activeGeocodeRequestIdRef.current += 1;
+                  editVersionRef.current += 1;
+                  hasCitizenEditedRef.current = true;
+                  setHasCitizenEdited(true);
+                  setLoadingAddress(false);
+                  setAddressText(e.target.value);
+                }}
+                placeholder={t('review.addressPlaceholder')}
+                className="w-full text-xs p-2 rounded border border-[#E0E0E0] focus:ring-1 focus:ring-[#0078D4] focus:outline-none resize-none"
+              />
+
+              {/* Address Lookup Error Notice */}
+              {addressError && (
+                <div
+                  data-testid="address-error-notice"
+                  className="text-[11px] text-[#8A3B00] bg-[#FFF4E5] p-2 rounded border border-[#FFE2B8]"
+                >
+                  {addressError}
+                </div>
+              )}
+
+              {/* Required Linked Attribution when suggested address is active */}
+              {suggestedAddress && (
+                <div data-testid="geocoding-attribution" className="text-[10px] text-[#616161] flex items-center gap-1.5 flex-wrap">
+                  <span className="font-medium text-[#242424]">{t('review.suggestedAddressNotice')}:</span>
+                  <span>
+                    Powered by{' '}
+                    <a
+                      href="https://www.geoapify.com/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline text-[#0078D4] hover:text-[#004578]"
+                    >
+                      Geoapify
+                    </a>
+                  </span>
+                  <span>|</span>
+                  <a
+                    href="https://www.openstreetmap.org/copyright"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline text-[#0078D4] hover:text-[#004578]"
+                  >
+                    © OpenStreetMap contributors
+                  </a>
+                </div>
+              )}
+            </div>
           </Card>
 
           {/* Routed Authority Card */}

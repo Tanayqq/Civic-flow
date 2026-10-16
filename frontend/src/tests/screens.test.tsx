@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import React from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import i18n from '../i18n';
@@ -548,7 +548,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
       );
 
       // No fake pothole text
-      const textarea = screen.getByRole('textbox');
+      const textarea = screen.getByTestId('description-input');
       expect((textarea as HTMLTextAreaElement).value).toBe('');
 
       // No fake MG Road / Ward 111 / Shantalanagar
@@ -835,6 +835,400 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
           password: 'ಕನ್ನಡಭಾಷೆ೧೨೩೪೫೬೭',
         })
       );
+    });
+  });
+
+  // =========================================================================
+  // Reverse Geocoding & Suggested Address (Requirements 4-6, 8)
+  // =========================================================================
+  describe('Reverse Geocoding & Address Suggestions (Requirements 4-6, 8)', () => {
+    it('does not perform automatic external lookup on page load; displays plain-language disclosure', () => {
+      const geocodeSpy = vi.spyOn(api, 'reverseGeocode');
+
+      render(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: 'cat-pothole', source: 'model' }}
+            initialEvidence={{ locationLat: 12.9716, locationLng: 77.5946, locationSource: 'live_gps' }}
+          />
+        </BrowserRouter>
+      );
+
+      // No automatic external call on load
+      expect(geocodeSpy).not.toHaveBeenCalled();
+
+      // Explains that coordinates will be sent to Geoapify to suggest an address
+      const disclosure = screen.getByTestId('geocoding-disclosure');
+      expect(disclosure).toBeInTheDocument();
+      expect(disclosure).toHaveTextContent(/Coordinates will be sent to Geoapify/i);
+
+      // Suggest address action is present
+      expect(screen.getByTestId('suggest-address-button')).toBeInTheDocument();
+    });
+
+    it('requests suggested address on citizen action, populates editable input, and renders linked attribution', async () => {
+      const geocodeSpy = vi.spyOn(api, 'reverseGeocode').mockResolvedValueOnce({
+        success: true,
+        data: {
+          formattedAddress: 'MG Road, Shantala Nagar, Bengaluru, Karnataka 560001, India',
+          suburb: 'Shantala Nagar',
+          city: 'Bengaluru',
+          postcode: '560001',
+          attribution: 'Powered by Geoapify | © OpenStreetMap contributors',
+        },
+      } as any);
+
+      render(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: 'cat-pothole', source: 'model' }}
+            initialEvidence={{ locationLat: 12.9716, locationLng: 77.5946, locationSource: 'live_gps' }}
+          />
+        </BrowserRouter>
+      );
+
+      const suggestBtn = screen.getByTestId('suggest-address-button');
+      fireEvent.click(suggestBtn);
+
+      expect(geocodeSpy).toHaveBeenCalledWith(12.9716, 77.5946, 'en');
+
+      await waitFor(() => {
+        const addressInput = screen.getByTestId('citizen-address-input') as HTMLTextAreaElement;
+        expect(addressInput.value).toBe('MG Road, Shantala Nagar, Bengaluru, Karnataka 560001, India');
+
+        // Attribution links
+        const attribution = screen.getByTestId('geocoding-attribution');
+        expect(attribution).toBeInTheDocument();
+
+        const geoapifyLink = screen.getByRole('link', { name: /Geoapify/i });
+        expect(geoapifyLink).toHaveAttribute('href', 'https://www.geoapify.com/');
+        expect(geoapifyLink).toHaveAttribute('target', '_blank');
+
+        const osmLink = screen.getByRole('link', { name: /© OpenStreetMap contributors/i });
+        expect(osmLink).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
+        expect(osmLink).toHaveAttribute('target', '_blank');
+      });
+    });
+
+    it('does not overwrite citizen edits when a late geocoding response resolves', async () => {
+      let resolveGeocode: (val: any) => void = () => {};
+      const delayedPromise = new Promise((resolve) => {
+        resolveGeocode = resolve;
+      });
+
+      vi.spyOn(api, 'reverseGeocode').mockImplementationOnce(() => delayedPromise as any);
+
+      render(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: 'cat-pothole', source: 'model' }}
+            initialEvidence={{ locationLat: 12.9716, locationLng: 77.5946, locationSource: 'live_gps' }}
+          />
+        </BrowserRouter>
+      );
+
+      // 1. Citizen clicks suggest address
+      const suggestBtn = screen.getByTestId('suggest-address-button');
+      fireEvent.click(suggestBtn);
+
+      // 2. Before response arrives, citizen types their own landmark / address
+      const addressInput = screen.getByTestId('citizen-address-input') as HTMLTextAreaElement;
+      fireEvent.change(addressInput, { target: { value: 'Near Metro Pillar 180, 2nd Cross, MG Road' } });
+      expect(addressInput.value).toBe('Near Metro Pillar 180, 2nd Cross, MG Road');
+
+      // 3. Late geocode resolves
+      resolveGeocode({
+        success: true,
+        data: {
+          formattedAddress: 'Late Geoapify Suggested Address',
+        },
+      });
+
+      // 4. Verify citizen edit is preserved and NOT overwritten
+      await waitFor(() => {
+        expect(addressInput.value).toBe('Near Metro Pillar 180, 2nd Cross, MG Road');
+      });
+    });
+
+    it('discards outdated geocode requests when coordinates change before completion', async () => {
+      let resolveFirstCall: (val: any) => void = () => {};
+      const firstPromise = new Promise((resolve) => {
+        resolveFirstCall = resolve;
+      });
+
+      vi.spyOn(api, 'reverseGeocode').mockImplementationOnce(() => firstPromise as any);
+
+      const { rerender } = render(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: 'cat-pothole', source: 'model' }}
+            initialEvidence={{ locationLat: 12.9716, locationLng: 77.5946, locationSource: 'live_gps' }}
+          />
+        </BrowserRouter>
+      );
+
+      // Trigger first geocode request
+      fireEvent.click(screen.getByTestId('suggest-address-button'));
+
+      // Coordinates change to Tumkur
+      rerender(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: 'cat-pothole', source: 'model' }}
+            initialEvidence={{ locationLat: 13.3409, locationLng: 77.101, locationSource: 'map_pin' }}
+          />
+        </BrowserRouter>
+      );
+
+      // First call finally resolves
+      resolveFirstCall({
+        success: true,
+        data: {
+          formattedAddress: 'MG Road, Old Bengaluru Address',
+        },
+      });
+
+      // Must NOT display the old MG Road address for the new coordinates
+      const addressInput = screen.getByTestId('citizen-address-input') as HTMLTextAreaElement;
+      expect(addressInput.value).not.toBe('MG Road, Old Bengaluru Address');
+      expect(addressInput.value).toBe('');
+    });
+
+    it('prevents pending address suggestion from overwriting citizen edits made after request started', async () => {
+      let resolveDeferred: any;
+      const deferredPromise = new Promise((resolve) => {
+        resolveDeferred = resolve;
+      });
+
+      vi.spyOn(api, 'reverseGeocode').mockReturnValue(deferredPromise as any);
+
+      render(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: 'cat-pothole', source: 'model' }}
+            initialEvidence={{ locationLat: 12.9716, locationLng: 77.5946, locationSource: 'live_gps' }}
+          />
+        </BrowserRouter>
+      );
+
+      // Start suggestion lookup
+      fireEvent.click(screen.getByTestId('suggest-address-button'));
+
+      // While request is in flight, citizen types their own landmark/address
+      const addressInput = screen.getByTestId('citizen-address-input') as HTMLTextAreaElement;
+      fireEvent.change(addressInput, { target: { value: 'Near Metro Pillar 150 (Citizen Manual Edit)' } });
+      expect(addressInput.value).toBe('Near Metro Pillar 150 (Citizen Manual Edit)');
+
+      // Deferred upstream geocode response resolves afterwards
+      await act(async () => {
+        resolveDeferred({
+          success: true,
+          data: {
+            formattedAddress: 'Late Upstream Geoapify Address, Bengaluru',
+          },
+        });
+      });
+
+      // Citizen manual edit MUST NOT be overwritten by the late suggestion
+      expect(addressInput.value).toBe('Near Metro Pillar 150 (Citizen Manual Edit)');
+    });
+
+    it('invalidates pending address suggestion when language changes during lookup', async () => {
+      let resolveEnglishCall: any;
+      const deferredPromise = new Promise((resolve) => {
+        resolveEnglishCall = resolve;
+      });
+
+      vi.spyOn(api, 'reverseGeocode').mockReturnValue(deferredPromise as any);
+
+      render(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: 'cat-pothole', source: 'model' }}
+            initialEvidence={{ locationLat: 12.9716, locationLng: 77.5946, locationSource: 'live_gps' }}
+          />
+        </BrowserRouter>
+      );
+
+      // Trigger suggestion in English
+      fireEvent.click(screen.getByTestId('suggest-address-button'));
+
+      // While in-flight, language is switched to Kannada
+      await act(async () => {
+        await i18n.changeLanguage('kn');
+      });
+
+      // English response arrives late
+      await act(async () => {
+        resolveEnglishCall({
+          success: true,
+          data: {
+            formattedAddress: 'MG Road, English Response',
+          },
+        });
+      });
+
+      const addressInput = screen.getByTestId('citizen-address-input') as HTMLTextAreaElement;
+      expect(addressInput.value).not.toBe('MG Road, English Response');
+      expect(addressInput.value).toBe('');
+
+      // Restore language back to English
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    });
+
+    it('preserves captured coordinates and authority routing, passing citizen address in createComplaint', async () => {
+      vi.spyOn(api, 'getCategories').mockResolvedValue({
+        success: true,
+        data: {
+          categories: [
+            { category_id: 'cat-pothole', code: 'cat-pothole', name_en: 'Pothole & Road Damage', name_kn: 'ರಸ್ತೆ ಗುಂಡಿ' },
+          ],
+        },
+      } as any);
+
+      vi.spyOn(api, 'resolveAuthority').mockResolvedValue({
+        success: true,
+        data: {
+          resolved: true,
+          routing_confidence: 'HIGH',
+          authority: { id: 'auth-blr-central-corp', name: 'Central City Corporation' },
+          ward: { id: 'ward-blr-111', number: 111, name: 'Shantala Nagar', ward_source: 'official_polygon' },
+          local_body: { id: 'lb-blr-central', name: 'Bengaluru Central Corporation' },
+        },
+      } as any);
+
+      const mockCreateComplaint = vi.spyOn(api, 'createComplaint').mockResolvedValueOnce({
+        success: true,
+        data: {
+          complaint: { id: 'comp-geocode-test' },
+        },
+      } as any);
+
+      vi.spyOn(api, 'prepareHandoff').mockResolvedValueOnce({
+        success: true,
+        data: { id: 'comp-geocode-test', filing_package: {} },
+      } as any);
+
+      render(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: 'cat-pothole', source: 'model' }}
+            initialEvidence={{ locationLat: 12.9716, locationLng: 77.5946, locationSource: 'live_gps' }}
+          />
+        </BrowserRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('routed-authority-name')).toHaveTextContent(/Central City Corporation/i);
+      });
+
+      // Citizen enters an address / landmark
+      const addressInput = screen.getByTestId('citizen-address-input');
+      fireEvent.change(addressInput, { target: { value: 'Near MG Road Metro Station Gate 2' } });
+
+      const prepBtn = screen.getByTestId('prepare-package-button');
+      await waitFor(() => {
+        expect(prepBtn).not.toBeDisabled();
+      });
+      fireEvent.click(prepBtn);
+
+      await waitFor(() => {
+        expect(mockCreateComplaint).toHaveBeenCalledWith(
+          expect.objectContaining({
+            // Authoritative coordinates remain exact and unchanged
+            locationLat: 12.9716,
+            locationLng: 77.5946,
+            // Citizen address submitted
+            locationAddress: 'Near MG Road Metro Station Gate 2',
+            // Authority and ward strictly from PostGIS resolver, not altered by geocoder
+            localBodyId: 'lb-blr-central',
+            wardId: 'ward-blr-111',
+            wardSource: 'official_polygon',
+          })
+        );
+      });
+    });
+
+    it('gracefully handles geocoding failure, preserving coordinate fallback and allowing package preparation', async () => {
+      vi.spyOn(api, 'getCategories').mockResolvedValue({
+        success: true,
+        data: {
+          categories: [
+            { category_id: 'cat-pothole', code: 'cat-pothole', name_en: 'Pothole & Road Damage', name_kn: 'ರಸ್ತೆ ಗುಂಡಿ' },
+          ],
+        },
+      } as any);
+
+      vi.spyOn(api, 'resolveAuthority').mockResolvedValue({
+        success: true,
+        data: {
+          resolved: true,
+          routing_confidence: 'HIGH',
+          authority: { id: 'auth-blr-central-corp', name: 'Central City Corporation' },
+          ward: { id: 'ward-blr-111', number: 111, name: 'Shantala Nagar', ward_source: 'official_polygon' },
+          local_body: { id: 'lb-blr-central', name: 'Bengaluru Central Corporation' },
+        },
+      } as any);
+
+      const mockCreateComplaint = vi.spyOn(api, 'createComplaint').mockResolvedValueOnce({
+        success: true,
+        data: {
+          complaint: { id: 'comp-fallback-test' },
+        },
+      } as any);
+
+      vi.spyOn(api, 'prepareHandoff').mockResolvedValueOnce({
+        success: true,
+        data: { id: 'comp-fallback-test', filing_package: {} },
+      } as any);
+
+      // Simulate geocoding service disabled / 503 or network failure
+      vi.spyOn(api, 'reverseGeocode').mockRejectedValueOnce({
+        status: 503,
+        code: 'GEOCODING_DISABLED',
+        message: 'Geocoding service is currently disabled',
+      });
+
+      render(
+        <BrowserRouter>
+          <ReviewView
+            initialAnalysis={{ category: 'cat-pothole', source: 'model' }}
+            initialEvidence={{ locationLat: 12.9716, locationLng: 77.5946, locationSource: 'live_gps' }}
+          />
+        </BrowserRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('routed-authority-name')).toHaveTextContent(/Central City Corporation/i);
+      });
+
+      // Citizen clicks suggest address
+      fireEvent.click(screen.getByTestId('suggest-address-button'));
+
+      await waitFor(() => {
+        // Shows inline notice that address lookup failed/unavailable
+        expect(screen.getByTestId('address-error-notice')).toBeInTheDocument();
+      });
+
+      // Preparation must still work smoothly using the existing coordinate fallback!
+      const prepBtn = screen.getByTestId('prepare-package-button');
+      await waitFor(() => {
+        expect(prepBtn).not.toBeDisabled();
+      });
+      fireEvent.click(prepBtn);
+
+      await waitFor(() => {
+        expect(mockCreateComplaint).toHaveBeenCalledWith(
+          expect.objectContaining({
+            locationLat: 12.9716,
+            locationLng: 77.5946,
+            // Falls back to existing ward/coordinate address string
+            locationAddress: 'Ward 111 (Shantala Nagar), Bengaluru Central Corporation',
+          })
+        );
+      });
     });
   });
 });

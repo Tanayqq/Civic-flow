@@ -13,6 +13,7 @@ import { issueRouter } from './modules/issue/issue.routes';
 import { authorityRouter } from './modules/authority/authority.routes';
 import { evidenceRouter } from './modules/evidence/evidence.routes';
 import { complaintRouter } from './modules/complaint/complaint.routes';
+import { locationRouter } from './modules/location/location.routes';
 
 export const app = express();
 
@@ -82,6 +83,7 @@ app.use('/api', issueRouter);
 app.use('/api/authorities', authorityRouter);
 app.use('/api/evidence', evidenceRouter);
 app.use('/api/complaints', complaintRouter);
+app.use('/api/location', locationRouter);
 
 // Global Error Handler
 app.use(errorHandler);

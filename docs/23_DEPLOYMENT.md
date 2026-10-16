@@ -50,6 +50,9 @@ Every variable is strictly declared in `backend/src/config/env.ts` and templated
 | `MODEL_FAST` | Optional | No | Compact model for issue classification (Default: `openai/gpt-oss-20b`). |
 | `MODEL_DRAFT` | Optional | No | Capable model for formal drafting (Default: `openai/gpt-oss-120b`). |
 | `MODEL_VISION` | Optional | No | Vision model for photo analysis (Default: `qwen/qwen3.8-27b`). |
+| `GEOCODING_PROVIDER` | Optional | No | `disabled` (default) \| `geoapify`. Optional reverse geocoding provider. |
+| `GEOAPIFY_API_KEY` | Optional | **YES** | API key for Geoapify. Required ONLY when `GEOCODING_PROVIDER=geoapify`. Backend-only secret. |
+
 
 ---
 

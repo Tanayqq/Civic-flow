@@ -89,7 +89,16 @@
     "locationRequiredNotice": "Location is required before filing package can be prepared. Please go back to capture and enable GPS or pin on map.",
     "authorityNeedsCheck": "Unknown (needs manual check)",
     "departmentNeedsCheck": "Unknown (needs manual check)",
-    "chooseCategoryToResolve": "Choose a category to resolve the responsible civic authority."
+    "chooseCategoryToResolve": "Choose a category to resolve the responsible civic authority.",
+    "suggestAddress": "Suggest address",
+    "suggestingAddress": "Looking up address...",
+    "addressDisclosure": "Coordinates will be sent to Geoapify to suggest an approximate address. No personal identity, photos, or descriptions are shared.",
+    "addressLabel": "Address / Landmark (Citizen editable)",
+    "addressPlaceholder": "Enter street name, landmark, or area (e.g. Near Metro Pillar 120)...",
+    "suggestedAddressNotice": "Approximate suggested address",
+    "addressLookupFailed": "Address suggestion unavailable; please enter landmark or street details.",
+    "poweredByGeoapify": "Powered by Geoapify",
+    "osmContributors": "© OpenStreetMap contributors"
   },
   "handoff": {
     "title": "Assisted Filing Handoff",

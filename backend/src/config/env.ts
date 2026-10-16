@@ -87,6 +87,10 @@ export const envSchema = z
     // AI Quota & Rate Limiting Controls
     AI_RATE_LIMIT_HOURLY: z.coerce.number().positive().default(30),
     AI_DAILY_GLOBAL_CAP: z.coerce.number().positive().default(1000),
+
+    // Optional Reverse Geocoding Configuration (Geoapify)
+    GEOCODING_PROVIDER: z.enum(['disabled', 'geoapify']).default('disabled'),
+    GEOAPIFY_API_KEY: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     const isProduction = data.NODE_ENV === 'production';
@@ -201,6 +205,15 @@ export const envSchema = z
         path: ['COOKIE_SECURE'],
         message:
           'COOKIE_SECURE must be true when COOKIE_SAME_SITE is "none" (modern browsers reject SameSite=None without Secure)',
+      });
+    }
+
+    // 6. Validate GEOAPIFY_API_KEY if GEOCODING_PROVIDER is set to geoapify
+    if (data.GEOCODING_PROVIDER === 'geoapify' && (!data.GEOAPIFY_API_KEY || data.GEOAPIFY_API_KEY.trim() === '')) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['GEOAPIFY_API_KEY'],
+        message: 'GEOAPIFY_API_KEY is required when GEOCODING_PROVIDER is set to geoapify',
       });
     }
   })

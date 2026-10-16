@@ -83,4 +83,25 @@ export const aiRateLimiter = (req: any, res: any, next: any) => {
   });
 };
 
-
+/**
+ * Rate Limiter for Reverse Geocoding
+ * Protects upstream free tier limits (Geoapify free tier: 5 req/s, 3,000 req/day).
+ * Limits each authenticated citizen / client IP to 20 requests per minute.
+ * CAUTION: In-memory store resets on restart and does not coordinate multiple instances.
+ */
+export const geocodingRateLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 20, // Max 20 reverse geocodes per minute per client
+  keyGenerator: (req: any) => {
+    return req.user?.userId || req.ip || 'anonymous';
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: 'RATE_LIMIT_EXCEEDED',
+      message: 'Too many address lookup requests. Please try again after a minute.',
+    },
+  },
+});
