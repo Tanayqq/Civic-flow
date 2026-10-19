@@ -1,5 +1,42 @@
 # 25_FAILURE_AND_EDGE_CASES.md — CivicFlow Failure, Defect & Edge Case Ledger
 
+## Railway intake phase 2 additions
+
+- DEF-RAIL-SCOPE-01 VERIFIED_LOCAL: expired/unsupported/conflicting intake rules cannot prepare a
+  package; station and scope evidence are rechecked. Tests: station-intake.test.ts and integration.
+- DEF-RAIL-IDENTITY-01 VERIFIED_LOCAL: no photo/geocoder station guesses; search then explicit
+  confirmation, with query/context invalidation. Tests: station-picker.test.tsx and integration.
+- DEF-RAIL-DATA-01 OPEN: actual nationwide reviewed station directory and category acceptance
+  mappings are absent. No live coverage or effective field assignment has been verified.
+- DEF-DRAFT-RECONFIRM-01 OPEN: historical photo-complete drafts need an authorized edit/reconfirmation
+  path for new clarification/station fields. Do not fabricate answers or create silent migrations.
+
+## Routing phase 1 regression additions (2026-10-19)
+
+- DEF-ROUT-DATE-01 VERIFIED_LOCAL: source-document dates were incorrectly labelled as review
+  dates. CodeRabbit raised this as minor. A new nullable Ward.verification_date, source-preserving
+  evidence, seed validation and distinct UI labels correct it. No historical dates were backfilled.
+  Covered by strict-routing.test.ts, routing-contract.test.ts and routing-clarification.test.tsx.
+
+- DEF-ROUT-ANS-01 VERIFIED_LOCAL: old category/pin/photo answers could carry to another context.
+  Answers now bind to category, coordinates and photo timestamp; capture resets them. The latest
+  answer/context response alone can enable preparation. Covered by routing-clarification.test.tsx.
+- DEF-ROUT-ANS-02 VERIFIED_LOCAL: question changes could make persisted answers stale.
+  Server revalidates bilingual snapshots before preparation; mismatches block without changing state.
+  Covered by handoff-safety.test.ts.
+- DEF-ROUT-ANS-03 VERIFIED_LOCAL: JSONB property ordering made an identical retry appear changed.
+  Standard-library deep equality compares snapshots. Changed content under the same key returns 409.
+  Covered by routing-answers.integration.test.ts.
+- DEF-ROUT-PROV-01 VERIFIED_LOCAL: legacy confidence and linked department labels could be trusted
+  without complete provenance. Typed contract checks evidence; draft creation ignores client ward/
+  confidence; strict lookup checks department-authority identity. Covered by routing-contract.test.ts,
+  strict-routing.test.ts and routing-answers.integration.test.ts.
+- DEF-ROUT-INTAKE-01 PARTIALLY_VERIFIED_LOCAL (superseded by phase 2): station identity and intake preparation are implemented locally.
+  Do not treat local tests as proof of nationwide routing. Activation still needs verified scope, sourced
+  station data and rollout checks. See 31_NATIONAL_STATION_INTAKE.md; source records remain unverified.
+- DEF-ROUT-EXPIRY-01 OPEN: no approved source-expiry/review interval or measured error rate yet.
+  Future expiry policy and independent pilot sample must not be replaced with claimed accuracy.
+
 ## Ledger Schema
 For every defect and edge case:
 - **Defect ID**: Stable unique identifier.

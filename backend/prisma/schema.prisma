@@ -95,6 +95,7 @@ model Ward {
   verification_status String                           @default("SAMPLE")
   source              String
   source_date         String
+  verification_date   String?
   verified_by         String
   local_body          LocalBody                        @relation(fields: [local_body_id], references: [local_body_id], onDelete: Cascade)
   complaints          Complaint[]
@@ -116,6 +117,7 @@ model Authority {
   service_areas       ServiceArea[]
   submission_channels SubmissionChannel[]
   routing_rules       RoutingRule[]
+  intake_rules        IntakeRule[]
 }
 
 model Department {
@@ -158,6 +160,37 @@ model SubmissionChannel {
   permission_note       String?
   authority             Authority    @relation(fields: [authority_id], references: [authority_id], onDelete: Cascade)
   submissions           Submission[]
+  intake_rules          IntakeRule[]
+}
+
+model RailwayStation {
+  station_code        String  @id
+  name                String
+  country_code        String
+  network             String
+  active              Boolean @default(false)
+  verification_status String  @default("UNVERIFIED")
+  source              String
+  verification_date   String
+  verified_by         String
+  valid_until         String?
+}
+
+model IntakeRule {
+  rule_id             String @id
+  authority_id        String
+  channel_id          String
+  issue_type          String
+  criteria            Json
+  active              Boolean @default(false)
+  verification_status String @default("UNVERIFIED")
+  source              String
+  verification_date   String
+  verified_by         String
+  valid_until         String?
+  authority           Authority @relation(fields: [authority_id], references: [authority_id], onDelete: Cascade)
+  channel             SubmissionChannel @relation(fields: [channel_id], references: [channel_id], onDelete: Cascade)
+  @@index([issue_type, active, verification_status])
 }
 
 model IssueCategory {
@@ -169,6 +202,7 @@ model IssueCategory {
   description_kn        String
   icon                  String
   active                Boolean     @default(true)
+  routing_questions     Json        @default("[]")
   regional_availability Json
   verification_status   String      @default("VERIFIED")
   source                String
@@ -202,6 +236,10 @@ model Complaint {
   description        String
   status             String          @default("DRAFT")
   routing_confidence String          @default("HIGH")
+  routing_answers    Json            @default("[]")
+  routing_evidence   Json?
+  station_code       String?
+  station_confirmation Json?
   official_reference String?
   location_lat       Float
   location_lng       Float

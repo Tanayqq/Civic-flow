@@ -1,5 +1,40 @@
 # 24_COMPLETION_TRACKER.md — CivicFlow Preparation & Handoff Completion Tracker
 
+## Railway intake phase 2 (2026-10-19)
+
+- REQ-ROUT-INTAKE-01 implemented locally: separate scope-matched official-intake route, nonexpired
+  reviewed station lookup, persisted citizen station confirmation and ownership-honest handoff.
+- REQ-RAIL-DATA-01 BLOCKED_EXTERNAL: no reviewed national station directory/rules activated.
+  Candidate organization/channel remain UNVERIFIED and inactive; no categories inferred.
+- REQ-DRAFT-RECONFIRM-01 NOT_STARTED: safe editing/reconfirmation for older photo-complete drafts
+  is required before broad rollout. Existing recovery only handles interrupted photo saves.
+- New migration and data importer are uncommitted; production untouched. See `31_NATIONAL_STATION_INTAKE.md`.
+
+## Routing phase 1 implementation (2026-10-19)
+
+- REQ-ROUT-CONTRACT-01 implemented locally: explicit resolution types, evidence, bilingual explanations,
+  typed manual checking for incomplete provenance and no AI routing dependency.
+- REQ-ROUT-ANSWERS-01 implemented locally: database questions, validated bilingual citizen snapshots,
+  context invalidation, draft recovery and preparation-time revalidation. New additive migration only.
+- REQ-ROUT-INTAKE-01 NOT_STARTED at runtime: intake type/UI are supported, but no intake rule or
+  preparation path is enabled. National railway identification and verified intake scope are next.
+- Production source approval, migration reconciliation, deployment and routing accuracy measurement
+  remain unverified. See `30_ROUTING_CONTRACT_AND_ANSWERS.md`; older status rows below are historical.
+
+## 2026-10-19 routing source phase (latest routing scope)
+
+- REQ-ROUT-SOURCE-01 VERIFIED_LOCAL: source registry, explicit evidence limitations, five-category
+  audits and max-two bilingual question definitions. Validator rejects runtime activation,
+  missing references, index-only verification and AI/Codex self-verification.
+- REQ-ROUT-02 revised target: CONFIRMED_AUTHORITY / OFFICIAL_INTAKE_CHANNEL /
+  NEEDS_MANUAL_CHECK with reason codes for clarification, conflict and lookup failure.
+  The older five-outcome description below is superseded, not implemented by this phase.
+- Runtime routing/persistence/UI changes NOT_STARTED for the revised contract. Nationwide
+  railway intake is the first scope, Bengaluru non-railway next, then Karnataka and other states.
+- Runtime activation BLOCKED_EXTERNAL: named human source verification and issue/geographic
+  acceptance evidence. No sample polygons or unverified records were promoted.
+- Details and source access failures: `29_ROUTING_SOURCE_AUDIT.md`.
+
 ## System Status Vocabulary
 - `NOT_STARTED`: Requirement specified but implementation not yet begun.
 - `IN_PROGRESS`: Actively under development or refactoring in the current phase.

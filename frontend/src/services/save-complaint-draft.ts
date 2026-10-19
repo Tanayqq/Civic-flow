@@ -15,8 +15,9 @@ export async function saveComplaintDraft(payload: Record<string, unknown>, evide
   let pending;
   try { pending = JSON.parse(sessionStorage.getItem('pending_draft') || 'null'); } catch { /* No recovery context. */ }
   const sameContent = pending?.userId === userId && pending?.photoHash === photoHash &&
-    ['categoryId', 'description', 'locationLat', 'locationLng', 'locationAddress'].every(field =>
+    ['categoryId', 'description', 'locationLat', 'locationLng', 'locationAddress','stationCode','stationName','stationConfirmed'].every(field =>
       (pending.payload?.[field] ?? '') === (payload[field] ?? '')) &&
+    JSON.stringify(pending.payload?.routingAnswers ?? []) === JSON.stringify(payload.routingAnswers ?? []) &&
     ['isLiveCaptured', 'locationSource', 'gpsLat', 'gpsLng', 'gpsAccuracy'].every(field =>
       (pending.evidenceMetadata?.[field] ?? null) === ((evidence as any)[field] ?? null));
   const idempotencyKey = sameContent && typeof pending.idempotencyKey === 'string' ? pending.idempotencyKey : `draft-${key}`;

@@ -1,0 +1,332 @@
+[
+  {
+    "category_code": "garbage_dumping",
+    "questions": [
+      {
+        "id": "premises",
+        "text": {
+          "en": "Where is the issue?",
+          "kn": "ಸಮಸ್ಯೆ ಎಲ್ಲಿದೆ?"
+        },
+        "options": [
+          {
+            "value": "railway_station",
+            "en": "Inside an Indian Railways station",
+            "kn": "ಭಾರತೀಯ ರೈಲ್ವೆ ನಿಲ್ದಾಣದ ಒಳಗೆ",
+            "requires_manual_check": true,
+            "requires_station_confirmation": true
+          },
+          {
+            "value": "public_road",
+            "en": "On a public road or footpath",
+            "kn": "ಸಾರ್ವಜನಿಕ ರಸ್ತೆ ಅಥವಾ ಪಾದಚಾರಿ ಮಾರ್ಗದಲ್ಲಿ",
+            "requires_manual_check": false
+          },
+          {
+            "value": "other_compound",
+            "en": "Inside another compound or facility",
+            "kn": "ಬೇರೆ ಆವರಣ ಅಥವಾ ಸೌಲಭ್ಯದ ಒಳಗೆ",
+            "requires_manual_check": true
+          },
+          {
+            "value": "unsure",
+            "en": "Not sure",
+            "kn": "ಖಚಿತವಿಲ್ಲ",
+            "requires_manual_check": true
+          }
+        ]
+      },
+      {
+        "id": "waste_place",
+        "text": {
+          "en": "Where is the waste visible?",
+          "kn": "ಕಸ ಎಲ್ಲಿ ಕಾಣುತ್ತಿದೆ?"
+        },
+        "options": [
+          {
+            "value": "roadside",
+            "en": "Roadside or public bin",
+            "kn": "ರಸ್ತೆ ಬದಿ ಅಥವಾ ಸಾರ್ವಜನಿಕ ಕಸದ ಬುಟ್ಟಿ",
+            "requires_manual_check": false
+          },
+          {
+            "value": "compound",
+            "en": "Inside a compound",
+            "kn": "ಆವರಣದ ಒಳಗೆ",
+            "requires_manual_check": false
+          },
+          {
+            "value": "unsure",
+            "en": "Not sure",
+            "kn": "ಖಚಿತವಿಲ್ಲ",
+            "requires_manual_check": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "category_code": "pothole_road_damage",
+    "questions": [
+      {
+        "id": "premises",
+        "text": {
+          "en": "Where is the issue?",
+          "kn": "ಸಮಸ್ಯೆ ಎಲ್ಲಿದೆ?"
+        },
+        "options": [
+          {
+            "value": "railway_station",
+            "en": "Inside an Indian Railways station",
+            "kn": "ಭಾರತೀಯ ರೈಲ್ವೆ ನಿಲ್ದಾಣದ ಒಳಗೆ",
+            "requires_manual_check": true,
+            "requires_station_confirmation": true
+          },
+          {
+            "value": "public_road",
+            "en": "On a public road or footpath",
+            "kn": "ಸಾರ್ವಜನಿಕ ರಸ್ತೆ ಅಥವಾ ಪಾದಚಾರಿ ಮಾರ್ಗದಲ್ಲಿ",
+            "requires_manual_check": false
+          },
+          {
+            "value": "other_compound",
+            "en": "Inside another compound or facility",
+            "kn": "ಬೇರೆ ಆವರಣ ಅಥವಾ ಸೌಲಭ್ಯದ ಒಳಗೆ",
+            "requires_manual_check": true
+          },
+          {
+            "value": "unsure",
+            "en": "Not sure",
+            "kn": "ಖಚಿತವಿಲ್ಲ",
+            "requires_manual_check": true
+          }
+        ]
+      },
+      {
+        "id": "surface",
+        "text": {
+          "en": "Which surface is damaged?",
+          "kn": "ಯಾವ ಮೇಲ್ಮೈ ಹಾನಿಯಾಗಿದೆ?"
+        },
+        "options": [
+          {
+            "value": "road",
+            "en": "Vehicle road",
+            "kn": "ವಾಹನ ರಸ್ತೆ",
+            "requires_manual_check": false
+          },
+          {
+            "value": "walkway",
+            "en": "Footpath or platform floor",
+            "kn": "ಪಾದಚಾರಿ ಮಾರ್ಗ ಅಥವಾ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ನೆಲ",
+            "requires_manual_check": true
+          },
+          {
+            "value": "unsure",
+            "en": "Not sure",
+            "kn": "ಖಚಿತವಿಲ್ಲ",
+            "requires_manual_check": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "category_code": "water_leakage_sewage",
+    "questions": [
+      {
+        "id": "premises",
+        "text": {
+          "en": "Where is the issue?",
+          "kn": "ಸಮಸ್ಯೆ ಎಲ್ಲಿದೆ?"
+        },
+        "options": [
+          {
+            "value": "railway_station",
+            "en": "Inside an Indian Railways station",
+            "kn": "ಭಾರತೀಯ ರೈಲ್ವೆ ನಿಲ್ದಾಣದ ಒಳಗೆ",
+            "requires_manual_check": true,
+            "requires_station_confirmation": true
+          },
+          {
+            "value": "public_road",
+            "en": "On a public road or footpath",
+            "kn": "ಸಾರ್ವಜನಿಕ ರಸ್ತೆ ಅಥವಾ ಪಾದಚಾರಿ ಮಾರ್ಗದಲ್ಲಿ",
+            "requires_manual_check": false
+          },
+          {
+            "value": "other_compound",
+            "en": "Inside another compound or facility",
+            "kn": "ಬೇರೆ ಆವರಣ ಅಥವಾ ಸೌಲಭ್ಯದ ಒಳಗೆ",
+            "requires_manual_check": true
+          },
+          {
+            "value": "unsure",
+            "en": "Not sure",
+            "kn": "ಖಚಿತವಿಲ್ಲ",
+            "requires_manual_check": true
+          }
+        ]
+      },
+      {
+        "id": "water_observation",
+        "text": {
+          "en": "What can you see?",
+          "kn": "ನಿಮಗೆ ಏನು ಕಾಣುತ್ತಿದೆ?"
+        },
+        "options": [
+          {
+            "value": "pipe_leak",
+            "en": "Water coming from a pipe",
+            "kn": "ಪೈಪ್‌ನಿಂದ ನೀರು ಬರುತ್ತಿದೆ",
+            "requires_manual_check": false
+          },
+          {
+            "value": "overflow",
+            "en": "Overflow from a drain or chamber",
+            "kn": "ಚರಂಡಿ ಅಥವಾ ಗುಂಡಿಯಿಂದ ಉಕ್ಕಿ ಹರಿಯುತ್ತಿದೆ",
+            "requires_manual_check": false
+          },
+          {
+            "value": "unsure",
+            "en": "Source is unclear",
+            "kn": "ಮೂಲ ಸ್ಪಷ್ಟವಾಗಿಲ್ಲ",
+            "requires_manual_check": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "category_code": "streetlight_fault",
+    "questions": [
+      {
+        "id": "premises",
+        "text": {
+          "en": "Where is the issue?",
+          "kn": "ಸಮಸ್ಯೆ ಎಲ್ಲಿದೆ?"
+        },
+        "options": [
+          {
+            "value": "railway_station",
+            "en": "Inside an Indian Railways station",
+            "kn": "ಭಾರತೀಯ ರೈಲ್ವೆ ನಿಲ್ದಾಣದ ಒಳಗೆ",
+            "requires_manual_check": true,
+            "requires_station_confirmation": true
+          },
+          {
+            "value": "public_road",
+            "en": "On a public road or footpath",
+            "kn": "ಸಾರ್ವಜನಿಕ ರಸ್ತೆ ಅಥವಾ ಪಾದಚಾರಿ ಮಾರ್ಗದಲ್ಲಿ",
+            "requires_manual_check": false
+          },
+          {
+            "value": "other_compound",
+            "en": "Inside another compound or facility",
+            "kn": "ಬೇರೆ ಆವರಣ ಅಥವಾ ಸೌಲಭ್ಯದ ಒಳಗೆ",
+            "requires_manual_check": true
+          },
+          {
+            "value": "unsure",
+            "en": "Not sure",
+            "kn": "ಖಚಿತವಿಲ್ಲ",
+            "requires_manual_check": true
+          }
+        ]
+      },
+      {
+        "id": "electrical_observation",
+        "text": {
+          "en": "What is visibly affected?",
+          "kn": "ಯಾವುದರಲ್ಲಿ ಸಮಸ್ಯೆ ಕಾಣುತ್ತಿದೆ?"
+        },
+        "options": [
+          {
+            "value": "lamp",
+            "en": "A light is not working",
+            "kn": "ದೀಪ ಕೆಲಸ ಮಾಡುತ್ತಿಲ್ಲ",
+            "requires_manual_check": false
+          },
+          {
+            "value": "wire_box",
+            "en": "A wire, pole or electrical box",
+            "kn": "ತಂತಿ, ಕಂಬ ಅಥವಾ ವಿದ್ಯುತ್ ಪೆಟ್ಟಿಗೆ",
+            "requires_manual_check": false
+          },
+          {
+            "value": "unsure",
+            "en": "Not sure",
+            "kn": "ಖಚಿತವಿಲ್ಲ",
+            "requires_manual_check": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "category_code": "open_manhole",
+    "questions": [
+      {
+        "id": "premises",
+        "text": {
+          "en": "Where is the issue?",
+          "kn": "ಸಮಸ್ಯೆ ಎಲ್ಲಿದೆ?"
+        },
+        "options": [
+          {
+            "value": "railway_station",
+            "en": "Inside an Indian Railways station",
+            "kn": "ಭಾರತೀಯ ರೈಲ್ವೆ ನಿಲ್ದಾಣದ ಒಳಗೆ",
+            "requires_manual_check": true,
+            "requires_station_confirmation": true
+          },
+          {
+            "value": "public_road",
+            "en": "On a public road or footpath",
+            "kn": "ಸಾರ್ವಜನಿಕ ರಸ್ತೆ ಅಥವಾ ಪಾದಚಾರಿ ಮಾರ್ಗದಲ್ಲಿ",
+            "requires_manual_check": false
+          },
+          {
+            "value": "other_compound",
+            "en": "Inside another compound or facility",
+            "kn": "ಬೇರೆ ಆವರಣ ಅಥವಾ ಸೌಲಭ್ಯದ ಒಳಗೆ",
+            "requires_manual_check": true
+          },
+          {
+            "value": "unsure",
+            "en": "Not sure",
+            "kn": "ಖಚಿತವಿಲ್ಲ",
+            "requires_manual_check": true
+          }
+        ]
+      },
+      {
+        "id": "opening_observation",
+        "text": {
+          "en": "What is visible around the opening? Do not approach it.",
+          "kn": "ತೆರೆದ ಗುಂಡಿಯ ಸುತ್ತ ಏನು ಕಾಣುತ್ತಿದೆ? ಅದರ ಹತ್ತಿರ ಹೋಗಬೇಡಿ."
+        },
+        "options": [
+          {
+            "value": "missing_cover",
+            "en": "Missing or broken cover",
+            "kn": "ಮುಚ್ಚಳ ಇಲ್ಲ ಅಥವಾ ಮುರಿದಿದೆ",
+            "requires_manual_check": false
+          },
+          {
+            "value": "floor_excavation",
+            "en": "Dug-up or broken flooring",
+            "kn": "ಅಗೆದ ಅಥವಾ ಮುರಿದ ನೆಲ",
+            "requires_manual_check": false
+          },
+          {
+            "value": "unsure",
+            "en": "Not sure",
+            "kn": "ಖಚಿತವಿಲ್ಲ",
+            "requires_manual_check": true
+          }
+        ]
+      }
+    ]
+  }
+]

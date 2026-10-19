@@ -148,8 +148,8 @@ export async function loadSeedData(modeParam?: SeedMode) {
     const geomJson = JSON.stringify(feat.geometry);
 
     await prisma.$executeRawUnsafe(
-      `INSERT INTO "Ward" (ward_id, local_body_id, number, name, boundary, verification_status, source, source_date, verified_by)
-       VALUES ($1, $2, $3, $4, ST_SetSRID(ST_GeomFromGeoJSON($5), 4326), $6, $7, $8, $9)
+      `INSERT INTO "Ward" (ward_id, local_body_id, number, name, boundary, verification_status, source, source_date, verified_by, verification_date)
+       VALUES ($1, $2, $3, $4, ST_SetSRID(ST_GeomFromGeoJSON($5), 4326), $6, $7, $8, $9, $10)
        ON CONFLICT (ward_id) DO UPDATE SET
          local_body_id = EXCLUDED.local_body_id,
          number = EXCLUDED.number,
@@ -158,7 +158,8 @@ export async function loadSeedData(modeParam?: SeedMode) {
          verification_status = EXCLUDED.verification_status,
          source = EXCLUDED.source,
          source_date = EXCLUDED.source_date,
-         verified_by = EXCLUDED.verified_by;`,
+         verified_by = EXCLUDED.verified_by,
+         verification_date = EXCLUDED.verification_date;`,
       props.ward_id,
       props.local_body_id,
       props.number,
@@ -167,7 +168,8 @@ export async function loadSeedData(modeParam?: SeedMode) {
       props.verification_status || 'SAMPLE',
       props.source,
       props.source_date || '2026-09-30',
-      props.verified_by
+      props.verified_by,
+      props.verification_date || null
     );
   }
   console.log(`Loaded ${wardsGeo.features.length} wards with PostGIS geometry.`);

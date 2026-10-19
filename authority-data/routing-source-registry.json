@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "phase": "SOURCE_AUDIT",
+  "runtime_enabled": false,
+  "checked_on": "2026-10-19",
+  "sources": [
+    {
+      "id": "src-railmadad-form",
+      "url": "https://railmadad.indianrailways.gov.in/madad/final/ComplaintOnStation.jsp",
+      "publisher": "Indian Railways",
+      "access": "READ",
+      "supports": "Station complaint form, mobile OTP, incident date, type/subtype and attachments up to 5 MB.",
+      "does_not_establish": "Maintenance owner, platform number, station land boundaries or CivicFlow category mappings."
+    },
+    {
+      "id": "src-railway-assignment",
+      "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=1603827&lang=2&reg=48",
+      "publisher": "Ministry of Railways / PIB",
+      "published_on": "2020-02-20",
+      "access": "READ",
+      "supports": "National railway grievance intake, assignment to the concerned field unit and complaint reference numbers.",
+      "does_not_establish": "Current operational success, guaranteed repair or a particular asset owner."
+    },
+    {
+      "id": "src-gba-current",
+      "url": "https://www.gba.karnataka.gov.in/",
+      "publisher": "Greater Bengaluru Authority",
+      "access": "INDEX_ONLY",
+      "supports": "Search index lists Sahaaya 2.0 as Public Grievance and five city corporations.",
+      "does_not_establish": "Direct retrieval timed out; category acceptance, assignment rules and current jurisdiction require manual review."
+    },
+    {
+      "id": "src-sahaaya-publisher",
+      "url": "https://play.google.com/store/apps/details?id=com.nammabengaluruNew.org",
+      "publisher": "Bruhat Bengaluru Mahanagara Palike (developer listing)",
+      "published_on": "2025-02-11",
+      "access": "READ",
+      "supports": "Official developer describes a unified application for Bengaluru citizens to register grievances against various departments and track them.",
+      "does_not_establish": "Automatic assignment for every category, current corporation boundaries, all road owners or nationwide coverage."
+    },
+    {
+      "id": "src-bbmp-staff-mapping",
+      "url": "https://site.bbmp.gov.in/Staff_Mapping_Report.html",
+      "publisher": "BBMP",
+      "access": "INDEX_ONLY",
+      "supports": "Indexed legacy department labels include Road Maintenance, Electrical and Solid Waste (Garbage) Related.",
+      "does_not_establish": "Direct retrieval failed with 502; current asset ownership, complaint acceptance or current department assignments."
+    },
+    {
+      "id": "src-bwssb-complaint",
+      "url": "https://bwssb.gov.in/complaint",
+      "publisher": "Bangalore Water Supply and Sewerage Board",
+      "access": "INDEX_ONLY",
+      "supports": "Indexed public complaint form with category, subcategory, complaint area, address and optional RR number.",
+      "does_not_establish": "Direct retrieval timed out; no inference that every cover or water leak belongs to BWSSB."
+    },
+    {
+      "id": "src-bescom-supply",
+      "url": "https://www.bescom.co.in/bescom/assets/pdfs/ConditionsofSupplyofElectricitywithIandIIAmendments.pdf",
+      "publisher": "BESCOM",
+      "access": "INDEX_ONLY",
+      "supports": "Indexed supply conditions distinguish supply arrangements for public lighting and the bodies owning public places.",
+      "does_not_establish": "A universal streetlight maintenance obligation for BESCOM; current conditions and asset-specific maintenance need review."
+    }
+  ],
+  "claims": [
+    {
+      "id": "claim-railway-national-intake",
+      "kind": "OFFICIAL_INTAKE_CHANNEL",
+      "verification_status": "UNVERIFIED",
+      "source_review_status": "SOURCE_CHECKED",
+      "verification_date": "2026-10-19",
+      "verified_by": "TODO: named human review before runtime activation",
+      "source": "https://railmadad.indianrailways.gov.in/madad/final/ComplaintOnStation.jsp",
+      "source_ids": ["src-railmadad-form", "src-railway-assignment"],
+      "scope": "Indian Railways station complaints nationwide; excludes metro and unconfirmed surrounding land ownership.",
+      "enabled": false,
+      "blockers": ["Named human verification", "Station identity confirmation and directory provenance", "Issue scope mapping", "New typed routing and persistence implementation"]
+    },
+    {
+      "id": "claim-sahaaya-bengaluru-intake",
+      "kind": "OFFICIAL_INTAKE_CHANNEL",
+      "verification_status": "UNVERIFIED",
+      "source_review_status": "PARTIAL",
+      "verification_date": "2026-10-19",
+      "verified_by": "TODO: named human review before runtime activation",
+      "source": "https://play.google.com/store/apps/details?id=com.nammabengaluruNew.org",
+      "source_ids": ["src-sahaaya-publisher", "src-gba-current", "src-bbmp-staff-mapping"],
+      "scope": "Bengaluru multi-department intake existence; category and geographic acceptance unresolved.",
+      "enabled": false,
+      "blockers": ["Current accepted categories and exclusions", "Assignment behaviour", "Current geographic acceptance", "Named human verification"]
+    }
+  ],
+  "category_audits": [
+    {"code":"garbage_dumping","candidate_claim_ids":["claim-sahaaya-bengaluru-intake"],"owner_status":"UNVERIFIED","blockers":["Public road versus private or special premises","Current waste-service and intake scope"],"question_ids":["premises","waste_place"]},
+    {"code":"pothole_road_damage","candidate_claim_ids":["claim-sahaaya-bengaluru-intake"],"owner_status":"UNVERIFIED","blockers":["Road owner and segment responsibility","Station floor damage is not necessarily road damage"],"question_ids":["premises","surface"]},
+    {"code":"water_leakage_sewage","candidate_claim_ids":[],"owner_status":"UNVERIFIED","blockers":["Utility network versus private plumbing","Current BWSSB scope and complaint category"],"question_ids":["premises","water_observation"]},
+    {"code":"streetlight_fault","candidate_claim_ids":["claim-sahaaya-bengaluru-intake"],"owner_status":"UNVERIFIED","blockers":["Lighting maintenance versus electricity supply","Asset owner and public versus compound lighting"],"question_ids":["premises","electrical_observation"]},
+    {"code":"open_manhole","candidate_claim_ids":[],"owner_status":"UNVERIFIED","blockers":["Sewer chamber versus drain, cable chamber or floor excavation","Identified asset owner and accepted intake scope"],"question_ids":["premises","opening_observation"]}
+  ],
+  "questions": [
+    {"id":"premises","text":{"en":"Where is the issue?","kn":"ಸಮಸ್ಯೆ ಎಲ್ಲಿದೆ?"},"options":[{"value":"railway_station","en":"Inside an Indian Railways station","kn":"ಭಾರತೀಯ ರೈಲ್ವೆ ನಿಲ್ದಾಣದ ಒಳಗೆ"},{"value":"public_road","en":"On a public road or footpath","kn":"ಸಾರ್ವಜನಿಕ ರಸ್ತೆ ಅಥವಾ ಪಾದಚಾರಿ ಮಾರ್ಗದಲ್ಲಿ"},{"value":"other_compound","en":"Inside another compound or facility","kn":"ಬೇರೆ ಆವರಣ ಅಥವಾ ಸೌಲಭ್ಯದ ಒಳಗೆ"},{"value":"unsure","en":"Not sure","kn":"ಖಚಿತವಿಲ್ಲ"}]},
+    {"id":"waste_place","text":{"en":"Where is the waste visible?","kn":"ಕಸ ಎಲ್ಲಿ ಕಾಣುತ್ತಿದೆ?"},"options":[{"value":"roadside","en":"Roadside or public bin","kn":"ರಸ್ತೆ ಬದಿ ಅಥವಾ ಸಾರ್ವಜನಿಕ ಕಸದ ಬುಟ್ಟಿ"},{"value":"compound","en":"Inside a compound","kn":"ಆವರಣದ ಒಳಗೆ"},{"value":"unsure","en":"Not sure","kn":"ಖಚಿತವಿಲ್ಲ"}]},
+    {"id":"surface","text":{"en":"Which surface is damaged?","kn":"ಯಾವ ಮೇಲ್ಮೈ ಹಾನಿಯಾಗಿದೆ?"},"options":[{"value":"road","en":"Vehicle road","kn":"ವಾಹನ ರಸ್ತೆ"},{"value":"walkway","en":"Footpath or platform floor","kn":"ಪಾದಚಾರಿ ಮಾರ್ಗ ಅಥವಾ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ನೆಲ"},{"value":"unsure","en":"Not sure","kn":"ಖಚಿತವಿಲ್ಲ"}]},
+    {"id":"water_observation","text":{"en":"What can you see?","kn":"ನಿಮಗೆ ಏನು ಕಾಣುತ್ತಿದೆ?"},"options":[{"value":"pipe_leak","en":"Water coming from a pipe","kn":"ಪೈಪ್‌ನಿಂದ ನೀರು ಬರುತ್ತಿದೆ"},{"value":"overflow","en":"Overflow from a drain or chamber","kn":"ಚರಂಡಿ ಅಥವಾ ಗುಂಡಿಯಿಂದ ಉಕ್ಕಿ ಹರಿಯುತ್ತಿದೆ"},{"value":"unsure","en":"Source is unclear","kn":"ಮೂಲ ಸ್ಪಷ್ಟವಾಗಿಲ್ಲ"}]},
+    {"id":"electrical_observation","text":{"en":"What is visibly affected?","kn":"ಯಾವುದರಲ್ಲಿ ಸಮಸ್ಯೆ ಕಾಣುತ್ತಿದೆ?"},"options":[{"value":"lamp","en":"A light is not working","kn":"ದೀಪ ಕೆಲಸ ಮಾಡುತ್ತಿಲ್ಲ"},{"value":"wire_box","en":"A wire, pole or electrical box","kn":"ತಂತಿ, ಕಂಬ ಅಥವಾ ವಿದ್ಯುತ್ ಪೆಟ್ಟಿಗೆ"},{"value":"unsure","en":"Not sure","kn":"ಖಚಿತವಿಲ್ಲ"}]},
+    {"id":"opening_observation","text":{"en":"What is visible around the opening? Do not approach it.","kn":"ತೆರೆದ ಗುಂಡಿಯ ಸುತ್ತ ಏನು ಕಾಣುತ್ತಿದೆ? ಅದರ ಹತ್ತಿರ ಹೋಗಬೇಡಿ."},"options":[{"value":"missing_cover","en":"Missing or broken cover","kn":"ಮುಚ್ಚಳ ಇಲ್ಲ ಅಥವಾ ಮುರಿದಿದೆ"},{"value":"floor_excavation","en":"Dug-up or broken flooring","kn":"ಅಗೆದ ಅಥವಾ ಮುರಿದ ನೆಲ"},{"value":"unsure","en":"Not sure","kn":"ಖಚಿತವಿಲ್ಲ"}]}
+  ]
+}

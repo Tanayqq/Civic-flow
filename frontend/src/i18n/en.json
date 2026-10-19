@@ -222,5 +222,29 @@
     "invalid": "Enter between 3 and 200 characters.",
     "confirm": "Confirm this issue location",
     "approximate": "Approximate places in India. Select a result to inspect it on the map, then confirm the location. This does not verify a ward or authority."
+  },
+  "routing": {
+    "citizenFacts": "Confirm only what you observed. Your answers are citizen-reported, not verified ownership.",
+    "chooseAnswer": "Choose an answer",
+    "intakeTitle": "Official channel for filing",
+    "authorityTitle": "Responsible authority",
+    "manualTitle": "Authority needs checking",
+    "evidenceTitle": "Evidence behind this result",
+    "source": "Official source",
+    "savedAnswers": "Your saved clarification answers",
+    "reviewDate": "Reviewed",
+    "sourceDate": "Source date",
+    "notReviewed": "Not reviewed"
+  },
+  "station": {
+    "title": "Confirm the railway station",
+    "explanation": "Choose the station where you observed the issue. Station identity does not verify a platform or land boundary.",
+    "searchLabel": "Station name or code",
+    "search": "Search",
+    "noResults": "No matching reviewed station found. You can still save a draft.",
+    "searchFailed": "Station search is unavailable. You can still save a draft.",
+    "confirm": "I confirm the issue is at {{name}} ({{code}}).",
+    "ownerUnconfirmed": "Official intake channel verified. The specific maintenance owner is not confirmed; the channel assigns the complaint.",
+    "manualSteps": "You must complete the official form, its verification steps, category and incident date yourself. Review the text and attach your photo there. Nothing has been filed by CivicFlow."
   }
 }

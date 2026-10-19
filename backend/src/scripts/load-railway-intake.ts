@@ -1,0 +1,55 @@
+import fs from 'fs';
+import path from 'path';
+import { z } from 'zod';
+import { prisma } from '../infrastructure/db';
+import { checkRecordErrors } from './validate-seed-data';
+import { currentReviewedRecord, intakeCriteriaSchema, stationCodeSchema } from '../modules/authority/station-intake';
+
+const text=z.string().trim().min(1);
+const provenance={verification_status:z.enum(['SAMPLE','UNVERIFIED','VERIFIED']),source:text,verification_date:text,verified_by:text};
+const catalogSchema=z.object({version:z.literal(1),
+  authorities:z.array(z.object({authority_id:text,name:text,type:text,official_website:text,contact_ref:text,...provenance}).strict()),
+  channels:z.array(z.object({channel_id:text,authority_id:text,method:z.literal('manual'),endpoint_ref:text,supported_issue_types:z.array(text),
+    active:z.boolean(),permission_note:text,...provenance}).strict()),
+  stations:z.array(z.object({station_code:stationCodeSchema,name:text.max(200),country_code:z.literal('IN'),network:text.max(80),active:z.boolean(),
+    valid_until:text.nullable(),...provenance}).strict()),
+  rules:z.array(z.object({rule_id:text,authority_id:text,channel_id:text,issue_type:text,criteria:intakeCriteriaSchema,
+    active:z.boolean(),valid_until:text.nullable(),...provenance}).strict()),
+}).strict();
+
+export function validateRailwayCatalog(input:unknown,productionApply=false){
+  const catalog=catalogSchema.parse(input);
+  const groups=[['authority_id',catalog.authorities],['channel_id',catalog.channels],['station_code',catalog.stations],['rule_id',catalog.rules]] as const;
+  for(const [idField,rows] of groups){
+    if(new Set(rows.map((row:any)=>row[idField])).size!==rows.length)throw new Error('Duplicate catalog record');
+    for(const row of rows){
+      if(checkRecordErrors('railway-intake',row,idField,productionApply).length)throw new Error('Invalid catalog provenance');
+      if(row.verification_status==='VERIFIED'&&!currentReviewedRecord(row,idField==='rule_id'||idField==='station_code'))throw new Error('Invalid or expired verified record');
+      if('active' in row&&row.active&&row.verification_status!=='VERIFIED')throw new Error('Unverified record cannot be active');
+    }
+  }
+  const authorityIds=new Set(catalog.authorities.map(row=>row.authority_id));
+  for(const channel of catalog.channels)if(!authorityIds.has(channel.authority_id))throw new Error('Unknown channel authority');
+  for(const rule of catalog.rules){
+    const channel=catalog.channels.find(row=>row.channel_id===rule.channel_id);
+    if(!authorityIds.has(rule.authority_id)||!channel||channel.authority_id!==rule.authority_id||!channel.supported_issue_types.includes(rule.issue_type))throw new Error('Invalid intake rule links or unsupported issue');
+    if(rule.active&&(!channel.active||channel.verification_status!=='VERIFIED'||catalog.authorities.find(row=>row.authority_id===rule.authority_id)?.verification_status!=='VERIFIED'))throw new Error('Active rule requires reviewed linked records');
+  }
+  return catalog;
+}
+export async function loadRailwayIntake(apply=false){
+  const file=path.resolve(__dirname,'../../../authority-data/railway-intake-catalog.json');
+  const data=validateRailwayCatalog(JSON.parse(fs.readFileSync(file,'utf8')),apply&&process.env.NODE_ENV==='production');
+  const categories=await prisma.issueCategory.findMany({select:{code:true}});
+  if(data.rules.some(rule=>!categories.some(category=>category.code===rule.issue_type)))throw new Error('Unknown issue category');
+  if(apply)await prisma.$transaction([
+    ...data.authorities.map(row=>prisma.authority.upsert({where:{authority_id:row.authority_id},create:row,update:row})),
+    ...data.channels.map(row=>prisma.submissionChannel.upsert({where:{channel_id:row.channel_id},create:row,update:row})),
+    ...data.stations.map(row=>prisma.railwayStation.upsert({where:{station_code:row.station_code},create:row,update:row})),
+    ...data.rules.map(row=>prisma.intakeRule.upsert({where:{rule_id:row.rule_id},create:row,update:row})),
+  ]);
+  return {applied:apply,authorities:data.authorities.length,channels:data.channels.length,stations:data.stations.length,rules:data.rules.length};
+}
+if(require.main===module)loadRailwayIntake(process.argv.includes('--apply')).then(result=>console.log(result))
+  .catch(()=>{console.error('Railway intake import rejected; review provenance, scope, links and expiry dates.');process.exitCode=1;})
+  .finally(()=>prisma.$disconnect());

@@ -8,6 +8,7 @@ import { Badge } from '../../components/ui/Badge';
 import { api } from '../../services/api';
 import { saveComplaintDraft } from '../../services/save-complaint-draft';
 import { MapPinPicker } from '../capture/MapPinPicker';
+import { StationPicker, StationChoice } from './StationPicker';
 
 // TODO: Kannada wording needs native-speaker review
 
@@ -110,7 +111,28 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
   });
 
   const [categories, setCategories] = useState<any[]>([]);
+  const routingContext = JSON.stringify([categoryCode,locationLat,locationLng,storedEvidence?.timestamp || '']);
+  const [routingAnswers, setRoutingAnswers] = useState<{questionId:string;value:string}[]>(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('current_routing_answers') || 'null');
+      return saved?.context === routingContext && Array.isArray(saved.answers) ? saved.answers : [];
+    } catch { return []; }
+  });
+  const routingContextRef = useRef(routingContext);
+  const [stationChoice,setStationChoice]=useState<StationChoice|null>(()=>{
+    try{const saved=JSON.parse(sessionStorage.getItem('current_station_selection')||'null');return saved?.context===routingContext?saved.value:null;}catch{return null;}
+  });
+  const resolutionContext = JSON.stringify([routingContext,routingAnswers,stationChoice]);
+  useEffect(() => {
+    if (routingContextRef.current !== routingContext) {
+      routingContextRef.current = routingContext;
+      setRoutingAnswers([]);
+      sessionStorage.removeItem('current_routing_answers');
+      setStationChoice(null);sessionStorage.removeItem('current_station_selection');
+    }
+  }, [routingContext]);
   const [authorityInfo, setAuthorityInfo] = useState<any>(null);
+  const [authorityContext, setAuthorityContext] = useState('');
   const [noAuthoritiesConfigured, setNoAuthoritiesConfigured] = useState(false);
   const [loadingDraft, setLoadingDraft] = useState(false);
   const [loadingAuthority, setLoadingAuthority] = useState(false);
@@ -210,6 +232,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
   useEffect(() => {
     // Clear previous authority state when category or location changes
     setAuthorityInfo(null);
+    setAuthorityContext('');
     setNoAuthoritiesConfigured(false);
 
     if (!categoryCode || categoryCode === 'other' || locationLat === null || locationLng === null) {
@@ -220,9 +243,11 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
     setLoadingAuthority(true);
     let isCurrent = true;
 
-    api.resolveAuthority(locationLat, locationLng, categoryCode)
+    const request=stationChoice?api.resolveAuthority(locationLat,locationLng,categoryCode,routingAnswers,stationChoice):api.resolveAuthority(locationLat, locationLng, categoryCode, routingAnswers);
+    request
       .then((res) => {
         if (!isCurrent) return;
+        setAuthorityContext(resolutionContext);
         if (res.data) {
           setAuthorityInfo(res.data);
         } else {
@@ -232,8 +257,9 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
       })
       .catch((err: any) => {
         if (!isCurrent) return;
+        setAuthorityContext(resolutionContext);
         // On lookup failure, do not retain or submit a previous authority
-        setAuthorityInfo(null);
+        setAuthorityInfo(err?.routingResult || null);
         if (err?.code === 'NO_AUTHORITIES_CONFIGURED' || err?.message?.includes('NO_AUTHORITIES_CONFIGURED')) {
           setNoAuthoritiesConfigured(true);
         }
@@ -243,7 +269,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
     return () => {
       isCurrent = false;
     };
-  }, [categoryCode, locationLat, locationLng]);
+  }, [categoryCode, locationLat, locationLng, JSON.stringify(routingAnswers),JSON.stringify(stationChoice)]);
 
   const handleCategorySelect = async (newCode: string) => {
     setCategoryCode(newCode);
@@ -277,6 +303,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
   };
 
   const handlePreparePackage = async (saveOnly = false) => {
+    if (!saveOnly && !canPrepare) return;
     if (!categoryCode || categoryCode === 'other') return;
     if (loadingAuthority || savingRef.current) return;
     if (!isLocationConfirmed || locationLat === null || locationLng === null) {
@@ -298,7 +325,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
         : `${locationLat.toFixed(5)}, ${locationLng.toFixed(5)}`;
 
       const complaint = await saveComplaintDraft({
-        categoryId, description, locationLat, locationLng, locationAddress,
+        categoryId, description, locationLat, locationLng, locationAddress, routingAnswers,
+        ...(stationChoice?{stationCode:stationChoice.stationCode,stationName:stationChoice.stationName,stationConfirmed:true}:{}),
         localBodyId: authorityInfo?.local_body?.id || undefined,
         wardId: authorityInfo?.ward?.id || undefined,
         wardSource: authorityInfo?.ward?.ward_source || 'unknown',
@@ -335,10 +363,13 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
     setSavedDraftId(null);
     setSaveError(null);
     setPartialPhotoSave(false);
-  }, [categoryCode, description, locationLat, locationLng, addressText]);
+  }, [categoryCode, description, locationLat, locationLng, addressText, JSON.stringify(routingAnswers),JSON.stringify(stationChoice)]);
 
   const isFallbackOrNull = !analysisResult?.category || analysisResult?.source === 'fallback';
   const hasCategory = Boolean(categoryCode && categoryCode !== 'other');
+  const routingQuestions = authorityInfo?.questions || categories.find(category => category.code === categoryCode)?.routing_questions || [];
+  const canPrepare = authorityContext === resolutionContext && authorityInfo?.resolved === true && !authorityInfo?.is_unverified &&
+    (authorityInfo?.resolution_type === 'CONFIRMED_AUTHORITY' || authorityInfo?.resolution_type === 'OFFICIAL_INTAKE_CHANNEL');
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 py-4">
@@ -638,11 +669,32 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
           </Card>
 
           {/* Routed Authority Card */}
+          {routingQuestions.length > 0 && <Card>
+            <p className="text-xs mb-3">{t('routing.citizenFacts')}</p>
+            {routingQuestions.slice(0,2).map((question: any) => <label key={question.id} className="block text-xs mb-3">
+              {question.text[i18n.language.startsWith('kn') ? 'kn' : 'en']}
+              <select data-testid={`routing-question-${question.id}`} className="block w-full border rounded p-2 mt-1"
+                value={routingAnswers.find(answer => answer.questionId === question.id)?.value || ''}
+                onChange={event => {
+                  const values = routingAnswers.filter(answer => answer.questionId !== question.id);
+                  if (event.target.value) values.push({questionId:question.id,value:event.target.value});
+                  values.sort((a,b) => a.questionId.localeCompare(b.questionId));
+                  setRoutingAnswers(values);
+                  setStationChoice(null);sessionStorage.removeItem('current_station_selection');
+                  sessionStorage.setItem('current_routing_answers',JSON.stringify({context:routingContext,answers:values}));
+                }}>
+                <option value="">{t('routing.chooseAnswer')}</option>
+                {question.options.map((option: any) => <option key={option.value} value={option.value}>{option[i18n.language.startsWith('kn') ? 'kn' : 'en']}</option>)}
+              </select>
+            </label>)}
+            {routingQuestions.some((question:any)=>question.options.some((option:any)=>option.requires_station_confirmation&&routingAnswers.some(answer=>answer.questionId===question.id&&answer.value===option.value)))&&
+              <StationPicker key={routingContext} value={stationChoice} onChange={value=>{setStationChoice(value);sessionStorage.setItem('current_station_selection',JSON.stringify({context:routingContext,value}));}}/>}
+          </Card>}
           <Card className={noAuthoritiesConfigured || (authorityInfo && !authorityInfo.resolved) ? "border-l-4 border-l-[#D83B01] bg-[#FFFBF8]" : "border-l-4 border-l-[#107C10]"}>
             <div className="flex items-center justify-between mb-2">
               <span className="flex items-center text-xs font-semibold text-[#242424]">
                 <Building2 className={`w-4 h-4 mr-1.5 ${noAuthoritiesConfigured ? 'text-[#D83B01]' : 'text-[#107C10]'}`} />
-                <span>{t('review.authoritySection')}</span>
+                <span>{t(authorityInfo?.resolution_type === 'OFFICIAL_INTAKE_CHANNEL' ? 'routing.intakeTitle' : authorityInfo?.resolution_type === 'CONFIRMED_AUTHORITY' ? 'routing.authorityTitle' : 'routing.manualTitle')}</span>
               </span>
               <Badge status={noAuthoritiesConfigured ? 'NEEDS MANUAL CHECK' : loadingAuthority ? 'RESOLVING' : (authorityInfo?.routing_confidence || (hasCategory ? 'PENDING RESOLUTION' : 'PENDING CATEGORY'))} />
             </div>
@@ -674,10 +726,10 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
                 )}
 
                 <div className="text-sm font-bold text-[#242424]" data-testid="routed-authority-name">
-                  {authorityInfo?.authority?.name || t('review.authorityNeedsCheck')}
+                  {authorityInfo?.intake_organisation?.name || authorityInfo?.authority?.name || t('review.authorityNeedsCheck')}
                 </div>
                 <div className="text-xs text-[#616161] mt-0.5" data-testid="routed-department-name">
-                  {authorityInfo?.department?.name || t('review.departmentNeedsCheck')}
+                  {authorityInfo?.resolution_type==='OFFICIAL_INTAKE_CHANNEL'?t('station.ownerUnconfirmed'):authorityInfo?.department?.name || t('review.departmentNeedsCheck')}
                 </div>
 
                 <div className="mt-3 bg-[#F8F9FA] p-2.5 rounded border border-[#E0E0E0]">
@@ -685,12 +737,20 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
                     {t('review.routingWhy')}
                   </div>
                   <p className="text-xs text-[#616161] leading-relaxed" data-testid="routing-explanation">
-                    {authorityInfo?.explanation ||
+                    {authorityInfo?.explanation_i18n?.[i18n.language.startsWith('kn') ? 'kn' : 'en'] || authorityInfo?.explanation ||
                       (authorityInfo?.resolved
                         ? 'Resolved based on verified municipal jurisdiction boundary.'
                         : 'Coverage could not be verified; routing needs manual checking.')}
                   </p>
                 </div>
+                {authorityInfo?.evidence?.length > 0 && <details className="text-xs mt-2">
+                  <summary>{t('routing.evidenceTitle')}</summary>
+                  {authorityInfo.evidence.map((record: any, index: number) => <p key={`${record.record_id}-${index}`}>
+                    {record.record_type}: {record.record_id} — {t('routing.reviewDate')}: {record.verification_date || t('routing.notReviewed')}
+                    {record.source_date && <span> · {t('routing.sourceDate')}: {record.source_date}</span>}
+                    {typeof record.source === 'string' && /^https:\/\//i.test(record.source) && <a className="underline ml-1" href={record.source} target="_blank" rel="noopener noreferrer">{t('routing.source')}</a>}
+                  </p>)}
+                </details>}
               </>
             ) : (
               <div className="text-xs text-[#616161] italic p-2">
@@ -717,7 +777,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
         <Button
           data-testid="prepare-package-button"
           onClick={() => handlePreparePackage()}
-          disabled={loading || loadingAuthority || !hasCategory || noAuthoritiesConfigured || !isLocationConfirmed}
+          disabled={loading || loadingAuthority || !hasCategory || noAuthoritiesConfigured || !isLocationConfirmed || !canPrepare}
         >
           <span>{loading || loadingAuthority ? t('common.loading') : t('review.proceedHandoff')}</span>
           <ArrowRight className="w-4 h-4 ml-1.5" />

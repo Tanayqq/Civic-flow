@@ -418,6 +418,8 @@ export const CaptureView: React.FC = () => {
       timestamp: new Date().toISOString(),
     };
     sessionStorage.setItem('current_evidence', JSON.stringify(evidencePayload));
+    sessionStorage.removeItem('current_routing_answers');
+    sessionStorage.removeItem('current_station_selection');
     navigate('/review');
   };
 

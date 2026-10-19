@@ -1,6 +1,10 @@
 import { Response, NextFunction } from 'express';
 import crypto from 'crypto';
-import { resolveAuthorityData } from '../authority/authority.controller';
+import { isDeepStrictEqual } from 'util';
+import { resolveRoutingData } from '../authority/authority.controller';
+import { answerSchema, checkedAnswers } from '../authority/routing-contract';
+import { checkRecordErrors } from '../../scripts/validate-seed-data';
+import { stationCodeSchema, verifiedStation, requiresStation } from '../authority/station-intake';
 import { storageProvider, verifyMagicBytes, MAX_FILE_SIZE_BYTES } from '../../infrastructure/providers/storage.provider';
 import { z } from 'zod';
 import { prisma } from '../../infrastructure/db';
@@ -194,6 +198,10 @@ const createComplaintSchema = z.object({
   locationLat: z.number().finite().min(-90).max(90),
   locationLng: z.number().finite().min(-180).max(180),
   locationAddress: z.string().optional(),
+  routingAnswers: answerSchema.default([]),
+  stationCode:stationCodeSchema.optional(),
+  stationName:z.string().trim().min(1).max(200).optional(),
+  stationConfirmed:z.boolean().default(false),
   localBodyId: z.string().optional(),
   wardId: z.string().optional(),
   wardSource: z.enum(['official_polygon', 'citizen_selected', 'unknown']).default('unknown'),
@@ -210,6 +218,17 @@ function generateCivicFlowId(regionCode: string = 'BLR'): string {
 export async function createComplaint(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
     const validated = createComplaintSchema.parse(req.body);
+    const category = await prisma.issueCategory.findUnique({where:{category_id:validated.categoryId}});
+    if (!category?.active) return res.status(400).json({success:false,error:{code:'INVALID_CATEGORY',message:'Choose an active category'}});
+    let clarification;
+    try { clarification = checkedAnswers(category.routing_questions, validated.routingAnswers); }
+    catch { return res.status(400).json({success:false,error:{code:'INVALID_ROUTING_ANSWERS',message:'Choose valid clarification answers'}}); }
+    let station=null;
+    if(validated.stationCode || validated.stationConfirmed || validated.stationName){
+      if(!validated.stationCode || !validated.stationConfirmed || !requiresStation(clarification))return res.status(400).json({success:false,error:{code:'INVALID_STATION_SELECTION',message:'Confirm the station for this issue'}});
+      station=await verifiedStation(validated.stationCode);
+      if(!station || station.name!==validated.stationName)return res.status(400).json({success:false,error:{code:'STATION_NOT_VERIFIED',message:'Select and confirm a currently verified station'}});
+    }
     const userId = req.user!.userId;
     const idempotencyKey = validated.idempotencyKey || (req.headers['idempotency-key'] as string) || undefined;
 
@@ -232,6 +251,14 @@ export async function createComplaint(req: AuthenticatedRequest, res: Response, 
       });
 
       if (existing) {
+        if (existing.category_id !== validated.categoryId || existing.description !== validated.description ||
+            existing.location_lat !== validated.locationLat || existing.location_lng !== validated.locationLng ||
+            (existing.location_address ?? '') !== (validated.locationAddress ?? '') ||
+            !isDeepStrictEqual(existing.routing_answers, clarification.snapshots) ||
+            (existing.station_code ?? '') !== (station?.station_code ?? '') ||
+            (station && (existing.station_confirmation as any)?.name!==station.name)) {
+          return res.status(409).json({success:false,error:{code:'IDEMPOTENCY_CONFLICT',message:'This save key belongs to different complaint details'}});
+        }
         return res.status(200).json({
           success: true,
           data: { complaint: existing, idempotent_replay: true },
@@ -239,7 +266,7 @@ export async function createComplaint(req: AuthenticatedRequest, res: Response, 
       }
     }
 
-    const civicflowId = generateCivicFlowId('BLR');
+    const civicflowId = generateCivicFlowId(station ? 'IN' : 'BLR');
 
     const complaint = await prisma.complaint.create({
       data: {
@@ -248,13 +275,17 @@ export async function createComplaint(req: AuthenticatedRequest, res: Response, 
         category_id: validated.categoryId,
         description: validated.description,
         status: 'DRAFT', // Requirement (3): Doc 07 initial state
-        routing_confidence: validated.routingConfidence, // Requirement (3): routing_confidence
+        routing_confidence: 'MANUAL_CHECK', // Client confidence never establishes responsibility.
         location_lat: validated.locationLat,
         location_lng: validated.locationLng,
         location_address: validated.locationAddress,
-        local_body_id: validated.localBodyId,
-        ward_id: validated.wardId,
-        ward_source: validated.wardSource,
+        routing_answers: clarification.snapshots,
+        station_code:station?.station_code,
+        station_confirmation:station ? {station_code:station.station_code,name:station.name,
+          source:'citizen_reported',confirmed_at:new Date().toISOString()} : undefined,
+        local_body_id: null,
+        ward_id: null,
+        ward_source: 'unknown',
         idempotency_key: idempotencyKey,
         status_history: {
           create: {
@@ -368,26 +399,47 @@ export async function prepareHandoff(req: AuthenticatedRequest, res: Response, n
       }
     }
     // Never trust client ward IDs or routing confidence; re-resolve persisted coordinates strictly.
-    const resolution = await resolveAuthorityData(complaint.location_lat, complaint.location_lng, complaint.category.code, true, true);
+    const savedAnswers = Array.isArray(complaint.routing_answers) ? complaint.routing_answers as any[] : [];
+    let clarification;
+    try { clarification = checkedAnswers(complaint.category.routing_questions, savedAnswers.map(answer => ({questionId:answer.questionId,value:answer.value}))); }
+    catch { return blocked('STALE_ROUTING_ANSWERS', 'Clarification questions changed; confirm the issue details again.'); }
+    if (!isDeepStrictEqual(savedAnswers, clarification.snapshots)) {
+      return blocked('STALE_ROUTING_ANSWERS', 'Clarification questions changed; confirm the issue details again.');
+    }
+    const resolution = await resolveRoutingData(complaint.location_lat, complaint.location_lng, complaint.category.code, clarification.answers, true,
+      complaint.station_code && complaint.station_confirmation ? {stationCode:complaint.station_code,confirmed:true} : undefined);
     const route = resolution.body.data;
-    if (resolution.status !== 200 || !route?.resolved || route.is_unverified ||
-        route.routing_confidence !== 'HIGH' || !route.authority || !route.department) {
+    const isIntake=route?.resolution_type==='OFFICIAL_INTAKE_CHANNEL';
+    const target=isIntake ? route.intake_organisation : route?.authority;
+    if (resolution.status !== 200 || !route?.resolved || route.is_unverified || !target ||
+        (!isIntake && (route.resolution_type !== 'CONFIRMED_AUTHORITY' || route.routing_confidence !== 'HIGH' || !route.department))) {
       return blocked('AUTHORITY_NOT_VERIFIED', 'The responsible authority and coverage need verification. Your complaint remains a draft.');
     }
+    if(isIntake && ((complaint.station_confirmation as any)?.name!==route.station?.name ||
+      (complaint.station_confirmation as any)?.station_code!==route.station?.station_code))return blocked('STALE_STATION_CONFIRMATION','Station details changed; confirm the station again.');
     const supportsIssue = (value: unknown) => Array.isArray(value) && value.includes(complaint.category.code);
     const channels = (route.channels || []).filter((channel: any) =>
-      channel.active && channel.authority_id === route.authority.id && channel.verification_status === 'VERIFIED' &&
+      channel.active && channel.authority_id === target.id && channel.verification_status === 'VERIFIED' &&
+      checkRecordErrors('channel',channel,'channel_id',true).length === 0 &&
       ['source', 'verification_date', 'verified_by'].every(key => typeof channel[key] === 'string' && channel[key].trim()) &&
       supportsIssue(channel.supported_issue_types) && channel.method === 'manual' &&
       typeof channel.endpoint_ref === 'string' && /^https:\/\//i.test(channel.endpoint_ref));
     if (!channels.length) return blocked('CHANNEL_NOT_VERIFIED', 'No verified filing channel is available for this issue. Your complaint remains a draft.');
-    const channel = { ...channels[0], authority: route.authority };
+    const channel = { ...channels[0], authority: target };
     const adapter = new ManualHandoffAdapter();
-    const handoffPackage = await adapter.prepareHandoff({ ...complaint, ward: route.ward }, channel);
-    // A repeat prepare is a read: do not duplicate state history or regress a filed complaint.
-    const updated = complaint.status === 'READY_TO_FILE' ? complaint : await prisma.complaint.update({
+    const handoffPackage = await adapter.prepareHandoff({ ...complaint, ward: route.ward,resolution_type:route.resolution_type,station:route.station }, channel);
+    const routingSnapshot = {resolution_type:route.resolution_type,evidence:route.evidence,citizen_answers:clarification.snapshots,
+      channel_id:channel.channel_id,channel_source:channel.source,channel_verification_date:channel.verification_date,
+      ...(isIntake?{station:route.station,intake_organisation:route.intake_organisation}:{}),
+    };
+    // Refresh changed evidence on repeat preparation without duplicating readiness history.
+    const updated = complaint.status === 'READY_TO_FILE' ?
+      (isDeepStrictEqual(complaint.routing_evidence, routingSnapshot) ? complaint : await prisma.complaint.update({
+        where:{id:complaint.id,status:'READY_TO_FILE'},data:{routing_evidence:routingSnapshot},
+      })) : await prisma.complaint.update({
       where: { id: complaint.id, status: 'DRAFT' },
-      data: { status: 'READY_TO_FILE', routing_confidence: 'HIGH',
+      data: { status: 'READY_TO_FILE', routing_confidence: isIntake ? 'MANUAL_CHECK' : 'HIGH',
+        routing_evidence: routingSnapshot,
         local_body_id: route.local_body?.id || null, ward_id: route.ward?.id || null,
         ward_source: route.ward ? 'official_polygon' : 'unknown',
         status_history: { create: { status: 'READY_TO_FILE', source: 'system', is_verified: false,

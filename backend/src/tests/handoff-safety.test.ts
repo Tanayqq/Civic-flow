@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import crypto from 'crypto';
 const mocks = vi.hoisted(() => ({ findFirst: vi.fn(), update: vi.fn(), getFileBuffer: vi.fn(), resolve: vi.fn() }));
 vi.mock('../infrastructure/db', () => ({ prisma: { complaint: { findFirst: mocks.findFirst, update: mocks.update } } }));
-vi.mock('../modules/authority/authority.controller', () => ({ resolveAuthorityData: mocks.resolve }));
+vi.mock('../modules/authority/authority.controller', () => ({ resolveRoutingData: mocks.resolve }));
 vi.mock('../infrastructure/providers/storage.provider', () => ({ storageProvider: { getFileBuffer: mocks.getFileBuffer },
   MAX_FILE_SIZE_BYTES: 15 * 1024 * 1024, verifyMagicBytes: (bytes: Buffer) => bytes[0] === 0xff }));
 import { prepareHandoff, markFiled, addReference } from '../modules/complaint/complaint.controller';
@@ -11,9 +11,9 @@ const bytes = Buffer.from([0xff, 0xd8, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 const evidence = { file_path: 'evidence/photo', file_size: bytes.length, mime_type: 'image/jpeg', server_sha256: crypto.createHash('sha256').update(bytes).digest('hex') };
 const complaint = () => ({ id: 'complaint', civicflow_id: 'CF-test', status: 'DRAFT', category: { active: true, code: 'pothole_road_damage', name_en: 'Road damage' },
   location_lat: 13.3, location_lng: 77.1, description: 'Citizen description', evidence: [evidence] });
-const route = () => ({ status: 200, body: { data: { resolved: true, routing_confidence: 'HIGH', authority: { id: 'authority', name: 'Verified test authority' },
+const route = () => ({ status: 200, body: { data: { resolution_type:'CONFIRMED_AUTHORITY', evidence:[], resolved: true, routing_confidence: 'HIGH', authority: { id: 'authority', name: 'Verified test authority' },
   department: { id: 'department' }, channels: [{ active: true, authority_id: 'authority', method: 'manual', verification_status: 'VERIFIED',
-    source: 'https://official.example/responsibility', verification_date: '2026-10-19', verified_by: 'test verifier',
+    source: 'https://official.example/responsibility', verification_date: '2026-10-19', verified_by: 'Sample Reviewer',
     supported_issue_types: ['pothole_road_damage'], endpoint_ref: 'https://official.example/file' }] } } });
 function response() { const res: any = { status: vi.fn(), json: vi.fn() }; res.status.mockReturnValue(res); return res; }
 const req: any = { params: { id: 'complaint' }, user: { userId: 'owner' }, body: { reference: 'REF-1' } };
@@ -33,7 +33,7 @@ describe('Verified handoff safety boundary', () => {
   });
   it('never fabricates an authority when strict resolution fails', async () => {
     mocks.resolve.mockResolvedValue({ status: 503, body: {} }); const res = response(); await prepareHandoff(req, res, vi.fn());
-    expect(mocks.resolve).toHaveBeenCalledWith(13.3, 77.1, 'pothole_road_damage', true, true);
+    expect(mocks.resolve).toHaveBeenCalledWith(13.3, 77.1, 'pothole_road_damage', [], true, undefined);
     expect(mocks.update).not.toHaveBeenCalled(); expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.objectContaining({ code: 'AUTHORITY_NOT_VERIFIED' }) }));
   });
   it.each(['inactive', 'unverified', 'wrong-authority', 'wrong-category', 'missing-source', 'unsafe-url'])('rejects %s channels', async kind => {
@@ -55,7 +55,15 @@ describe('Verified handoff safety boundary', () => {
     expect(JSON.stringify(payload)).not.toContain('Sahaaya');
   });
   it('repeated preparation does not duplicate readiness history', async () => {
-    mocks.findFirst.mockResolvedValue({ ...complaint(), status: 'READY_TO_FILE' }); await prepareHandoff(req, response(), vi.fn()); expect(mocks.update).not.toHaveBeenCalled();
+    mocks.findFirst.mockResolvedValue({ ...complaint(), status: 'READY_TO_FILE' }); await prepareHandoff(req, response(), vi.fn());
+    expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({data:{routing_evidence:expect.any(Object)}}));
+    expect(mocks.update.mock.calls[0][0].data.status_history).toBeUndefined();
+  });
+  it('rejects stale persisted answers when a question definition changes', async () => {
+    mocks.findFirst.mockResolvedValue({...complaint(),routing_answers:[{questionId:'premises',value:'public_road',question:{en:'Old wording',kn:'ಹಳೆಯ'},answer:{en:'Public road',kn:'ರಸ್ತೆ'},source:'citizen_reported'}],category:{...complaint().category,routing_questions:[{id:'premises',text:{en:'New wording',kn:'ಹೊಸ'},options:[{value:'public_road',en:'Public road',kn:'ರಸ್ತೆ'},{value:'unsure',en:'Not sure',kn:'ಖಚಿತವಿಲ್ಲ',requires_manual_check:true}]}]}});
+    const res=response();await prepareHandoff(req,res,vi.fn());
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({error:expect.objectContaining({code:'STALE_ROUTING_ANSWERS'})}));
+    expect(mocks.resolve).not.toHaveBeenCalled();expect(mocks.update).not.toHaveBeenCalled();
   });
   it('does not regress filed complaints or let an unprepared draft be marked filed', async () => {
     mocks.findFirst.mockResolvedValue({ ...complaint(), status: 'FILED_BY_CITIZEN' }); await prepareHandoff(req, response(), vi.fn());

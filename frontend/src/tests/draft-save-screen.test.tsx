@@ -35,7 +35,7 @@ describe('Save draft with unavailable verified authority data', () => {
   expect(screen.queryByTestId('saved-draft-notice')).not.toBeInTheDocument();
  });
  it('waits for photo persistence before requesting official preparation', async () => {
-  vi.mocked(api.resolveAuthority).mockResolvedValue({data:{resolved:true,routing_confidence:'HIGH',authority:{id:'verified-authority'}}});
+  vi.mocked(api.resolveAuthority).mockResolvedValue({data:{resolution_type:'CONFIRMED_AUTHORITY',resolved:true,routing_confidence:'HIGH',authority:{id:'verified-authority'}}});
   let finish!: (value: any) => void;
   vi.mocked(saveComplaintDraft).mockImplementation(() => new Promise(resolve => { finish=resolve; }));
   const prepare=vi.spyOn(api,'prepareHandoff').mockResolvedValue({data:{handoffPackage:{}}});
@@ -49,7 +49,7 @@ describe('Save draft with unavailable verified authority data', () => {
  });
 
  it('keeps saved draft confirmation and reports handoff failure separately', async () => {
-  vi.mocked(api.resolveAuthority).mockResolvedValue({data:{resolved:true,routing_confidence:'HIGH',authority:{id:'verified-authority'}}});
+  vi.mocked(api.resolveAuthority).mockResolvedValue({data:{resolution_type:'CONFIRMED_AUTHORITY',resolved:true,routing_confidence:'HIGH',authority:{id:'verified-authority'}}});
   vi.mocked(saveComplaintDraft).mockResolvedValue({id:'saved-before-handoff',status:'DRAFT'});
   vi.spyOn(api,'prepareHandoff').mockRejectedValue(new Error('routing unavailable'));
   render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);

@@ -59,5 +59,12 @@ describe('Draft persistence and actual evidence orchestration', () => {
   await expect(saveComplaintDraft(payload,evidence)).rejects.toThrow('not found');
   expect(api.createComplaint).toHaveBeenCalledTimes(1);
  });
+ it('does not reuse a pending draft when the citizen changes clarification answers',async()=>{
+  vi.mocked(uploadComplaintEvidence).mockRejectedValueOnce(new Error('network'));
+  await expect(saveComplaintDraft({...payload,routingAnswers:[{questionId:'premises',value:'public_road'}]},evidence)).rejects.toThrow();
+  await saveComplaintDraft({...payload,routingAnswers:[{questionId:'premises',value:'unsure'}]},evidence);
+  expect(api.createComplaint).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(api.createComplaint).mock.calls[0][1]).not.toBe(vi.mocked(api.createComplaint).mock.calls[1][1]);
+ });
 
 });

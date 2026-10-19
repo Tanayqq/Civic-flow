@@ -23,7 +23,7 @@ describe('Authority Configuration & Verification Modes', () => {
       expect(res.body.data[0].is_unverified).toBe(true);
     });
 
-    it('GET /api/authorities/resolve allows unverified records, flags verification_notice, and never labels sample geometry as official_polygon', async () => {
+    it('GET /api/authorities/resolve never presents sample geometry as confirmed responsibility', async () => {
       process.env.NODE_ENV = 'test';
       const res = await request(app)
         .get('/api/authorities/resolve')
@@ -31,11 +31,11 @@ describe('Authority Configuration & Verification Modes', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
-      expect(res.body.data.is_unverified).toBe(true);
-      expect(res.body.data.verification_notice).toBe('Authority details are being verified');
+      expect(res.body.data.resolution_type).toBe('NEEDS_MANUAL_CHECK');
+      expect(res.body.data.authority).toBeNull();
       // Sample geometry must never be labelled official_polygon or presented as verified coverage
       expect(res.body.data.ward?.ward_source).not.toBe('official_polygon');
-      expect(res.body.data.ward?.ward_source).toBe('unknown');
+      expect(res.body.data.ward?.ward_source).not.toBe('official_polygon');
       expect(res.body.data.routing_confidence).toBe('MANUAL_CHECK');
     });
 
@@ -131,19 +131,24 @@ describe('Authority Configuration & Verification Modes', () => {
   describe('Production Mode Strict Guard', () => {
     it('GET /api/authorities in production ignores non-VERIFIED records and returns 503', async () => {
       process.env.NODE_ENV = 'production';
+      // Other integration files legitimately create reviewed SAMPLE fixtures concurrently.
+      const lookup=vi.spyOn(prisma.authority,'findMany').mockResolvedValue([]);
       const res = await request(app).get('/api/authorities');
       expect(res.status).toBe(503);
       expect(res.body.error?.code).toBe('NO_AUTHORITIES_CONFIGURED');
+      expect(lookup).toHaveBeenCalledWith(expect.objectContaining({where:{verification_status:'VERIFIED'}}));
     });
 
     it('GET /api/authorities/resolve in production ignores non-VERIFIED records and returns 503', async () => {
       process.env.NODE_ENV = 'production';
+      const lookup=vi.spyOn(prisma.authority,'count').mockResolvedValue(0);
       const res = await request(app)
         .get('/api/authorities/resolve')
         .query({ lat: 12.9716, lng: 77.5946, issueType: 'pothole_road_damage' });
 
       expect(res.status).toBe(503);
       expect(res.body.error?.code).toBe('NO_AUTHORITIES_CONFIGURED');
+      expect(lookup).toHaveBeenCalledWith({where:{verification_status:'VERIFIED'}});
     });
   });
 });

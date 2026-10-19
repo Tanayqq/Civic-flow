@@ -427,10 +427,10 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
         expect(screen.getByTestId('routing-explanation')).toHaveTextContent(/outside verified coverage boundaries/i);
       });
 
-      // Prepare package button is enabled because location is confirmed (via map_pin)
+      // A confirmed location permits draft saving, never unverified filing preparation.
       const prepBtn = screen.getByTestId('prepare-package-button');
-      expect(prepBtn).not.toBeDisabled();
-      fireEvent.click(prepBtn);
+      expect(prepBtn).toBeDisabled();
+      fireEvent.click(screen.getByTestId('save-draft-button'));
 
       await waitFor(() => {
         expect(createSpy).toHaveBeenCalledWith({
@@ -443,6 +443,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
           wardId: undefined,
           wardSource: 'unknown',
           routingConfidence: 'MANUAL_CHECK',
+          routingAnswers: [],
         });
       });
     });
@@ -494,6 +495,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
         data: {
           resolved: true,
           routing_confidence: 'HIGH',
+          resolution_type: 'CONFIRMED_AUTHORITY',
           authority: { id: 'auth-central', name: 'Bengaluru Central Corporation' },
           department: { id: 'dept-roads', name: 'Road Infrastructure' },
           local_body: { id: 'lb-blr-central', name: 'Greater Bengaluru Central' },
@@ -1103,6 +1105,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
         data: {
           resolved: true,
           routing_confidence: 'HIGH',
+          resolution_type: 'CONFIRMED_AUTHORITY',
           authority: { id: 'auth-blr-central-corp', name: 'Central City Corporation' },
           ward: { id: 'ward-blr-111', number: 111, name: 'Shantala Nagar', ward_source: 'official_polygon' },
           local_body: { id: 'lb-blr-central', name: 'Bengaluru Central Corporation' },
@@ -1176,6 +1179,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
         data: {
           resolved: true,
           routing_confidence: 'HIGH',
+          resolution_type: 'CONFIRMED_AUTHORITY',
           authority: { id: 'auth-blr-central-corp', name: 'Central City Corporation' },
           ward: { id: 'ward-blr-111', number: 111, name: 'Shantala Nagar', ward_source: 'official_polygon' },
           local_body: { id: 'lb-blr-central', name: 'Bengaluru Central Corporation' },

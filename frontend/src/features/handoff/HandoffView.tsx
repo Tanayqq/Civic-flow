@@ -12,6 +12,8 @@ interface HandoffViewProps {
     channelUrl?: string | null;
     channelEndpoint?: string;
     channelVerified?: boolean;
+    resolutionType?: string;
+    authorityName?: string;
     phoneChannel?: {
       endpoint_ref?: string;
       verification_status?: string;
@@ -141,6 +143,11 @@ Reported via: CivicFlow (Bengaluru Pilot)`
       </div>
 
       {/* Step by Step Checklist Card */}
+      {pkg?.resolutionType==='OFFICIAL_INTAKE_CHANNEL'&&<Card className="space-y-2" data-testid="intake-handoff-notice">
+        <h2 className="text-sm font-semibold">{t('routing.intakeTitle')}: {pkg.authorityName}</h2>
+        <p className="text-xs">{t('station.ownerUnconfirmed')}</p>
+        <p className="text-xs">{t('station.manualSteps')}</p>
+      </Card>}
       <Card className="border-t-4 border-t-[#0078D4] space-y-4">
         <h3 className="font-semibold text-sm text-[#242424]">
           {t('handoff.instructionsTitle')}

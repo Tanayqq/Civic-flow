@@ -99,6 +99,12 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
       const category = complaint.category?.code || pending.payload?.categoryId;
       sessionStorage.setItem('current_analysis', JSON.stringify({classification:{category, source:'fallback'}}));
       sessionStorage.setItem('current_draft_address', pending.payload?.locationAddress || '');
+      sessionStorage.setItem('current_routing_answers', JSON.stringify({
+        context:JSON.stringify([category,pending.payload?.locationLat,pending.payload?.locationLng,photo.timestamp || '']),
+        answers:pending.payload?.routingAnswers || [],
+      }));
+      sessionStorage.setItem('current_station_selection',JSON.stringify({context:JSON.stringify([category,pending.payload?.locationLat,pending.payload?.locationLng,photo.timestamp||'']),
+        value:pending.payload?.stationConfirmed?{stationCode:pending.payload.stationCode,stationName:pending.payload.stationName,confirmed:true}:null}));
       navigate('/review');
     } catch { setCanResume(false); }
   };
@@ -172,6 +178,13 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
         <Badge status={complaint.status} />
       </div>
 
+      {Array.isArray(complaint.routing_answers) && complaint.routing_answers.length > 0 && <Card>
+        <h2 className="text-sm font-semibold mb-2">{t('routing.savedAnswers')}</h2>
+        <p className="text-xs mb-2">{t('routing.citizenFacts')}</p>
+        {complaint.routing_answers.map((answer: any) => <p key={answer.questionId} className="text-xs mb-2">
+          {answer.question?.[i18n.language.startsWith('kn') ? 'kn' : 'en']}: {answer.answer?.[i18n.language.startsWith('kn') ? 'kn' : 'en']}
+        </p>)}
+      </Card>}
       <Card className="space-y-3">
         <h2 className="font-semibold text-sm">{t('detail.evidenceTitle')}</h2>
         {complaint.evidence?.length ? complaint.evidence.map((item: any) => <SavedPhoto key={item.id} evidenceId={item.id} />) :

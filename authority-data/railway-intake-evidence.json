@@ -1,0 +1,46 @@
+{
+  "record_id": "railway-ypr-intake-evidence",
+  "verification_date": "2026-10-19",
+  "verified_by": "Codex official-source document review; not a railway certification",
+  "runtime_seed_enabled": false,
+  "review_status": "SOURCE_CHECKED_PENDING_HUMAN_REVIEW",
+  "station": {
+    "official_name": "YESVANTPUR",
+    "station_code": "YPR",
+    "division_code": "SBC",
+    "zone_code": "SWR",
+    "verification_status": "UNVERIFIED",
+    "source": "https://indianrailways.gov.in/railwayboard/uploads/directorate/traffic_comm/Station_Name_8477.pdf"
+  },
+  "intake": {
+    "name": "RailMadad station complaints",
+    "method": "manual",
+    "endpoint_ref": "https://railmadad.indianrailways.gov.in/madad/final/ComplaintOnStation.jsp",
+    "verification_status": "UNVERIFIED",
+    "source": "https://railmadad.indianrailways.gov.in/madad/final/ComplaintOnStation.jsp",
+    "requirements_observed": ["Mobile OTP", "Complaint description", "Type and subtype", "Incident date"],
+    "attachment_limit_bytes": 5242880,
+    "permission_note": "Citizen opens and completes the official form. No automated interaction, OTP handling, or claim of submission by CivicFlow."
+  },
+  "responsibility": {
+    "geographic_boundary_status": "UNVERIFIED",
+    "specific_platform_status": "UNVERIFIED",
+    "specific_asset_owner_status": "UNVERIFIED",
+    "maintenance_department_status": "UNVERIFIED",
+    "source": "https://indianrailways.gov.in/railwayboard/uploads/directorate/land_amen/PASSNG_AMENT_%282%29/PA_Circular_110912.PDF",
+    "evidence_scope": "Railway passenger amenities maintenance guidance; does not establish ownership or a named repair team for this photographed opening.",
+    "supported_civicflow_category_mapping_status": "NEEDS_REVIEW",
+    "note": "An opening in a platform floor is not proof of a sewer manhole. Do not infer asset function from the photograph or a geocoder address."
+  },
+  "proposed_citizen_questions": [
+    "Is the issue inside railway station premises, outside on a public road, or are you unsure?",
+    "Which station is it? Confirm Yesvantpur (YPR) explicitly.",
+    "What is the platform number or nearest landmark? Enter only what you know."
+  ],
+  "constraints": [
+    "No polygon is fabricated or marked VERIFIED.",
+    "Outside railway premises does not imply municipal ownership.",
+    "Citizen-confirmed premises is distinct from officially verified land ownership.",
+    "Verified intake does not establish a specific maintenance department or guarantee repair."
+  ]
+}

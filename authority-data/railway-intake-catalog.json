@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "authorities": [
+    {
+      "authority_id": "auth-indian-railways-intake",
+      "name": "Indian Railways — RailMadad intake",
+      "type": "RAILWAY_INTAKE",
+      "official_website": "https://railmadad.indianrailways.gov.in/",
+      "contact_ref": "RailMadad station complaint form",
+      "verification_status": "UNVERIFIED",
+      "source": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=1603827&lang=2&reg=48",
+      "verification_date": "2026-10-19",
+      "verified_by": "TODO: named human review"
+    }
+  ],
+  "channels": [
+    {
+      "channel_id": "chan-railmadad-station",
+      "authority_id": "auth-indian-railways-intake",
+      "method": "manual",
+      "endpoint_ref": "https://railmadad.indianrailways.gov.in/madad/final/ComplaintOnStation.jsp",
+      "supported_issue_types": [],
+      "active": false,
+      "verification_status": "UNVERIFIED",
+      "source": "https://railmadad.indianrailways.gov.in/madad/final/ComplaintOnStation.jsp",
+      "verification_date": "2026-10-19",
+      "verified_by": "TODO: named human review",
+      "permission_note": "Manual citizen filing only. Intake scope and category mapping need review. Not a confirmed maintenance owner."
+    }
+  ],
+  "stations": [],
+  "rules": []
+}

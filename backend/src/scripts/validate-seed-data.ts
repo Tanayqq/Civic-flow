@@ -28,6 +28,7 @@ const DISALLOWED_VERIFIERS = [
   'system',
   'ai',
   'antigravity',
+  'codex',
   'unknown',
   'admin',
   'test',
@@ -113,7 +114,7 @@ export function checkRecordErrors(
     }
 
     // 4. verification_date must be a valid date in the past
-    const dateVal = record.verification_date || record.source_date;
+    const dateVal = file === 'wards.geojson' ? record.verification_date : record.verification_date || record.source_date;
     if (!dateVal || !/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
       errors.push(`Invalid or missing date ('${dateVal}') for VERIFIED record. Expected YYYY-MM-DD format`);
     } else {

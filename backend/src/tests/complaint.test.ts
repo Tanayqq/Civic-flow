@@ -39,13 +39,13 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
     expect(pothole.name_kn).toBeDefined();
   });
 
-  it('marks authority resolve as Phase 1 stub (Requirement 10)', async () => {
+  it('returns typed manual check for unverified routing data', async () => {
     const res = await request(app).get('/api/authorities/resolve?lat=12.9716&lng=77.5946&issueType=pothole_road_damage');
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(res.body.phase_status).toBe('PHASE_1_STUB');
+    expect(res.body.data.resolution_type).toBe('NEEDS_MANUAL_CHECK');
     expect(res.body.data.routing_confidence).toBe('MANUAL_CHECK');
-    expect(res.body.data.is_unverified).toBe(true);
+    expect(res.body.data.authority).toBeNull();
   });
 
   it('creates complaint with Tumkur coordinates without fabricating ward, authority, or local body IDs (Requirement 6)', async () => {
@@ -100,7 +100,7 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
     expect(res.body.success).toBe(true);
     const complaint = res.body.data.complaint;
     expect(complaint.status).toBe('DRAFT');
-    expect(complaint.routing_confidence).toBe('HIGH');
+    expect(complaint.routing_confidence).toBe('MANUAL_CHECK');
     expect(complaint.civicflow_id).toMatch(/^CF-BLR-\d{4}-\d{6}$/);
   });
 

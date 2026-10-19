@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../../infrastructure/db';
+import { answerSchema, checkedAnswers, buildRoutingContract, RoutingAnswer } from './routing-contract';
+import { resolveStationIntake, stationSelectionSchema, StationSelection, currentReviewedRecord, requiresStation } from './station-intake';
 
 /**
  * GET /api/authorities
@@ -63,11 +65,58 @@ export async function resolveAuthority(req: Request, res: Response, next: NextFu
         typeof issueType !== 'string' || !issueType.trim()) {
       return res.status(400).json({ success: false, error: { code: 'INVALID_QUERY', message: 'Valid lat, lng, and issueType are required' } });
     }
-    const result = await resolveAuthorityData(lat, lng, issueType, process.env.NODE_ENV === 'production');
+    let answers: RoutingAnswer[];
+    try { answers = answerSchema.parse(req.query.answers === undefined ? [] : JSON.parse(String(req.query.answers))); }
+    catch { return res.status(400).json({success:false,error:{code:'INVALID_ROUTING_ANSWERS',message:'Choose valid clarification answers'}}); }
+    let station:StationSelection|undefined;
+    try {
+      if(req.query.stationCode!==undefined || req.query.stationConfirmed!==undefined) station=stationSelectionSchema.parse({stationCode:req.query.stationCode,confirmed:req.query.stationConfirmed==='true'});
+    }catch{return res.status(400).json({success:false,error:{code:'INVALID_STATION_SELECTION',message:'Confirm a listed station'}});}
+    const result = await resolveRoutingData(lat, lng, issueType, answers, process.env.NODE_ENV === 'production',station);
     return res.status(result.status).json(result.body);
   } catch (err) {
     return next(err);
   }
+}
+
+export async function resolveRoutingData(lat: number, lng: number, issueType: string, answers: RoutingAnswer[] = [], isProduction = true, station?:StationSelection) {
+  const category = await prisma.issueCategory.findUnique({where:{code:issueType}});
+  if (!category?.active) return {status:400,body:{success:false,error:{code:'INVALID_CATEGORY',message:'Choose an active issue category'}}};
+  let checked;
+  try { checked = checkedAnswers(category.routing_questions, answers); }
+  catch { return {status:400,body:{success:false,error:{code:'INVALID_ROUTING_ANSWERS',message:'Choose valid clarification answers'}}}; }
+  if(station&&!requiresStation(checked))return {status:400,body:{success:false,error:{code:'INVALID_STATION_SELECTION',message:'Station selection conflicts with the premises answer'}}};
+  const intake=await resolveStationIntake(issueType,checked,station);
+  if(intake)return intake;
+  const result = await resolveAuthorityData(lat, lng, issueType, isProduction, true);
+  const raw = result.body.data || {};
+  // Intake is deliberately not inferred from an authority name, URL or approximate address.
+  // A separately verified intake-scope rule is required before enabling that path.
+  const contract = buildRoutingContract(checked.questions.length > 0 && raw.resolved && !raw.is_unverified ? 'CONFIRMED_AUTHORITY' : 'NEEDS_MANUAL_CHECK', raw.evidence || [], checked);
+  const resolved = contract.resolution_type !== 'NEEDS_MANUAL_CHECK';
+  return { ...result, body:{...result.body, data:{...raw,...contract,
+    reason_code:!checked.questions.length ? 'QUESTION_CONFIG_MISSING' : checked.needsClarification || checked.needsManualCheck ? contract.reason_code : (raw.reason_code || result.body.error?.code || contract.reason_code),
+    resolved, routing_confidence:resolved ? 'HIGH' : 'MANUAL_CHECK',
+    authority:resolved ? raw.authority : null, department:resolved ? raw.department : null,
+    channels:resolved ? raw.channels : [],
+    is_unverified:raw.is_unverified ?? false,
+    explanation:raw.explanation || contract.explanation_i18n.en,
+  }} };
+}
+
+export async function searchStations(req:Request,res:Response,next:NextFunction){
+  try{
+    if(typeof req.query.q!=='string'||req.query.q.trim().length<2||req.query.q.trim().length>80||/[\x00-\x1f\x7f]/.test(req.query.q)){
+      return res.status(400).json({success:false,error:{code:'INVALID_STATION_QUERY',message:'Enter 2 to 80 characters'}});
+    }
+    const q=req.query.q.trim();
+    const stations=await prisma.railwayStation.findMany({where:{active:true,verification_status:'VERIFIED',country_code:'IN',
+      valid_until:{gte:new Date().toISOString().slice(0,10)},OR:[{station_code:{contains:q,mode:'insensitive'}},{name:{contains:q,mode:'insensitive'}}]},
+      orderBy:{station_code:'asc'},take:40});
+    return res.json({success:true,data:{stations:stations.filter(station=>currentReviewedRecord(station,true)).slice(0,10).map(station=>({
+      station_code:station.station_code,name:station.name,country_code:station.country_code,network:station.network,
+    }))}});
+  }catch(error){return next(error);}
 }
 
 export async function resolveAuthorityData(lat: number, lng: number, issueType: string, isProduction: boolean, strictHandoff = false): Promise<{ status: number; body: any }> {
@@ -105,7 +154,7 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
     let wardSpatialError = false;
     try {
       matchingWards = await prisma.$queryRawUnsafe(
-        `SELECT w.ward_id, w.local_body_id, w.number, w.name, w.verification_status, w.source, w.source_date, w.verified_by,
+        `SELECT w.ward_id, w.local_body_id, w.number, w.name, w.verification_status, w.source, w.source_date, w.verification_date, w.verified_by,
                 lb.name as local_body_name, lb.region_code as local_body_region_code, lb.verification_status as local_body_verification_status, lb.source as local_body_source, lb.verification_date as local_body_verification_date, lb.verified_by as local_body_verified_by
          FROM "Ward" w
          JOIN "LocalBody" lb ON w.local_body_id = lb.local_body_id
@@ -156,7 +205,7 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
 
     const matchedWard = matchingWards.length > 0 ? matchingWards[0] : null;
 
-    const matchedServiceArea = matchingServiceAreas.find((sa) => {
+    const relevantAreas = matchingServiceAreas.filter((sa) => {
       try {
         const types = typeof sa.issue_types === 'string' ? JSON.parse(sa.issue_types) : sa.issue_types;
         return Array.isArray(types) && types.includes(issueType);
@@ -164,6 +213,20 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
         return false;
       }
     });
+    const matchedServiceArea = relevantAreas[0];
+    const asEvidence = (record_type: string, record_id: string, record: any) => ({
+      record_type,record_id,verification_status:record?.verification_status,source:record?.source,
+      verification_date:record?.verification_date,verified_by:record?.verified_by,
+      ...(record?.source_date ? {source_date:record.source_date} : {}),
+    });
+    const routeEvidence = [
+      ...matchingWards.map(record => asEvidence('coverage',record.ward_id,record)),
+      ...matchingWards.map(record => asEvidence('local_body',record.local_body_id,{
+        verification_status:record.local_body_verification_status,source:record.local_body_source,
+        verification_date:record.local_body_verification_date,verified_by:record.local_body_verified_by,
+      })),
+      ...relevantAreas.map(record => asEvidence('coverage',record.service_area_id,record)),
+    ];
 
     // Requirement: If either lookup fails and no valid matching coverage is established,
     // return unresolved/MANUAL_CHECK with "Coverage lookup could not be completed; routing needs manual checking."
@@ -208,20 +271,15 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
       } };
     }
 
-    const unresolved = (explanation: string) => ({ status: 200, body: { success: true, data: {
+    const unresolved = (explanation: string, reason_code = 'RESPONSIBILITY_NOT_VERIFIED') => ({ status: 200, body: { success: true, data: {
       resolved: false, routing_confidence: 'MANUAL_CHECK', authority: null, department: null,
-      channels: [], ward: null, local_body: null, explanation,
+      channels: [], ward: null, local_body: null, explanation, reason_code, evidence:routeEvidence,
     } } });
     if (strictHandoff && (wardSpatialError || serviceAreaSpatialError)) {
-      return unresolved('Coverage lookup could not be completed; routing needs manual checking.');
+      return unresolved('Coverage lookup could not be completed; routing needs manual checking.', 'SPATIAL_LOOKUP_FAILED');
     }
-    const relevantAreas = matchingServiceAreas.filter(sa => {
-      try { const types = typeof sa.issue_types === 'string' ? JSON.parse(sa.issue_types) : sa.issue_types;
-        return Array.isArray(types) && types.includes(issueType);
-      } catch { return false; }
-    });
     if (strictHandoff && (matchingWards.length > 1 || relevantAreas.length > 1 || matchingServiceAreas.length >= 100)) {
-      return unresolved('Overlapping coverage needs manual responsibility verification.');
+      return unresolved('Overlapping coverage needs manual responsibility verification.', 'OVERLAPPING_COVERAGE');
     }
     let ambiguousRule = false;
     const findRule = async (args: any) => {
@@ -284,7 +342,10 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
       });
     }
 
-    if (ambiguousRule) return unresolved('Multiple routing rules need manual responsibility verification.');
+    if (rule) routeEvidence.push(asEvidence('rule',rule.rule_id,rule),
+      asEvidence('authority',rule.authority?.authority_id,rule.authority),asEvidence('department',rule.department?.department_id,rule.department));
+    if (rule?.authority?.local_body) routeEvidence.push(asEvidence('local_body',rule.authority.local_body.local_body_id,rule.authority.local_body));
+    if (ambiguousRule) return unresolved('Multiple routing rules need manual responsibility verification.', 'MULTIPLE_RULES');
 
     if (!rule) {
       return { status: 200, body: {
@@ -313,6 +374,8 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
             : null,
           channels: [],
           explanation: 'Routing needs manual verification: no matching authority rule found for this issue type.',
+          evidence:routeEvidence,
+          reason_code:'NO_MATCHING_RULE',
         },
       } };
     }
@@ -322,10 +385,12 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
         record?.verification_status === 'VERIFIED' &&
         ['source', dateField, 'verified_by'].every(key => typeof record[key] === 'string' && record[key].trim());
       const coverage = matchedServiceArea || matchedWard;
-      const coverageVerified = hasEvidence(coverage, matchedServiceArea ? 'verification_date' : 'source_date');
+      const coverageVerified = hasEvidence(coverage);
       const bodyVerified = matchedServiceArea || (matchedWard?.local_body_verification_status === 'VERIFIED' &&
         matchedWard.local_body_source?.trim() && matchedWard.local_body_verification_date?.trim() && matchedWard.local_body_verified_by?.trim());
-      if (!coverageVerified || !bodyVerified || !hasEvidence(rule) || !hasEvidence(rule.authority) || !hasEvidence(rule.department) ||
+      if (rule.authority_id !== rule.authority?.authority_id || rule.department_id !== rule.department?.department_id ||
+          rule.department?.authority_id !== rule.authority_id ||
+          !coverageVerified || !bodyVerified || !hasEvidence(rule) || !hasEvidence(rule.authority) || !hasEvidence(rule.department) ||
           (rule.authority.local_body && !hasEvidence(rule.authority.local_body)) ||
           !Array.isArray(rule.department.supported_issue_types) || !rule.department.supported_issue_types.includes(issueType)) {
         return unresolved('Responsibility and coverage evidence require manual verification.');
@@ -399,6 +464,7 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
         local_body: verifiedLocalBody,
         ward: verifiedWard,
         channels: rule.authority.submission_channels || [],
+        evidence:routeEvidence,
         explanation: isGeometrySampleOrUnverified
           ? 'Coverage could not be verified; routing needs manual checking.'
           : isUnverified

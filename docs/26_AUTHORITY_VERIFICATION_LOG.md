@@ -1,5 +1,15 @@
 # 26_AUTHORITY_VERIFICATION_LOG.md — CivicFlow Authority & Jurisdiction Verification Log
 
+## 2026-10-19 Phase 0 update (supersedes older channel summaries below)
+
+See `29_ROUTING_SOURCE_AUDIT.md` and `authority-data/routing-source-registry.json`.
+RailMadad station intake and field-unit assignment have directly read official source evidence.
+Sahaaya's official publisher listing supports multi-department intake existence, not universal
+issue acceptance or ownership. Other sources failed direct retrieval and remain index-only.
+All runtime authority/claim statuses remain UNVERIFIED pending named human review and scope
+evidence. Nationwide railways replaces the YPR-only proposed scope. No geographic polygon or
+specific maintenance owner has been verified. The older illustrative centroid is not routing evidence.
+
 ## 1. Verification Standard
 In strict accordance with `AGENTS.md`:
 - Never invent authority data, contacts, endpoints, or boundaries.

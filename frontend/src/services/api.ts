@@ -21,6 +21,7 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
     const error: any = new Error(data.error?.message || 'API request failed');
     error.code = data.error?.code;
     error.status = response.status;
+    error.routingResult = data.data;
     throw error;
   }
   return data;
@@ -57,8 +58,9 @@ export const api = {
   getCategories: () => apiRequest('/categories'),
 
   // Authorities
-  resolveAuthority: (lat: number, lng: number, issueType: string) =>
-    apiRequest(`/authorities/resolve?lat=${lat}&lng=${lng}&issueType=${issueType}`),
+  resolveAuthority: (lat: number, lng: number, issueType: string, answers: {questionId:string;value:string}[] = [], station?:{stationCode:string;confirmed:true}) =>
+    apiRequest(`/authorities/resolve?lat=${lat}&lng=${lng}&issueType=${encodeURIComponent(issueType)}&answers=${encodeURIComponent(JSON.stringify(answers))}${station?`&stationCode=${encodeURIComponent(station.stationCode)}&stationConfirmed=true`:''}`),
+  searchStations:(query:string,signal?:AbortSignal)=>apiRequest<{success:boolean;data:{stations:{station_code:string;name:string}[]}}>(`/authorities/stations?q=${encodeURIComponent(query)}`,{signal}),
 
   // Complaints & AI Intake
   analyzeComplaint: (payload: { text: string; location?: string; hasPhoto?: boolean; photoBase64?: string }) =>
