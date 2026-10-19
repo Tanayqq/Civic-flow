@@ -1,6 +1,7 @@
 import { Response, NextFunction } from 'express';
 import { z } from 'zod';
 import crypto from 'crypto';
+import { storageFailureCode } from '../../infrastructure/providers/storage-diagnostics';
 import { prisma } from '../../infrastructure/db';
 import { AuthenticatedRequest } from '../../middleware/auth.middleware';
 import {
@@ -112,7 +113,10 @@ export async function uploadEvidenceChunk(req: AuthenticatedRequest, res: Respon
       return res.status(400).json({ success: false, error: { code: 'EVIDENCE_HASH_MISMATCH', message: 'Photo changed; select it again' } });
     }
     try { await storageProvider.writeBuffer(evidence.file_path, buffer); }
-    catch { return res.status(503).json({ success: false, error: { code: 'EVIDENCE_STORAGE_UNAVAILABLE', message: 'Photo storage is unavailable; retry later' } }); }
+    catch (error) {
+      console.error('[EVIDENCE_STORAGE_WRITE_FAILED]', storageFailureCode(error));
+      return res.status(503).json({ success: false, error: { code: 'EVIDENCE_STORAGE_UNAVAILABLE', message: 'Photo storage is unavailable; retry later' } });
+    }
 
     return res.json({
       success: true,
