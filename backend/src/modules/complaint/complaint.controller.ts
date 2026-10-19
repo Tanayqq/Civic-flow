@@ -1,4 +1,7 @@
 import { Response, NextFunction } from 'express';
+import crypto from 'crypto';
+import { resolveAuthorityData } from '../authority/authority.controller';
+import { storageProvider, verifyMagicBytes, MAX_FILE_SIZE_BYTES } from '../../infrastructure/providers/storage.provider';
 import { z } from 'zod';
 import { prisma } from '../../infrastructure/db';
 import { AuthenticatedRequest } from '../../middleware/auth.middleware';
@@ -188,8 +191,8 @@ export async function getDuplicates(req: AuthenticatedRequest, res: Response, ne
 const createComplaintSchema = z.object({
   categoryId: z.string(),
   description: z.string().min(5, 'Description must be at least 5 characters'),
-  locationLat: z.number(),
-  locationLng: z.number(),
+  locationLat: z.number().finite().min(-90).max(90),
+  locationLng: z.number().finite().min(-180).max(180),
   locationAddress: z.string().optional(),
   localBodyId: z.string().optional(),
   wardId: z.string().optional(),
@@ -339,76 +342,59 @@ export async function prepareHandoff(req: AuthenticatedRequest, res: Response, n
   try {
     const complaint = await prisma.complaint.findFirst({
       where: { id: req.params.id, user_id: req.user!.userId },
-      include: {
-        category: true,
-        local_body: true,
-        ward: true,
-      },
+      include: { category: true, local_body: true, ward: true, evidence: true },
     });
-
-    if (!complaint) {
-      return res.status(404).json({
-        success: false,
-        error: { code: 'NOT_FOUND', message: 'Complaint not found' },
-      });
+    if (!complaint) return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Complaint not found' } });
+    const blocked = (code: string, message: string) => res.status(409).json({ success: false, error: { code, message } });
+    if (!['DRAFT', 'READY_TO_FILE'].includes(complaint.status)) {
+      return blocked('INVALID_COMPLAINT_STATE', 'This complaint cannot be prepared in its current state.');
     }
-
-    // Default channel: Sahaaya 2.0
-    const channel = await prisma.submissionChannel.findFirst({
-      where: { active: true, method: 'manual' },
-      include: { authority: true },
-    }) || {
-      authority_id: 'auth-blr-central-corp',
-      authority: { name: 'Bengaluru Central City Corporation' },
-      method: 'manual',
-      endpoint_ref: 'Namma Bengaluru (Sahaaya 2.0) app',
-      verification_status: 'UNVERIFIED',
-    };
-
-    // Matching phone channel
-    const phoneChannel = await prisma.submissionChannel.findFirst({
-      where: {
-        active: true,
-        method: 'phone',
-        ...('authority_id' in channel && channel.authority_id ? { authority_id: channel.authority_id } : {}),
-      },
-    });
-
+    if (!complaint.category.active || !Number.isFinite(complaint.location_lat) || Math.abs(complaint.location_lat) > 90 ||
+        !Number.isFinite(complaint.location_lng) || Math.abs(complaint.location_lng) > 180) {
+      return blocked('INVALID_COMPLAINT', 'Confirm the issue category and location before preparation.');
+    }
+    if (!complaint.evidence.length) return blocked('EVIDENCE_NOT_FINALIZED', 'Upload and finalize the complaint photo before preparation.');
+    // The current schema has no finalized flag: prove every stored object matches its server hash.
+    for (const evidence of complaint.evidence) {
+      try {
+        const bytes = await storageProvider.getFileBuffer(evidence.file_path);
+        if (!bytes.length || bytes.length > MAX_FILE_SIZE_BYTES || bytes.length !== evidence.file_size ||
+            !verifyMagicBytes(bytes, evidence.mime_type) ||
+            crypto.createHash('sha256').update(bytes).digest('hex') !== evidence.server_sha256) {
+          return blocked('EVIDENCE_NOT_FINALIZED', 'Complaint evidence is unavailable or not finalized.');
+        }
+      } catch {
+        return blocked('EVIDENCE_NOT_FINALIZED', 'Complaint evidence is unavailable or not finalized.');
+      }
+    }
+    // Never trust client ward IDs or routing confidence; re-resolve persisted coordinates strictly.
+    const resolution = await resolveAuthorityData(complaint.location_lat, complaint.location_lng, complaint.category.code, true, true);
+    const route = resolution.body.data;
+    if (resolution.status !== 200 || !route?.resolved || route.is_unverified ||
+        route.routing_confidence !== 'HIGH' || !route.authority || !route.department) {
+      return blocked('AUTHORITY_NOT_VERIFIED', 'The responsible authority and coverage need verification. Your complaint remains a draft.');
+    }
+    const supportsIssue = (value: unknown) => Array.isArray(value) && value.includes(complaint.category.code);
+    const channels = (route.channels || []).filter((channel: any) =>
+      channel.active && channel.authority_id === route.authority.id && channel.verification_status === 'VERIFIED' &&
+      ['source', 'verification_date', 'verified_by'].every(key => typeof channel[key] === 'string' && channel[key].trim()) &&
+      supportsIssue(channel.supported_issue_types) && channel.method === 'manual' &&
+      typeof channel.endpoint_ref === 'string' && /^https:\/\//i.test(channel.endpoint_ref));
+    if (!channels.length) return blocked('CHANNEL_NOT_VERIFIED', 'No verified filing channel is available for this issue. Your complaint remains a draft.');
+    const channel = { ...channels[0], authority: route.authority };
     const adapter = new ManualHandoffAdapter();
-    const handoffPackage = await adapter.prepareHandoff(complaint, channel);
-    if (phoneChannel) {
-      handoffPackage.phoneChannel = {
-        endpoint_ref: phoneChannel.endpoint_ref,
-        verification_status: phoneChannel.verification_status,
-      };
-    }
-
-    // Transition state to READY_TO_FILE
-    const updated = await prisma.complaint.update({
-      where: { id: complaint.id },
-      data: {
-        status: 'READY_TO_FILE',
-        status_history: {
-          create: {
-            status: 'READY_TO_FILE',
-            source: 'system',
-            is_verified: true,
-            notes: 'Filing package prepared for citizen assisted filing.',
-          },
-        },
-      },
+    const handoffPackage = await adapter.prepareHandoff({ ...complaint, ward: route.ward }, channel);
+    // A repeat prepare is a read: do not duplicate state history or regress a filed complaint.
+    const updated = complaint.status === 'READY_TO_FILE' ? complaint : await prisma.complaint.update({
+      where: { id: complaint.id, status: 'DRAFT' },
+      data: { status: 'READY_TO_FILE', routing_confidence: 'HIGH',
+        local_body_id: route.local_body?.id || null, ward_id: route.ward?.id || null,
+        ward_source: route.ward ? 'official_polygon' : 'unknown',
+        status_history: { create: { status: 'READY_TO_FILE', source: 'system', is_verified: false,
+          notes: 'Package prepared using verified routing data; no official submission has occurred.' } } },
     });
-
-    return res.json({
-      success: true,
-      data: {
-        complaint: updated,
-        handoffPackage,
-      },
-    });
-  } catch (err) {
-    return next(err);
-  }
+    return res.json({ success: true, data: { complaint: updated, handoffPackage } });
+  } catch (err) { return next(err); }
 }
 
 export async function markFiled(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -424,8 +410,12 @@ export async function markFiled(req: AuthenticatedRequest, res: Response, next: 
       });
     }
 
+    if (complaint.status === 'FILED_BY_CITIZEN') return res.json({ success: true, data: { complaint } });
+    if (complaint.status !== 'READY_TO_FILE') return res.status(409).json({ success: false,
+      error: { code: 'INVALID_COMPLAINT_STATE', message: 'Prepare a verified filing package before recording citizen filing.' } });
+
     const updated = await prisma.complaint.update({
-      where: { id: complaint.id },
+      where: { id: complaint.id, status: 'READY_TO_FILE' },
       data: {
         status: 'FILED_BY_CITIZEN',
         status_history: {
@@ -458,8 +448,16 @@ export async function addReference(req: AuthenticatedRequest, res: Response, nex
       });
     }
 
+    const complaint = await prisma.complaint.findFirst({ where: { id: req.params.id, user_id: req.user!.userId } });
+    if (!complaint) return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Complaint not found' } });
+    if (complaint.status !== 'FILED_BY_CITIZEN') return res.status(409).json({ success: false,
+      error: { code: 'INVALID_COMPLAINT_STATE', message: 'Confirm citizen filing before recording its reference.' } });
+    if (!reference.trim() || reference.trim().length > 200) return res.status(400).json({ success: false,
+      error: { code: 'INVALID_REFERENCE', message: 'A nonblank reference of at most 200 characters is required' } });
+    if (complaint.official_reference === reference.trim()) return res.json({ success: true, data: { complaint } });
+
     const updated = await prisma.complaint.update({
-      where: { id: req.params.id },
+      where: { id: req.params.id, user_id: req.user!.userId, status: 'FILED_BY_CITIZEN' },
       data: {
         official_reference: reference.trim(),
         status_history: {

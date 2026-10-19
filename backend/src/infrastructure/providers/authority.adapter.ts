@@ -32,19 +32,19 @@ export class ManualHandoffAdapter implements AuthorityAdapter {
 Category: ${complaint.category?.name_en || complaint.category_id}
 Description: ${complaint.description}
 Location: ${complaint.location_address || `Lat ${complaint.location_lat}, Lng ${complaint.location_lng}`}
-Ward: ${complaint.ward?.name || 'Selected by citizen'}
+Ward: ${complaint.ward?.name || 'Unknown (needs manual check)'}
 Reported via: CivicFlow (Bengaluru Pilot)`;
 
     const isVerified = channel?.verification_status === 'VERIFIED';
-    const hasUrl = typeof channel?.endpoint_ref === 'string' && /^https?:\/\//i.test(channel.endpoint_ref);
-    const verifiedUrl = isVerified && hasUrl ? channel.endpoint_ref : null;
-
-    let step2 = '2. Open the Namma Bengaluru (Sahaaya 2.0) app';
-    if (verifiedUrl) {
-      step2 = `2. Open the official channel: ${verifiedUrl}`;
-    } else if (channel?.method === 'phone' && channel?.endpoint_ref?.startsWith('tel:')) {
-      step2 = `2. Call the official helpline: ${channel.endpoint_ref}`;
+    let verifiedUrl: string | null = null;
+    try {
+      const endpoint = new URL(channel?.endpoint_ref);
+      if (isVerified && endpoint.protocol === 'https:' && !endpoint.username && !endpoint.password) verifiedUrl = endpoint.href;
+    } catch { /* Invalid endpoints never become official handoff links. */ }
+    if (!verifiedUrl || !channel?.authority?.name) {
+      throw new Error('Verified authority and HTTPS filing channel are required');
     }
+    const step2 = `2. Open the official channel: ${verifiedUrl}`;
 
     return {
       complaintId: complaint.id,
@@ -52,8 +52,8 @@ Reported via: CivicFlow (Bengaluru Pilot)`;
       category: complaint.category?.name_en || complaint.category_id,
       description: complaint.description,
       locationAddress: complaint.location_address,
-      authorityName: channel?.authority?.name || 'Responsible Civic Authority',
-      channelName: channel?.method === 'phone' ? 'Helpline' : 'Namma Bengaluru (Sahaaya 2.0) app',
+      authorityName: channel.authority.name,
+      channelName: 'Official filing channel',
       channelEndpoint: verifiedUrl || (channel?.method === 'phone' ? channel.endpoint_ref : ''),
       channelUrl: verifiedUrl,
       channelVerified: isVerified,

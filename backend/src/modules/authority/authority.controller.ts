@@ -54,19 +54,23 @@ export async function listAuthorities(req: Request, res: Response, next: NextFun
  */
 export async function resolveAuthority(req: Request, res: Response, next: NextFunction) {
   try {
-    const lat = parseFloat(req.query.lat as string);
-    const lng = parseFloat(req.query.lng as string);
-    const issueType = req.query.issueType as string;
-
-    if (isNaN(lat) || isNaN(lng) || !issueType) {
-      return res.status(400).json({
-        success: false,
-        error: { code: 'INVALID_QUERY', message: 'lat, lng, and issueType query parameters are required' },
-      });
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    const issueType = req.query.issueType;
+    if (typeof req.query.lat !== 'string' || !req.query.lat.trim() ||
+        typeof req.query.lng !== 'string' || !req.query.lng.trim() ||
+        !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 ||
+        typeof issueType !== 'string' || !issueType.trim()) {
+      return res.status(400).json({ success: false, error: { code: 'INVALID_QUERY', message: 'Valid lat, lng, and issueType are required' } });
     }
+    const result = await resolveAuthorityData(lat, lng, issueType, process.env.NODE_ENV === 'production');
+    return res.status(result.status).json(result.body);
+  } catch (err) {
+    return next(err);
+  }
+}
 
-    const isProduction = process.env.NODE_ENV === 'production';
-
+export async function resolveAuthorityData(lat: number, lng: number, issueType: string, isProduction: boolean, strictHandoff = false): Promise<{ status: number; body: any }> {
     // In production, ignore every record that is not VERIFIED
     if (isProduction) {
       const verifiedAuthorityCount = await prisma.authority.count({
@@ -74,24 +78,24 @@ export async function resolveAuthority(req: Request, res: Response, next: NextFu
       });
 
       if (verifiedAuthorityCount === 0) {
-        return res.status(503).json({
+        return { status: 503, body: {
           success: false,
           error: {
             code: 'NO_AUTHORITIES_CONFIGURED',
             message: 'No verified authorities configured in database. Non-verified authority records are ignored in production.',
           },
-        });
+        } };
       }
     } else {
       const totalAuthorityCount = await prisma.authority.count();
       if (totalAuthorityCount === 0) {
-        return res.status(503).json({
+        return { status: 503, body: {
           success: false,
           error: {
             code: 'NO_AUTHORITIES_CONFIGURED',
             message: 'No authorities configured in database. Authority seed data has not been loaded.',
           },
-        });
+        } };
       }
     }
 
@@ -101,19 +105,19 @@ export async function resolveAuthority(req: Request, res: Response, next: NextFu
     let wardSpatialError = false;
     try {
       matchingWards = await prisma.$queryRawUnsafe(
-        `SELECT w.ward_id, w.local_body_id, w.number, w.name, w.verification_status,
-                lb.name as local_body_name, lb.region_code as local_body_region_code, lb.verification_status as local_body_verification_status
+        `SELECT w.ward_id, w.local_body_id, w.number, w.name, w.verification_status, w.source, w.source_date, w.verified_by,
+                lb.name as local_body_name, lb.region_code as local_body_region_code, lb.verification_status as local_body_verification_status, lb.source as local_body_source, lb.verification_date as local_body_verification_date, lb.verified_by as local_body_verified_by
          FROM "Ward" w
          JOIN "LocalBody" lb ON w.local_body_id = lb.local_body_id
          WHERE w.boundary IS NOT NULL
            AND ST_Contains(w.boundary, ST_SetSRID(ST_Point($1, $2), 4326))
            ${isProduction ? "AND w.verification_status = 'VERIFIED' AND lb.verification_status = 'VERIFIED'" : ''}
-         LIMIT 1`,
+         LIMIT 2`,
         lng,
         lat
       );
     } catch (spatialErr) {
-      console.warn('[Authority Controller] Ward spatial query notice:', spatialErr);
+      console.warn('[AUTHORITY_LOOKUP_FAILED]', 'WARD_SPATIAL_QUERY');
       wardSpatialError = true;
     }
 
@@ -122,17 +126,17 @@ export async function resolveAuthority(req: Request, res: Response, next: NextFu
     let serviceAreaSpatialError = false;
     try {
       matchingServiceAreas = await prisma.$queryRawUnsafe(
-        `SELECT sa.service_area_id, sa.authority_id, sa.name, sa.issue_types, sa.verification_status
+        `SELECT sa.service_area_id, sa.authority_id, sa.name, sa.issue_types, sa.verification_status, sa.source, sa.verification_date, sa.verified_by
          FROM "ServiceArea" sa
          WHERE sa.geometry IS NOT NULL
            AND ST_Contains(sa.geometry, ST_SetSRID(ST_Point($1, $2), 4326))
            ${isProduction ? "AND sa.verification_status = 'VERIFIED'" : ''}
-         LIMIT 5`,
+         LIMIT 100`,
         lng,
         lat
       );
     } catch (spatialErr) {
-      console.warn('[Authority Controller] ServiceArea spatial query notice:', spatialErr);
+      console.warn('[AUTHORITY_LOOKUP_FAILED]', 'SERVICE_AREA_SPATIAL_QUERY');
       serviceAreaSpatialError = true;
     }
 
@@ -147,7 +151,7 @@ export async function resolveAuthority(req: Request, res: Response, next: NextFu
       );
       hasVerifiedCoverage = Number(verifiedCountResult[0]?.count || 0) > 0;
     } catch (err) {
-      console.warn('[Authority Controller] Verified coverage boundary query notice:', err);
+      console.warn('[AUTHORITY_LOOKUP_FAILED]', 'COVERAGE_QUERY');
     }
 
     const matchedWard = matchingWards.length > 0 ? matchingWards[0] : null;
@@ -166,7 +170,7 @@ export async function resolveAuthority(req: Request, res: Response, next: NextFu
     // Do not infer outside coverage from incomplete lookup results.
     if (!matchedWard && !matchedServiceArea) {
       if (wardSpatialError || serviceAreaSpatialError) {
-        return res.json({
+        return { status: 200, body: {
           success: true,
           phase_status: 'PHASE_1_STUB',
           data: {
@@ -180,14 +184,14 @@ export async function resolveAuthority(req: Request, res: Response, next: NextFu
             channels: [],
             explanation: 'Coverage lookup could not be completed; routing needs manual checking.',
           },
-        });
+        } };
       }
 
       const explanation = hasVerifiedCoverage
         ? 'Location is outside verified coverage boundaries; routing needs manual checking.'
         : 'Coverage could not be verified; routing needs manual checking.';
 
-      return res.json({
+      return { status: 200, body: {
         success: true,
         phase_status: 'PHASE_1_STUB',
         data: {
@@ -201,13 +205,35 @@ export async function resolveAuthority(req: Request, res: Response, next: NextFu
           channels: [],
           explanation,
         },
-      });
+      } };
     }
 
+    const unresolved = (explanation: string) => ({ status: 200, body: { success: true, data: {
+      resolved: false, routing_confidence: 'MANUAL_CHECK', authority: null, department: null,
+      channels: [], ward: null, local_body: null, explanation,
+    } } });
+    if (strictHandoff && (wardSpatialError || serviceAreaSpatialError)) {
+      return unresolved('Coverage lookup could not be completed; routing needs manual checking.');
+    }
+    const relevantAreas = matchingServiceAreas.filter(sa => {
+      try { const types = typeof sa.issue_types === 'string' ? JSON.parse(sa.issue_types) : sa.issue_types;
+        return Array.isArray(types) && types.includes(issueType);
+      } catch { return false; }
+    });
+    if (strictHandoff && (matchingWards.length > 1 || relevantAreas.length > 1 || matchingServiceAreas.length >= 100)) {
+      return unresolved('Overlapping coverage needs manual responsibility verification.');
+    }
+    let ambiguousRule = false;
+    const findRule = async (args: any) => {
+      if (!strictHandoff) return prisma.routingRule.findFirst(args);
+      const rules = await prisma.routingRule.findMany({ ...args, where: { ...args.where, condition: 'default' }, take: 2 });
+      ambiguousRule = rules.length > 1;
+      return rules[0] || null;
+    };
     // Step 3: Find data-driven routing rule matching issueType and covered local_body or authority
     let rule: any = null;
     if (matchedServiceArea) {
-      rule = await prisma.routingRule.findFirst({
+      rule = await findRule({
         where: {
           issue_type: issueType,
           authority_id: matchedServiceArea.authority_id,
@@ -231,8 +257,10 @@ export async function resolveAuthority(req: Request, res: Response, next: NextFu
       });
     }
 
+    if (strictHandoff && matchedServiceArea && !rule) return unresolved('Service-area responsibility needs manual verification.');
+
     if (!rule && matchedWard) {
-      rule = await prisma.routingRule.findFirst({
+      rule = await findRule({
         where: {
           issue_type: issueType,
           local_body_id: matchedWard.local_body_id,
@@ -256,8 +284,10 @@ export async function resolveAuthority(req: Request, res: Response, next: NextFu
       });
     }
 
+    if (ambiguousRule) return unresolved('Multiple routing rules need manual responsibility verification.');
+
     if (!rule) {
-      return res.json({
+      return { status: 200, body: {
         success: true,
         phase_status: 'PHASE_1_STUB',
         data: {
@@ -284,7 +314,22 @@ export async function resolveAuthority(req: Request, res: Response, next: NextFu
           channels: [],
           explanation: 'Routing needs manual verification: no matching authority rule found for this issue type.',
         },
-      });
+      } };
+    }
+
+    if (strictHandoff) {
+      const hasEvidence = (record: any, dateField = 'verification_date') =>
+        record?.verification_status === 'VERIFIED' &&
+        ['source', dateField, 'verified_by'].every(key => typeof record[key] === 'string' && record[key].trim());
+      const coverage = matchedServiceArea || matchedWard;
+      const coverageVerified = hasEvidence(coverage, matchedServiceArea ? 'verification_date' : 'source_date');
+      const bodyVerified = matchedServiceArea || (matchedWard?.local_body_verification_status === 'VERIFIED' &&
+        matchedWard.local_body_source?.trim() && matchedWard.local_body_verification_date?.trim() && matchedWard.local_body_verified_by?.trim());
+      if (!coverageVerified || !bodyVerified || !hasEvidence(rule) || !hasEvidence(rule.authority) || !hasEvidence(rule.department) ||
+          (rule.authority.local_body && !hasEvidence(rule.authority.local_body)) ||
+          !Array.isArray(rule.department.supported_issue_types) || !rule.department.supported_issue_types.includes(issueType)) {
+        return unresolved('Responsibility and coverage evidence require manual verification.');
+      }
     }
 
     const isGeometrySampleOrUnverified =
@@ -334,7 +379,7 @@ export async function resolveAuthority(req: Request, res: Response, next: NextFu
           }
         : null;
 
-    return res.json({
+    return { status: 200, body: {
       success: true,
       phase_status: 'PHASE_1_STUB',
       data: {
@@ -360,8 +405,5 @@ export async function resolveAuthority(req: Request, res: Response, next: NextFu
           ? 'Authority details are being verified (development/staging preview).'
           : 'Resolved based on verified municipal jurisdiction boundary.',
       },
-    });
-  } catch (err) {
-    return next(err);
-  }
+    } };
 }

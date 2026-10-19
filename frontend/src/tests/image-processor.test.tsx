@@ -15,6 +15,7 @@ import { api } from '../services/api';
 
 describe('Client-Side Image Preparation & Capture Guard (Requirement 1-5, 7)', () => {
   beforeEach(() => {
+    sessionStorage.clear();
     i18n.changeLanguage('en');
     vi.restoreAllMocks();
   });
@@ -406,6 +407,7 @@ describe('Client-Side Image Preparation & Capture Guard (Requirement 1-5, 7)', (
       unmount();
 
       // Case 2: Citizen types nothing (empty string sent)
+      sessionStorage.clear();
       analyzeSpy.mockClear();
       render(
         <BrowserRouter>

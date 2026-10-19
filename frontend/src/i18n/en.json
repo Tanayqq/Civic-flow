@@ -52,10 +52,16 @@
     "descriptionPlaceholder": "Describe what you observed (optional)...",
     "optional": "Optional",
     "playbackError": "Video preview failed to play. Please retry or select a photo.",
+    "galleryLocationTitle": "Gallery Photo Selected",
+    "galleryLocationRequired": "Photos uploaded from your device gallery were taken in the past and may not match your current device location. Please confirm where the issue occurred on the map.",
+    "galleryLocationConfirmed": "Issue location confirmed via map pin. It will not be overwritten by current GPS.",
+    "setIssuePinOnMap": "Set Issue Pin on Map",
     "proceedReview": "Proceed to Review"
   },
   "review": {
     "title": "Review & Verification",
+    "setPinOnMap": "Set Issue Location on Map",
+    "closeMap": "Close Map",
     "evidencePreview": "Captured Evidence",
     "aiSection": "AI Classification Suggestion",
     "aiConfidence": "Confidence",
@@ -98,7 +104,12 @@
     "suggestedAddressNotice": "Approximate suggested address",
     "addressLookupFailed": "Address suggestion unavailable; please enter landmark or street details.",
     "poweredByGeoapify": "Powered by Geoapify",
-    "osmContributors": "© OpenStreetMap contributors"
+    "osmContributors": "© OpenStreetMap contributors",
+    "saveDraft": "Save complaint draft",
+    "draftSavedNeedsVerification": "Draft and photo saved. Authority needs verification; nothing has been filed.",
+    "saveDraftFailed": "Could not finish saving the draft and photo. Please sign in if needed, check your connection, and retry. Nothing has been filed.",
+    "categoryUnavailable": "Issue categories are unavailable. Please reload and try again.",
+    "handoffPreparationFailed": "Draft and photo saved, but the filing handoff could not be prepared. Nothing has been filed. Please retry preparation later."
   },
   "handoff": {
     "title": "Assisted Filing Handoff",

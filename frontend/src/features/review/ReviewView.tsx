@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Sparkles, MapPin, Building2, ArrowRight, AlertCircle } from 'lucide-react';
+import { Sparkles, MapPin, Building2, ArrowRight, AlertCircle, Map } from 'lucide-react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { api } from '../../services/api';
+import { saveComplaintDraft } from '../../services/save-complaint-draft';
+import { MapPinPicker } from '../capture/MapPinPicker';
 
 // TODO: Kannada wording needs native-speaker review
 
@@ -65,6 +67,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
     initialEvidence?.locationSource ?? storedEvidence?.locationSource ?? 'unknown'
   );
   const isLocationConfirmed = locationLat !== null && locationLng !== null && locationSource !== 'unknown';
+  const [showMapPicker, setShowMapPicker] = useState(false);
 
   useEffect(() => {
     if (initialEvidence) {
@@ -112,6 +115,9 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
   const [loadingDraft, setLoadingDraft] = useState(false);
   const [loadingAuthority, setLoadingAuthority] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [savedDraftId, setSavedDraftId] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const savingRef = useRef(false);
 
   // Suggested Address & Citizen Edit States (Reverse Geocoding)
   const [addressText, setAddressText] = useState<string>('');
@@ -265,16 +271,19 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
     }
   };
 
-  const handlePreparePackage = async () => {
+  const handlePreparePackage = async (saveOnly = false) => {
     if (!categoryCode || categoryCode === 'other') return;
-    if (loadingAuthority) return;
+    if (loadingAuthority || savingRef.current) return;
     if (!isLocationConfirmed || locationLat === null || locationLng === null) {
       alert(t('review.locationRequiredBeforePreparation'));
       return;
     }
+    savingRef.current = true;
+    setSaveError(null);
+    setSavedDraftId(null);
     setLoading(true);
     try {
-      const matchedCat = categories.find((c) => c.code === categoryCode);
+      const matchedCat = categories.find((c) => c.code === categoryCode || c.category_id === categoryCode);
       const categoryId = matchedCat?.category_id || categoryCode;
       const locationAddress = addressText.trim()
         ? addressText.trim()
@@ -282,28 +291,43 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
         ? `Ward ${authorityInfo.ward.number} (${authorityInfo.ward.name}), ${authorityInfo.local_body?.name || ''}`.trim()
         : `${locationLat.toFixed(5)}, ${locationLng.toFixed(5)}`;
 
-      const compRes = await api.createComplaint({
-        categoryId,
-        description,
-        locationLat,
-        locationLng,
-        locationAddress,
+      const complaint = await saveComplaintDraft({
+        categoryId, description, locationLat, locationLng, locationAddress,
         localBodyId: authorityInfo?.local_body?.id || undefined,
         wardId: authorityInfo?.ward?.id || undefined,
         wardSource: authorityInfo?.ward?.ward_source || 'unknown',
         routingConfidence: authorityInfo?.routing_confidence || 'MANUAL_CHECK',
+      }, {
+        image: storedEvidence?.image || '',
+        isLiveCaptured: storedEvidence?.isLiveCaptured === true,
+        locationSource, gpsLat: locationLat, gpsLng: locationLng,
+        gpsAccuracy: storedEvidence?.gpsAccuracy ?? null,
       });
-
-      const complaintId = compRes.data.complaint.id;
-      const prepRes = await api.prepareHandoff(complaintId);
-      sessionStorage.setItem('current_handoff', JSON.stringify(prepRes.data));
-      navigate(`/handoff/${complaintId}`);
+      const complaintId = complaint.id;
+      if (saveOnly) {
+        setSavedDraftId(complaintId);
+        return;
+      }
+      try {
+        const prepRes = await api.prepareHandoff(complaintId);
+        sessionStorage.setItem('current_handoff', JSON.stringify(prepRes.data));
+        navigate(`/handoff/${complaintId}`);
+      } catch {
+        setSavedDraftId(complaintId);
+        setSaveError(t('review.handoffPreparationFailed'));
+      }
     } catch (err: any) {
-      alert(err.message || 'Error preparing filing package');
+      setSaveError(t('review.saveDraftFailed'));
     } finally {
+      savingRef.current = false;
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    setSavedDraftId(null);
+    setSaveError(null);
+  }, [categoryCode, description, locationLat, locationLng, addressText]);
 
   const isFallbackOrNull = !analysisResult?.category || analysisResult?.source === 'fallback';
   const hasCategory = Boolean(categoryCode && categoryCode !== 'other');
@@ -445,10 +469,55 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
         <div className="space-y-4">
           {/* Location Card */}
           <Card>
-            <div className="flex items-center space-x-2 text-xs font-semibold text-[#242424] mb-2">
-              <MapPin className="w-4 h-4 text-[#0078D4]" />
-              <span>{t('review.locationSection')}</span>
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center space-x-2 text-xs font-semibold text-[#242424]">
+                <MapPin className="w-4 h-4 text-[#0078D4]" />
+                <span>{t('review.locationSection')}</span>
+              </div>
+              <Button
+                variant="subtle"
+                size="sm"
+                data-testid="toggle-review-map-pin-button"
+                onClick={() => setShowMapPicker((prev) => !prev)}
+                className="text-xs text-[#0078D4]"
+              >
+                <Map className="w-3.5 h-3.5 mr-1" />
+                <span>
+                  {showMapPicker
+                    ? t('capture.closeMap')
+                    : isLocationConfirmed
+                    ? t('capture.useMapPin')
+                    : t('capture.setPinOnMap')}
+                </span>
+              </Button>
             </div>
+
+            {showMapPicker && (
+              <div className="mb-3 space-y-2 pt-1 border-b border-[#E0E0E0] pb-3" data-testid="review-map-picker-wrapper">
+                <p className="text-xs text-[#616161]">{t('capture.pinLocation')}</p>
+                <MapPinPicker
+                  selectedLat={locationLat}
+                  selectedLng={locationLng}
+                  initialCenterLat={locationLat ?? 12.9716}
+                  initialCenterLng={locationLng ?? 77.5946}
+                  onChange={(newLat, newLng) => {
+                    setLocationLat(newLat);
+                    setLocationLng(newLng);
+                    setLocationSource('map_pin');
+                    try {
+                      const raw = sessionStorage.getItem('current_evidence');
+                      const ev = raw ? JSON.parse(raw) : {};
+                      ev.gpsLat = newLat;
+                      ev.gpsLng = newLng;
+                      ev.locationSource = 'map_pin';
+                      ev.gpsAccuracy = null;
+                      sessionStorage.setItem('current_evidence', JSON.stringify(ev));
+                    } catch {}
+                  }}
+                />
+              </div>
+            )}
+
             <div className="text-sm font-medium text-[#242424]" data-testid="location-coordinates">
               {locationLat !== null && locationLng !== null
                 ? `${locationLat.toFixed(5)}° N, ${locationLng.toFixed(5)}° E`
@@ -624,14 +693,22 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
         </div>
       </div>
 
+      {saveError && <p role="alert" className="text-sm text-[#A80000]">{saveError}</p>}
+      {savedDraftId && <p role="status" data-testid="saved-draft-notice" className="text-sm">{t('review.draftSavedNeedsVerification')}</p>}
       {/* Action Footer */}
-      <div className="flex justify-between items-center pt-4 border-t border-[#E0E0E0]">
+      <div className="flex flex-wrap gap-3 justify-between items-center pt-4 border-t border-[#E0E0E0]">
         <Button variant="subtle" onClick={() => navigate('/capture')}>
           {t('common.back')}
         </Button>
         <Button
+          data-testid="save-draft-button"
+          variant="outline"
+          onClick={() => handlePreparePackage(true)}
+          disabled={loading || loadingAuthority || !hasCategory || !isLocationConfirmed}
+        >{t('review.saveDraft')}</Button>
+        <Button
           data-testid="prepare-package-button"
-          onClick={handlePreparePackage}
+          onClick={() => handlePreparePackage()}
           disabled={loading || loadingAuthority || !hasCategory || noAuthoritiesConfigured || !isLocationConfirmed}
         >
           <span>{loading || loadingAuthority ? t('common.loading') : t('review.proceedHandoff')}</span>

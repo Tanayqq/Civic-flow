@@ -11,7 +11,17 @@ import { ComplaintDetailView } from '../features/complaints/ComplaintDetailView'
 import { LanguageSwitch } from '../components/ui/LanguageSwitch';
 import { Navbar } from '../components/ui/Navbar';
 import { RegisterView } from '../features/auth/RegisterView';
+import { MapPinPicker } from '../features/capture/MapPinPicker';
+import * as imageProcessor from '../services/image-processor';
 import { api } from '../services/api';
+// Screen tests isolate draft persistence; its real upload/idempotency contract has dedicated tests.
+vi.mock('../services/save-complaint-draft', () => ({
+  saveComplaintDraft: async (payload: Record<string, unknown>) => {
+    const result = await api.createComplaint(payload);
+    return result.data.complaint;
+  },
+}));
+
 
 describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
   beforeEach(() => {
@@ -1229,6 +1239,280 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
           })
         );
       });
+    });
+  });
+
+  describe('Issue-Location Integrity & Gallery Upload Disambiguation (Phase 2)', () => {
+    let watchSuccessCb: ((pos: any) => void) | null = null;
+    let watchErrorCb: ((err: any) => void) | null = null;
+
+    beforeEach(() => {
+      sessionStorage.clear();
+      vi.restoreAllMocks();
+      i18n.changeLanguage('en');
+
+      watchSuccessCb = null;
+      watchErrorCb = null;
+
+      Object.defineProperty(navigator, 'geolocation', {
+        value: {
+          watchPosition: vi.fn((success: any, error: any) => {
+            watchSuccessCb = success;
+            watchErrorCb = error;
+            return 999;
+          }),
+          clearWatch: vi.fn(),
+          getCurrentPosition: vi.fn(),
+        },
+        configurable: true,
+        writable: true,
+      });
+
+      vi.spyOn(imageProcessor, 'prepareImageForUpload').mockResolvedValue({
+        base64: 'data:image/jpeg;base64,/9j/testValidBase64',
+        sizeBytes: 2048,
+        width: 1024,
+        height: 768,
+        blob: new Blob([], { type: 'image/jpeg' }),
+      });
+    });
+
+    it('1. gallery upload with active GPS resets coords to null and sets locationSource to unknown with clear gallery location prompt', async () => {
+      render(
+        <BrowserRouter>
+          <CaptureView />
+        </BrowserRouter>
+      );
+
+      // Active GPS fix arrives while camera is active
+      act(() => {
+        watchSuccessCb?.({
+          coords: { latitude: 12.9352, longitude: 77.6245, accuracy: 8 },
+        });
+      });
+
+      expect(screen.getAllByText(/High Accuracy/i).length).toBeGreaterThan(0);
+      expect(screen.getByText(/12\.93520° N, 77\.62450° E/i)).toBeInTheDocument();
+      expect(screen.getByText('live_gps')).toBeInTheDocument();
+
+      // Citizen uploads from gallery instead of capturing in-app
+      const file = new File(['fake-bytes'], 'gallery.jpg', { type: 'image/jpeg' });
+      const fileInput = screen.getByTestId('photo-file-input');
+      await act(async () => {
+        fireEvent.change(fileInput, { target: { files: [file] } });
+      });
+
+      // Coordinates reset to null and source becomes unknown
+      expect(screen.getByText(/Imported file \(not live-captured\)/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/Location Unknown/i).length).toBeGreaterThan(0);
+      expect(screen.getByText('unknown')).toBeInTheDocument();
+      expect(screen.getByTestId('gallery-location-notice')).toBeInTheDocument();
+      expect(screen.getByText(/Photos uploaded from your device gallery were taken in the past/i)).toBeInTheDocument();
+      expect(screen.getByTestId('open-map-for-gallery-button')).toBeInTheDocument();
+    });
+
+    it('2. late GPS callbacks cannot repopulate an unconfirmed gallery upload', async () => {
+      render(
+        <BrowserRouter>
+          <CaptureView />
+        </BrowserRouter>
+      );
+
+      // Citizen selects gallery file
+      const file = new File(['fake-bytes'], 'gallery.jpg', { type: 'image/jpeg' });
+      await act(async () => {
+        fireEvent.change(screen.getByTestId('photo-file-input'), { target: { files: [file] } });
+      });
+
+      expect(screen.getByText('unknown')).toBeInTheDocument();
+
+      // Later asynchronous GPS callback fires while viewing the gallery photo
+      act(() => {
+        watchSuccessCb?.({
+          coords: { latitude: 12.9716, longitude: 77.5946, accuracy: 5 },
+        });
+      });
+
+      // Coordinates MUST NOT be repopulated from device GPS!
+      expect(screen.getByText('unknown')).toBeInTheDocument();
+      expect(screen.getAllByText(/Location Unknown/i).length).toBeGreaterThan(0);
+      expect(screen.queryByText('live_gps')).not.toBeInTheDocument();
+      expect(screen.queryByText(/12\.97160° N, 77\.59460° E/i)).not.toBeInTheDocument();
+    });
+
+    it('3. geolocation permission denial retains unknown location and permits explicit pin setting', async () => {
+      render(
+        <BrowserRouter>
+          <CaptureView />
+        </BrowserRouter>
+      );
+
+      // Geolocation error triggered (permission denied)
+      act(() => {
+        watchErrorCb?.({ code: 1, message: 'User denied Geolocation' });
+      });
+
+      expect(screen.getByText('unknown')).toBeInTheDocument();
+      expect(screen.getAllByText(/Location Unknown/i).length).toBeGreaterThan(0);
+      expect(screen.getByTestId('toggle-map-pin-button')).toBeInTheDocument();
+    });
+
+    it('4. map opening without selection leaves coordinates unselected and does not auto-commit center', async () => {
+      render(
+        <BrowserRouter>
+          <CaptureView />
+        </BrowserRouter>
+      );
+
+      // Open map picker
+      fireEvent.click(screen.getByTestId('toggle-map-pin-button'));
+
+      expect(screen.getByTestId('map-pin-container')).toBeInTheDocument();
+      // Verifies explicit unselected state banner
+      expect(screen.getByTestId('map-pin-unselected')).toHaveTextContent(/No pin placed\. Click on the map to select a location\./i);
+
+      // Close map without placing pin
+      fireEvent.click(screen.getByTestId('toggle-map-pin-button'));
+
+      // Location remains unknown; default center was never selected
+      expect(screen.getByText('unknown')).toBeInTheDocument();
+      expect(screen.getAllByText(/Location Unknown/i).length).toBeGreaterThan(0);
+    });
+
+    it('5. explicit pin selection assigns coordinates, sets locationSource to map_pin, and clears gpsAccuracy', async () => {
+      render(
+        <BrowserRouter>
+          <CaptureView />
+        </BrowserRouter>
+      );
+
+      // Upload gallery photo first
+      const file = new File(['fake-bytes'], 'gallery.jpg', { type: 'image/jpeg' });
+      await act(async () => {
+        fireEvent.change(screen.getByTestId('photo-file-input'), { target: { files: [file] } });
+      });
+
+      // Open map picker from gallery notice
+      fireEvent.click(screen.getByTestId('open-map-for-gallery-button'));
+      expect(screen.getByTestId('map-pin-container')).toBeInTheDocument();
+
+      // Citizen clicks on map to select coordinates
+      fireEvent.click(screen.getByTestId('simulate-map-click'));
+
+      // Close map picker to inspect confirmed coordinates in location card
+      fireEvent.click(screen.getByTestId('toggle-map-pin-button'));
+
+      expect(screen.getByText(/12\.92500° N, 77\.58500° E/i)).toBeInTheDocument();
+      expect(screen.getByText('map_pin')).toBeInTheDocument();
+      // Accuracy is cleared for map pins
+      expect(screen.queryByText(/Accuracy:/i)).not.toBeInTheDocument();
+
+      // Gallery notice confirms the location has been set
+      expect(screen.getByText(/Issue location confirmed via map pin/i)).toBeInTheDocument();
+
+      // Subsequent GPS callback does NOT overwrite confirmed map pin
+      act(() => {
+        watchSuccessCb?.({
+          coords: { latitude: 12.9999, longitude: 77.5555, accuracy: 3 },
+        });
+      });
+
+      expect(screen.getByText(/12\.92500° N, 77\.58500° E/i)).toBeInTheDocument();
+      expect(screen.getByText('map_pin')).toBeInTheDocument();
+    });
+
+    it('6. replacing a photo switches between gallery and in-app camera mode cleanly', async () => {
+      render(
+        <BrowserRouter>
+          <CaptureView />
+        </BrowserRouter>
+      );
+
+      // 1. Upload gallery file
+      const file = new File(['fake-bytes'], 'gallery.jpg', { type: 'image/jpeg' });
+      await act(async () => {
+        fireEvent.change(screen.getByTestId('photo-file-input'), { target: { files: [file] } });
+      });
+
+      expect(screen.getByText(/Imported file \(not live-captured\)/i)).toBeInTheDocument();
+      expect(screen.getByText('unknown')).toBeInTheDocument();
+
+      // 2. Click Retake -> switches back to camera mode
+      const retakeBtn = screen.getByRole('button', { name: /Retake/i });
+      fireEvent.click(retakeBtn);
+
+      expect(screen.getByText(/Captured in-app/i)).toBeInTheDocument();
+
+      // 3. Upload gallery file again -> switches cleanly back to imported mode
+      await act(async () => {
+        fireEvent.change(screen.getByTestId('photo-file-input'), { target: { files: [file] } });
+      });
+
+      expect(screen.getByText(/Imported file \(not live-captured\)/i)).toBeInTheDocument();
+      expect(screen.getByText('unknown')).toBeInTheDocument();
+    });
+
+    it('7. returning between capture and review preserves saved evidence, coordinates, and description', async () => {
+      // Citizen captured evidence and entered description previously
+      sessionStorage.setItem(
+        'current_evidence',
+        JSON.stringify({
+          image: 'data:image/jpeg;base64,/9j/testReturnCapture',
+          isLiveCaptured: false,
+          locationSource: 'map_pin',
+          gpsLat: 12.9500,
+          gpsLng: 77.5500,
+          gpsAccuracy: null,
+          timestamp: '2026-10-19T10:00:00Z',
+        })
+      );
+      sessionStorage.setItem('current_description', 'Pothole near market entrance');
+
+      const { unmount } = render(
+        <BrowserRouter>
+          <CaptureView />
+        </BrowserRouter>
+      );
+
+      // CaptureView restores evidence, map_pin source, coords, and description
+      expect(screen.getByText(/Imported file \(not live-captured\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/12\.95000° N, 77\.55000° E/i)).toBeInTheDocument();
+      expect(screen.getByText('map_pin')).toBeInTheDocument();
+      expect((screen.getByTestId('capture-description-input') as HTMLTextAreaElement).value).toBe(
+        'Pothole near market entrance'
+      );
+
+      unmount();
+
+      // ReviewView also reads and displays the same preserved state
+      render(
+        <BrowserRouter>
+          <ReviewView />
+        </BrowserRouter>
+      );
+
+      expect(screen.getByTestId('location-coordinates')).toHaveTextContent('12.95000° N, 77.55000° E');
+      expect(screen.getByText(/Manually selected location/i)).toBeInTheDocument();
+      expect((screen.getByTestId('description-input') as HTMLTextAreaElement).value).toBe(
+        'Pothole near market entrance'
+      );
+
+      // Citizen can open the map pin picker on ReviewView to adjust the pin
+      const toggleReviewMapBtn = screen.getByTestId('toggle-review-map-pin-button');
+      expect(toggleReviewMapBtn).toBeInTheDocument();
+      fireEvent.click(toggleReviewMapBtn);
+
+      expect(screen.getByTestId('review-map-picker-wrapper')).toBeInTheDocument();
+      expect(screen.getByTestId('map-pin-container')).toBeInTheDocument();
+
+      // Adjust pin
+      const simBtn = screen.getByTestId('simulate-map-click');
+      simBtn.dataset.lat = '12.960000';
+      simBtn.dataset.lng = '77.560000';
+      fireEvent.click(simBtn);
+
+      // Coordinates updated on ReviewView
+      expect(screen.getByTestId('location-coordinates')).toHaveTextContent('12.96000° N, 77.56000° E');
     });
   });
 });

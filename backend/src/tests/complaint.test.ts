@@ -182,53 +182,22 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
     expect(ev.location_source).toBe('live_gps');
   });
 
-  it('prepares handoff with READY_TO_FILE and citizen confirmation FILED_BY_CITIZEN without emitting SUBMITTED (Non-negotiable rule)', async () => {
-    const compRes = await request(app)
-      .post('/api/complaints')
-      .set('Cookie', authCookie)
-      .set('X-Requested-With', 'XMLHttpRequest')
-      .send({
-        categoryId: 'cat-pothole',
-        description: 'Assisted filing test complaint',
-        locationLat: 12.9716,
-        locationLng: 77.5946,
-      });
-
-    const complaintId = compRes.body.data.complaint.id;
-
-    // Prepare filing package
-    const prepRes = await request(app)
-      .post(`/api/complaints/${complaintId}/prepare`)
-      .set('Cookie', authCookie)
-      .set('X-Requested-With', 'XMLHttpRequest');
-
-    expect(prepRes.status).toBe(200);
-    expect(prepRes.body.data.complaint.status).toBe('READY_TO_FILE');
-    const pkg = prepRes.body.data.handoffPackage;
-    expect(pkg).toBeDefined();
-    // Non-negotiable: No hard-coded Sahaaya URL
-    expect(JSON.stringify(pkg)).not.toContain('https://sahaaya.bbmp.gov.in');
-    expect(pkg.instructions[1]).toBe('2. Open the Namma Bengaluru (Sahaaya 2.0) app');
-    expect(prepRes.body.data.complaint.status).not.toBe('SUBMITTED');
-
-    // Citizen marks filed
-    const filedRes = await request(app)
-      .post(`/api/complaints/${complaintId}/mark-filed`)
-      .set('Cookie', authCookie)
-      .set('X-Requested-With', 'XMLHttpRequest');
-
-    expect(filedRes.status).toBe(200);
-    expect(filedRes.body.data.complaint.status).toBe('FILED_BY_CITIZEN');
-    expect(filedRes.body.data.complaint.status).not.toBe('SUBMITTED');
-
-    // Citizen enters official reference
-    const refRes = await request(app)
-      .post(`/api/complaints/${complaintId}/reference`)
-      .set('Cookie', authCookie)
-      .set('X-Requested-With', 'XMLHttpRequest')
-      .send({ reference: 'SHY-2026-98124' });
-
-    expect(refRes.status).toBe(200);
-    expect(refRes.body.data.complaint.official_reference).toBe('SHY-2026-98124');
+  it('keeps incomplete drafts out of official handoff and rejects fabricated filing/reference transitions', async () => {
+    const created = await request(app).post('/api/complaints').set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest').send({ categoryId: 'cat-pothole',
+        description: 'Unprepared complaint test', locationLat: 13.34, locationLng: 77.1 });
+    const id = created.body.data.complaint.id;
+    const prepare = await request(app).post(`/api/complaints/${id}/prepare`).set('Cookie', authCookie).set('X-Requested-With', 'XMLHttpRequest');
+    expect(prepare.status).toBe(409);
+    expect(prepare.body.error.code).toBe('EVIDENCE_NOT_FINALIZED');
+    const filed = await request(app).post(`/api/complaints/${id}/mark-filed`).set('Cookie', authCookie).set('X-Requested-With', 'XMLHttpRequest');
+    expect(filed.status).toBe(409);
+    const reference = await request(app).post(`/api/complaints/${id}/reference`).set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest').send({ reference: 'TEST-REF' });
+    expect(reference.status).toBe(409);
+    const saved = await prisma.complaint.findUnique({ where: { id }, include: { status_history: true } });
+    expect(saved?.status).toBe('DRAFT');
+    expect(saved?.official_reference).toBeNull();
+    expect(saved?.status_history.map(item => item.status)).toEqual(['DRAFT']);
   });
 });

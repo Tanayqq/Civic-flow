@@ -1,0 +1,63 @@
+import React from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { BrowserRouter } from 'react-router-dom';
+import '../i18n';
+import { ReviewView } from '../features/review/ReviewView';
+import { api } from '../services/api';
+import { saveComplaintDraft } from '../services/save-complaint-draft';
+vi.mock('../services/save-complaint-draft', () => ({saveComplaintDraft:vi.fn()}));
+describe('Save draft with unavailable verified authority data', () => {
+ beforeEach(() => {
+  vi.restoreAllMocks(); vi.mocked(saveComplaintDraft).mockReset(); sessionStorage.clear();
+  sessionStorage.setItem('current_description','A test issue description');
+  sessionStorage.setItem('current_evidence',JSON.stringify({image:'data:image/jpeg;base64,/9j/AA==',isLiveCaptured:false,gpsLat:13.34,gpsLng:77.1,locationSource:'map_pin'}));
+  vi.spyOn(api,'getCategories').mockResolvedValue({data:{categories:[{category_id:'cat-garbage',code:'garbage_dumping',name_en:'Garbage',name_kn:'Garbage'}]}});
+  vi.spyOn(api,'resolveAuthority').mockRejectedValue(Object.assign(new Error('unavailable'),{code:'NO_AUTHORITIES_CONFIGURED'}));
+ });
+ it('saves the real photo and confirmed Tumkur coordinates without requesting handoff', async () => {
+  vi.mocked(saveComplaintDraft).mockResolvedValue({id:'draft-1',status:'DRAFT'});
+  const prepare=vi.spyOn(api,'prepareHandoff');
+  render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);
+  await waitFor(()=>expect(screen.getByTestId('save-draft-button')).not.toBeDisabled());
+  expect(screen.getByTestId('prepare-package-button')).toBeDisabled();
+  fireEvent.click(screen.getByTestId('save-draft-button'));
+  await screen.findByTestId('saved-draft-notice');
+  expect(saveComplaintDraft).toHaveBeenCalledWith(expect.objectContaining({locationLat:13.34,locationLng:77.1,wardSource:'unknown'}),expect.objectContaining({image:'data:image/jpeg;base64,/9j/AA==',locationSource:'map_pin'}));
+  expect(prepare).not.toHaveBeenCalled();
+ });
+ it('does not claim draft/photo saved after upload failure', async () => {
+  vi.mocked(saveComplaintDraft).mockRejectedValue(new Error('upload failed'));
+  render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);
+  await waitFor(()=>expect(screen.getByTestId('save-draft-button')).not.toBeDisabled());
+  fireEvent.click(screen.getByTestId('save-draft-button'));
+  await screen.findByRole('alert');
+  expect(screen.queryByTestId('saved-draft-notice')).not.toBeInTheDocument();
+ });
+ it('waits for photo persistence before requesting official preparation', async () => {
+  vi.mocked(api.resolveAuthority).mockResolvedValue({data:{resolved:true,routing_confidence:'HIGH',authority:{id:'verified-authority'}}});
+  let finish!: (value: any) => void;
+  vi.mocked(saveComplaintDraft).mockImplementation(() => new Promise(resolve => { finish=resolve; }));
+  const prepare=vi.spyOn(api,'prepareHandoff').mockResolvedValue({data:{handoffPackage:{}}});
+  render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);
+  await waitFor(()=>expect(screen.getByTestId('prepare-package-button')).not.toBeDisabled());
+  fireEvent.click(screen.getByTestId('prepare-package-button'));
+  expect(saveComplaintDraft).toHaveBeenCalled();
+  expect(prepare).not.toHaveBeenCalled();
+  finish({id:'draft-finalized',status:'DRAFT'});
+  await waitFor(()=>expect(prepare).toHaveBeenCalledWith('draft-finalized'));
+ });
+
+ it('keeps saved draft confirmation and reports handoff failure separately', async () => {
+  vi.mocked(api.resolveAuthority).mockResolvedValue({data:{resolved:true,routing_confidence:'HIGH',authority:{id:'verified-authority'}}});
+  vi.mocked(saveComplaintDraft).mockResolvedValue({id:'saved-before-handoff',status:'DRAFT'});
+  vi.spyOn(api,'prepareHandoff').mockRejectedValue(new Error('routing unavailable'));
+  render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);
+  await waitFor(()=>expect(screen.getByTestId('prepare-package-button')).not.toBeDisabled());
+  fireEvent.click(screen.getByTestId('prepare-package-button'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Draft and photo saved, but the filing handoff could not be prepared');
+  expect(screen.getByTestId('saved-draft-notice')).toBeInTheDocument();
+  expect(screen.getByRole('alert')).not.toHaveTextContent('Could not finish saving');
+ });
+
+});

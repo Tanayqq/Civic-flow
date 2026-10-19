@@ -23,3 +23,4 @@
 - Validate all input and uploads (type, size, magic bytes). Rate-limit public endpoints.
 - Every feature ships with unit tests; every phase with an integration test.
 - UI supports English and Kannada from the start (i18n keys, no hard-coded strings).
+- Run CodeRabbit vulnerability review (`coderabbit review --uncommitted --agent`) before any commit; address critical and major findings prior to committing.

@@ -34,17 +34,40 @@ export const CaptureView: React.FC = () => {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [isVideoReady, setIsVideoReady] = useState(false);
-  const [isLiveCaptured, setIsLiveCaptured] = useState(true);
+
+  // Restore saved evidence if returning from review
+  const savedEvidence = (() => {
+    try {
+      const raw = sessionStorage.getItem('current_evidence');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const [isLiveCaptured, setIsLiveCaptured] = useState<boolean>(() => {
+    if (savedEvidence && typeof savedEvidence.isLiveCaptured === 'boolean') {
+      return savedEvidence.isLiveCaptured;
+    }
+    return true;
+  });
+  const isLiveCapturedRef = useRef<boolean>(isLiveCaptured);
+  useEffect(() => {
+    isLiveCapturedRef.current = isLiveCaptured;
+  }, [isLiveCaptured]);
+
+  // A restored photo keeps its stored location; only a new capture may take live GPS updates
+  const restoredEvidenceRef = useRef<boolean>(Boolean(savedEvidence?.image));
 
   // GPS / Location state
-  const [gpsLat, setGpsLat] = useState<number | null>(null);
-  const [gpsLng, setGpsLng] = useState<number | null>(null);
-  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
-  const [locationSource, setLocationSource] = useState<'live_gps' | 'map_pin' | 'unknown'>('unknown');
+  const [gpsLat, setGpsLat] = useState<number | null>(() => savedEvidence?.gpsLat ?? null);
+  const [gpsLng, setGpsLng] = useState<number | null>(() => savedEvidence?.gpsLng ?? null);
+  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(() => savedEvidence?.gpsAccuracy ?? null);
+  const [locationSource, setLocationSource] = useState<'live_gps' | 'map_pin' | 'unknown'>(() => savedEvidence?.locationSource ?? 'unknown');
   const [showMapPicker, setShowMapPicker] = useState(false);
 
   // Synchronized ref to prevent late GPS callbacks from overwriting a citizen's manual pin
-  const locationSourceRef = useRef<'live_gps' | 'map_pin' | 'unknown'>('unknown');
+  const locationSourceRef = useRef<'live_gps' | 'map_pin' | 'unknown'>(locationSource);
   useEffect(() => {
     locationSourceRef.current = locationSource;
   }, [locationSource]);
@@ -53,11 +76,27 @@ export const CaptureView: React.FC = () => {
   const latestLiveGpsRef = useRef<{ lat: number; lng: number; accuracy: number | null } | null>(null);
 
   // Optional citizen description before analysis (max 2000 chars)
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(() => {
+    try {
+      return savedEvidence?.image ? (sessionStorage.getItem('current_description') || '') : '';
+    } catch {
+      return '';
+    }
+  });
 
   // Media state (strictly photo-only)
-  const [capturedMedia, setCapturedMedia] = useState<string | null>(null);
-  const [processedResult, setProcessedResult] = useState<ProcessedImageResult | null>(null);
+  const [capturedMedia, setCapturedMedia] = useState<string | null>(() => savedEvidence?.image ?? null);
+  const [processedResult, setProcessedResult] = useState<ProcessedImageResult | null>(() =>
+    savedEvidence?.image
+      ? {
+          base64: savedEvidence.image,
+          sizeBytes: 0,
+          width: 0,
+          height: 0,
+          blob: new Blob([], { type: 'image/jpeg' }),
+        }
+      : null
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -160,7 +199,9 @@ export const CaptureView: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    startCamera();
+    if (!savedEvidence?.image) {
+      startCamera();
+    }
 
     // Geolocation watching
     let watchId: number | null = null;
@@ -178,20 +219,25 @@ export const CaptureView: React.FC = () => {
             return;
           }
 
+          // For gallery uploads or restored evidence, current device live GPS must NOT be attached as issue location
+          if (!isLiveCapturedRef.current || restoredEvidenceRef.current) {
+            return;
+          }
+
           setGpsLat(newLat);
           setGpsLng(newLng);
           setGpsAccuracy(newAccuracy);
           setLocationSource('live_gps');
         },
         () => {
-          if (locationSourceRef.current !== 'map_pin') {
+          if (locationSourceRef.current !== 'map_pin' && isLiveCapturedRef.current) {
             setLocationSource((prev) => (prev === 'map_pin' ? 'map_pin' : 'unknown'));
           }
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       );
     } else {
-      if (locationSourceRef.current !== 'map_pin') {
+      if (locationSourceRef.current !== 'map_pin' && isLiveCapturedRef.current) {
         setLocationSource((prev) => (prev === 'map_pin' ? 'map_pin' : 'unknown'));
       }
     }
@@ -222,6 +268,7 @@ export const CaptureView: React.FC = () => {
   };
 
   const handleTakePhoto = async () => {
+    restoredEvidenceRef.current = false;
     if (isCameraActive) {
       const video = videoRef.current;
       if (!video || !isVideoReady || video.videoWidth <= 0 || video.videoHeight <= 0) {
@@ -276,15 +323,37 @@ export const CaptureView: React.FC = () => {
   const handleFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    restoredEvidenceRef.current = false;
     setIsLiveCaptured(false);
+    isLiveCapturedRef.current = false;
     stopCamera();
+
+    // For gallery uploads, the photo was taken at another time/place.
+    // Disconnect current device live GPS from the issue location.
+    // Reset location coordinates and mark locationSource as unknown until explicitly confirmed via map pin.
+    setGpsLat(null);
+    setGpsLng(null);
+    setGpsAccuracy(null);
+    setLocationSource('unknown');
+    locationSourceRef.current = 'unknown';
+
     await processImageBlobOrFile(file);
   };
 
   const handleRetake = () => {
+    restoredEvidenceRef.current = false;
     setCapturedMedia(null);
     setProcessedResult(null);
     setErrorMessage(null);
+    setIsLiveCaptured(true);
+    isLiveCapturedRef.current = true;
+    // When returning to camera, restore live GPS if available and if citizen hasn't explicitly placed a map pin
+    if (locationSourceRef.current !== 'map_pin' && latestLiveGpsRef.current) {
+      setGpsLat(latestLiveGpsRef.current.lat);
+      setGpsLng(latestLiveGpsRef.current.lng);
+      setGpsAccuracy(latestLiveGpsRef.current.accuracy);
+      setLocationSource('live_gps');
+    }
     startCamera();
   };
 
@@ -354,30 +423,39 @@ export const CaptureView: React.FC = () => {
 
   const handleReturnToLiveGps = () => {
     setShowMapPicker(false);
+    if (!isLiveCapturedRef.current) {
+      return;
+    }
     if (latestLiveGpsRef.current) {
       setGpsLat(latestLiveGpsRef.current.lat);
       setGpsLng(latestLiveGpsRef.current.lng);
       setGpsAccuracy(latestLiveGpsRef.current.accuracy);
       setLocationSource('live_gps');
-    } else {
+      locationSourceRef.current = 'live_gps';
+    } else if (navigator.geolocation) {
       setLocationSource('live_gps');
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const newLat = Number(pos.coords.latitude.toFixed(6));
-            const newLng = Number(pos.coords.longitude.toFixed(6));
-            latestLiveGpsRef.current = { lat: newLat, lng: newLng, accuracy: pos.coords.accuracy };
+      locationSourceRef.current = 'live_gps';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const newLat = Number(pos.coords.latitude.toFixed(6));
+          const newLng = Number(pos.coords.longitude.toFixed(6));
+          latestLiveGpsRef.current = { lat: newLat, lng: newLng, accuracy: pos.coords.accuracy };
+          if (isLiveCapturedRef.current && locationSourceRef.current !== 'map_pin') {
             setGpsLat(newLat);
             setGpsLng(newLng);
             setGpsAccuracy(pos.coords.accuracy);
             setLocationSource('live_gps');
-          },
-          () => {
+            locationSourceRef.current = 'live_gps';
+          }
+        },
+        () => {
+          if (isLiveCapturedRef.current && locationSourceRef.current !== 'map_pin') {
             setLocationSource('unknown');
-          },
-          { enableHighAccuracy: true, timeout: 5000 }
-        );
-      }
+            locationSourceRef.current = 'unknown';
+          }
+        },
+        { enableHighAccuracy: true, timeout: 5000 }
+      );
     }
   };
 
@@ -541,6 +619,36 @@ export const CaptureView: React.FC = () => {
         </div>
       </Card>
 
+      {/* Gallery location confirmation prompt */}
+      {!isLiveCaptured && (
+        <div
+          data-testid="gallery-location-notice"
+          className="bg-[#EFF6FC] border border-[#C7E0F4] text-[#004E8C] p-3 rounded-lg text-xs space-y-2 shadow-sm"
+        >
+          <div className="flex items-center space-x-1.5 font-semibold">
+            <AlertCircle className="w-4 h-4 text-[#0078D4] shrink-0" />
+            <span>{t('capture.galleryLocationTitle')}</span>
+          </div>
+          <p className="text-[11px] leading-relaxed">
+            {locationSource === 'map_pin' && gpsLat !== null && gpsLng !== null
+              ? t('capture.galleryLocationConfirmed')
+              : t('capture.galleryLocationRequired')}
+          </p>
+          {locationSource !== 'map_pin' && !showMapPicker && (
+            <Button
+              size="sm"
+              variant="secondary"
+              data-testid="open-map-for-gallery-button"
+              onClick={() => setShowMapPicker(true)}
+              className="text-xs mt-1"
+            >
+              <Map className="w-3.5 h-3.5 mr-1" />
+              <span>{t('capture.setIssuePinOnMap')}</span>
+            </Button>
+          )}
+        </div>
+      )}
+
       {/* Location Details & Map Pin Fallback */}
       <Card className="space-y-3">
         <div className="flex items-center justify-between">
@@ -549,7 +657,7 @@ export const CaptureView: React.FC = () => {
             <span>{t('capture.gpsAccuracy')}</span>
           </div>
           <div className="flex items-center space-x-2">
-            {locationSource === 'map_pin' && (
+            {locationSource === 'map_pin' && isLiveCaptured && (
               <Button
                 variant="subtle"
                 size="sm"
@@ -586,6 +694,7 @@ export const CaptureView: React.FC = () => {
                 setGpsLat(newLat);
                 setGpsLng(newLng);
                 setLocationSource('map_pin');
+                locationSourceRef.current = 'map_pin';
                 setGpsAccuracy(null);
               }}
             />
