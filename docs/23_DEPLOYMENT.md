@@ -144,3 +144,11 @@ CivicFlow backend is 100% portable and does not rely on any Render-specific APIs
    Update `CORS_ORIGINS` in backend config and update `VITE_API_BASE_URL` in Vercel to point to your new host URL.
 5. **No Code Changes**:
    Zero application code changes required.
+
+
+## Place search and photo upload recovery
+The existing backend Geoapify key now supports explicit place search as well as reverse geocoding. Search text is sent only after Search/Enter; results are restricted to India and require citizen confirmation before assigning an issue pin. No search/geocoder result determines an authority. Separate bounded in-memory search/reverse caches share the provider rate limiter; they reset on restart and are not coordinated across instances.
+
+Photos now upload through the authenticated CivicFlow backend PUT /api/evidence/:id/upload (5MB maximum), then finalize. Browser bucket PUT CORS and presigned expiry are no longer required for this client path. Render still requires valid private S3 write/read credentials and endpoint configuration. The live failure screenshot established a partial save, not its exact provider/network cause. Owner-only evidence status/content endpoints verify stored bytes/hash before serving a preview, with private/no-store responses. Real phone verification of production storage is still required.
+
+Partial saves retain a user/photo-bound recovery pointer in sessionStorage. Retry reuses the original complaint idempotency key and evidence checkpoint. Lost initialization responses can still leave pending evidence records; no server init deduplication schema was introduced. Old reports without retained original photo/recovery context cannot be automatically repaired. No production data was modified during implementation.

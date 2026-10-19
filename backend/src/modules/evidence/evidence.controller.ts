@@ -11,14 +11,14 @@ import {
 
 const initEvidenceSchema = z.object({
   complaintId: z.string(),
-  mimeType: z.string(),
-  fileSize: z.number().max(MAX_FILE_SIZE_BYTES, `Max upload size is ${MAX_FILE_SIZE_BYTES / (1024 * 1024)}MB`),
-  clientSha256: z.string().optional(),
+  mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+  fileSize: z.number().int().positive().max(5 * 1024 * 1024),
+  clientSha256: z.string().regex(/^[a-f0-9]{64}$/i).optional(),
   locationSource: z.enum(['live_gps', 'citizen_pinned', 'fallback', 'unknown']).default('live_gps'),
   isLiveCaptured: z.boolean().default(true),
-  gpsLat: z.number().optional(),
-  gpsLng: z.number().optional(),
-  gpsAccuracy: z.number().optional(),
+  gpsLat: z.number().finite().min(-90).max(90).optional(),
+  gpsLng: z.number().finite().min(-180).max(180).optional(),
+  gpsAccuracy: z.number().finite().nonnegative().optional(),
 });
 
 export async function initEvidence(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -45,8 +45,7 @@ export async function initEvidence(req: AuthenticatedRequest, res: Response, nex
     }
 
     const fileExt = validated.mimeType.split('/')[1] || 'jpg';
-    const fileKey = `evidence/${validated.complaintId}-${Date.now()}.${fileExt}`;
-    const presigned = await storageProvider.getSignedUploadUrl(fileKey, validated.mimeType);
+    const fileKey = `evidence/${validated.complaintId}-${crypto.randomUUID()}.${fileExt}`;
 
     // Initial placeholder until completeEvidenceUpload verifies the uploaded bytes
     const serverSha256Pending = crypto.createHash('sha256').update(`pending-upload-${Date.now()}`).digest('hex');
@@ -70,11 +69,10 @@ export async function initEvidence(req: AuthenticatedRequest, res: Response, nex
 
     return res.status(201).json({
       success: true,
-      phase_status: 'PHASE_1_STUB',
+
       data: {
         evidence,
-        uploadUrl: presigned.uploadUrl,
-        expiresInSeconds: presigned.expiresInSeconds,
+        uploadUrl: `/api/evidence/${evidence.id}/upload`,
         completeUrl: `/api/evidence/${evidence.id}/complete`,
         note: 'Upload binary content to uploadUrl, then invoke completeUrl to verify magic bytes and compute authoritative server_sha256.',
       },
@@ -85,7 +83,7 @@ export async function initEvidence(req: AuthenticatedRequest, res: Response, nex
 }
 
 /**
- * Direct file upload handler for local development and testing.
+ * Authenticated binary proxy for local and private object storage providers.
  */
 export async function uploadEvidenceChunk(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
@@ -102,13 +100,19 @@ export async function uploadEvidenceChunk(req: AuthenticatedRequest, res: Respon
       return res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Unauthorized' } });
     }
 
-    const buffer = Buffer.isBuffer(req.body)
-      ? req.body
-      : typeof req.body === 'string'
-      ? Buffer.from(req.body)
-      : Buffer.from(JSON.stringify(req.body));
-
-    await storageProvider.writeBuffer(evidence.file_path, buffer);
+    const buffer = req.body;
+    if (!Buffer.isBuffer(buffer) || !buffer.length || buffer.length > 5 * 1024 * 1024) {
+      return res.status(400).json({ success: false, error: { code: 'INVALID_FILE_SIZE', message: 'Upload a photo up to 5MB' } });
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(evidence.mime_type) || !verifyMagicBytes(buffer, evidence.mime_type)) {
+      return res.status(400).json({ success: false, error: { code: 'INVALID_MAGIC_BYTES', message: 'Photo content does not match its type' } });
+    }
+    const hash = crypto.createHash('sha256').update(buffer).digest('hex');
+    if (evidence.client_sha256 && hash !== evidence.client_sha256) {
+      return res.status(400).json({ success: false, error: { code: 'EVIDENCE_HASH_MISMATCH', message: 'Photo changed; select it again' } });
+    }
+    try { await storageProvider.writeBuffer(evidence.file_path, buffer); }
+    catch { return res.status(503).json({ success: false, error: { code: 'EVIDENCE_STORAGE_UNAVAILABLE', message: 'Photo storage is unavailable; retry later' } }); }
 
     return res.json({
       success: true,
@@ -214,4 +218,31 @@ export async function completeEvidenceUpload(req: AuthenticatedRequest, res: Res
   } catch (err) {
     return next(err);
   }
+}
+
+/** A database row alone does not prove that its photo was finalized. */
+export async function getEvidenceStatus(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    const evidence = await prisma.evidence.findUnique({ where: { id: req.params.id }, include: { complaint: true } });
+    if (!evidence || evidence.complaint.user_id !== req.user!.userId) {
+      return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Evidence not found' } });
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    let bytes: Buffer;
+    try { bytes = await storageProvider.getFileBuffer(evidence.file_path); }
+    catch {
+      if (req.path.endsWith('/content')) return res.status(409).json({ success: false, error: { code: 'EVIDENCE_UNAVAILABLE', message: 'Photo unavailable' } });
+      return res.json({ success: true, data: { status: 'unavailable' } });
+    }
+    const verified = bytes.length > 0 && bytes.length <= MAX_FILE_SIZE_BYTES && verifyMagicBytes(bytes, evidence.mime_type)
+      && crypto.createHash('sha256').update(bytes).digest('hex') === evidence.server_sha256;
+    if (req.path.endsWith('/content')) {
+      if (!verified) return res.status(409).json({ success: false, error: { code: 'EVIDENCE_NOT_VERIFIED', message: 'Photo not finalized' } });
+      res.setHeader('Content-Type', evidence.mime_type);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      return res.send(bytes);
+    }
+    return res.json({ success: true, data: { status: verified ? 'verified' : 'pending',
+      ...(verified ? { contentUrl: `/api/evidence/${evidence.id}/content` } : {}) } });
+  } catch (err) { return next(err); }
 }

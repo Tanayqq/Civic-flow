@@ -164,7 +164,7 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
         complaintId,
         mimeType: 'image/jpeg',
         fileSize: 204800,
-        clientSha256: 'client_advisory_sha256_hash_here',
+        clientSha256: 'a'.repeat(64),
         locationSource: 'live_gps',
         isLiveCaptured: true,
         gpsLat: 12.9716,
@@ -174,9 +174,8 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
 
     expect(evRes.status).toBe(201);
     expect(evRes.body.success).toBe(true);
-    expect(evRes.body.phase_status).toBe('PHASE_1_STUB');
     const ev = evRes.body.data.evidence;
-    expect(ev.client_sha256).toBe('client_advisory_sha256_hash_here');
+    expect(ev.client_sha256).toBe('a'.repeat(64));
     expect(ev.server_sha256).toBeDefined();
     expect(ev.server_received_at).toBeDefined();
     expect(ev.location_source).toBe('live_gps');

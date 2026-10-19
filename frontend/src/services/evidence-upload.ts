@@ -70,22 +70,23 @@ export async function uploadComplaintEvidence(
     });
   }
   if (checkpoint!.phase === 'initialized') {
-    if (checkpoint!.expiresAt && Date.now() >= checkpoint!.expiresAt) throw failure('EVIDENCE_UPLOAD_EXPIRED');
-    const uploadUrl = checkpoint!.uploadUrl;
-    const external = /^https:\/\//i.test(uploadUrl);
-    if (!external && !uploadUrl.startsWith('/api/evidence/')) throw failure('INVALID_UPLOAD_URL');
-    // Local provider advertises a file-key URL; its authenticated endpoint uses the evidence ID.
-    const target = external ? uploadUrl : `${API_BASE}/evidence/${encodeURIComponent(checkpoint!.evidenceId)}/upload`;
+    // Authenticated proxy avoids browser bucket CORS and expired signed URLs on retry.
+    const target = `${API_BASE}/evidence/${encodeURIComponent(checkpoint!.evidenceId)}/upload`;
     const response = await fetch(target, {
       method: 'PUT',
-      credentials: external ? 'omit' : 'include',
+      credentials: 'include',
       headers: {
         'Content-Type': match[1],
-        ...(!external ? { 'X-Requested-With': 'XMLHttpRequest' } : {}),
+        'X-Requested-With': 'XMLHttpRequest',
       },
       body: new Blob([bytes.buffer as ArrayBuffer], { type: match[1] }),
     });
-    if (!response.ok) throw failure('EVIDENCE_UPLOAD_FAILED');
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      const code = payload?.error?.code;
+      throw failure(['EVIDENCE_STORAGE_UNAVAILABLE', 'INVALID_MAGIC_BYTES', 'INVALID_FILE_SIZE', 'EVIDENCE_HASH_MISMATCH'].includes(code)
+        ? code : response.status === 401 ? 'SESSION_EXPIRED' : 'EVIDENCE_UPLOAD_FAILED');
+    }
     save({ ...checkpoint!, phase: 'uploaded' });
   }
   const completed = await apiRequest(`/evidence/${encodeURIComponent(checkpoint!.evidenceId)}/complete`, { method: 'POST' });

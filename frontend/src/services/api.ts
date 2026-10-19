@@ -77,6 +77,8 @@ export const api = {
   markFiled: (id: string) => apiRequest(`/complaints/${id}/mark-filed`, { method: 'POST' }),
   addReference: (id: string, reference: string) =>
     apiRequest(`/complaints/${id}/reference`, { method: 'POST', body: JSON.stringify({ reference }) }),
+  searchPlaces: (query: string, lang = 'en', signal?: AbortSignal) =>
+    apiRequest<{ success: boolean; data: { label: string; lat: number; lng: number }[] }>(`/location/search?q=${encodeURIComponent(query)}&lang=${encodeURIComponent(lang)}`, { signal }),
   reverseGeocode: (lat: number, lng: number, lang: string = 'en') =>
     apiRequest(`/location/reverse-geocode?lat=${lat}&lng=${lng}&lang=${lang}`),
 };

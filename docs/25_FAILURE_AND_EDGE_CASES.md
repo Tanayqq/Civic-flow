@@ -128,3 +128,16 @@ For every defect and edge case:
 - **Regression Test**: `draft-save-screen.test.tsx` verifying draft saving preserves unverified state and does not mark `READY_TO_FILE`.
 - **Verification Result**: `VERIFIED_LOCAL`
 - **Unresolved Risk**: None.
+
+
+## DEF-EVID-PARTIAL-02 — partial live save (2026-10-19)
+Observed: phone screenshot shows draft created in My Reports plus generic photo-save error. Root cause of that live attempt is unconfirmed; direct bucket upload/CORS is a risk, not a proven cause.
+Fix verified locally: proxy all photo uploads through authenticated backend, return safe storage errors, distinguish partial save, reuse evidence checkpoint; owner-only inspection and resume controls.
+Edge coverage: invalid bytes, hash mismatch, storage write failure, wrong-owner status/content, pending/unavailable objects, expired legacy presigned URL no longer used by client, stale place queries, same-photo recovery, wrong-owner/mismatched-photo recovery rejection.
+Remaining: live production storage/phone test; backend initialization still lacks deduplication after a lost init response; old drafts without retained original photo/context cannot be automatically repaired. No repair-time promise or official acceptance inferred.
+
+
+## DEF-EVID-RECOVERY-03 — CodeRabbit duplicate resume (2026-10-19)
+CodeRabbit raised one major issue: recreating an idempotency key from changed review UI state after recovery could create another draft. Verified root cause included lost citizen-entered address and original AI category restoration.
+Fix: pending context retains original idempotency/checkpoint keys. Matching user/photo/content recovery fetches the original owner-authorized DRAFT by complaintId and never calls create again. Detail restores the citizen-confirmed category and address, with no fabricated model confidence. Changed content is a separate save; failed original recovery cannot silently create another complaint.
+Validation: six orchestration + ten detail + six draft screen tests pass (22 total); frontend build passes. Backend unchanged by this correction; prior full backend 159 pass. Secret scan 210 files, zero detections. No commit/push/deployment.

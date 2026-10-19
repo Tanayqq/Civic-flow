@@ -12,14 +12,14 @@ describe('uploadComplaintEvidence', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
   });
   afterEach(() => vi.unstubAllGlobals());
-  it('uploads processed photo with provenance, omits credentials for storage, then finalizes', async () => {
+  it('uploads processed photo with provenance, uses authenticated proxy, then finalizes', async () => {
     vi.mocked(apiRequest).mockResolvedValueOnce(init()).mockResolvedValueOnce(finalized);
     const phases: string[] = [];
     await uploadComplaintEvidence('c1', photo, { onCheckpoint: (value) => phases.push(value.phase) });
     expect(JSON.parse(vi.mocked(apiRequest).mock.calls[0][1]!.body as string)).toMatchObject({ complaintId: 'c1', fileSize: 4, locationSource: 'citizen_pinned', gpsLat: 13.3, isLiveCaptured: false });
     const [url, options] = vi.mocked(fetch).mock.calls[0];
-    expect(url).toBe('https://storage.test/signed');
-    expect(options).toMatchObject({ method: 'PUT', credentials: 'omit' });
+    expect(url).toBe('https://backend.test/api/evidence/e1/upload');
+    expect(options).toMatchObject({ method: 'PUT', credentials: 'include' });
     expect((options!.body as Blob).size).toBe(4);
     const uploaded = await new Promise<ArrayBuffer>((resolve, reject) => {
       const reader = new FileReader();
@@ -49,7 +49,7 @@ describe('uploadComplaintEvidence', () => {
   it('keeps initialized checkpoint after upload fails and retries the same evidence', async () => {
     let checkpoint: EvidenceUploadCheckpoint | undefined;
     vi.mocked(apiRequest).mockResolvedValueOnce(init());
-    vi.mocked(fetch).mockResolvedValueOnce({ ok: false } as Response);
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: false, json: async () => ({}) } as Response);
     await expect(uploadComplaintEvidence('c1', photo, { onCheckpoint: (value) => { checkpoint = value; } })).rejects.toMatchObject({ code: 'EVIDENCE_UPLOAD_FAILED' });
     expect(checkpoint?.phase).toBe('initialized');
     expect(apiRequest).toHaveBeenCalledTimes(1);
@@ -71,13 +71,10 @@ describe('uploadComplaintEvidence', () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(apiRequest).not.toHaveBeenCalled();
   });
-  it('fails expired upload retry explicitly without creating another pending record', async () => {
-    let checkpoint: EvidenceUploadCheckpoint | undefined;
-    vi.mocked(apiRequest).mockResolvedValueOnce({ ...init(), data: { ...init().data, expiresInSeconds: 0 } });
-    await expect(uploadComplaintEvidence('c1', photo, { onCheckpoint: (value) => { checkpoint = value; } })).rejects.toMatchObject({ code: 'EVIDENCE_UPLOAD_EXPIRED' });
-    await expect(uploadComplaintEvidence('c1', photo, { checkpoint })).rejects.toMatchObject({ code: 'EVIDENCE_UPLOAD_EXPIRED' });
-    expect(apiRequest).toHaveBeenCalledTimes(1);
-    expect(fetch).not.toHaveBeenCalled();
+  it('recovers expired legacy URLs through the same backend evidence record', async () => {
+    vi.mocked(apiRequest).mockResolvedValueOnce({ ...init(), data: { ...init().data, expiresInSeconds: 0 } }).mockResolvedValueOnce(finalized);
+    await uploadComplaintEvidence('c1', photo);
+    expect(fetch).toHaveBeenCalledWith('https://backend.test/api/evidence/e1/upload', expect.objectContaining({ credentials: 'include' }));
   });
   it('does not upload twice when the completed checkpoint is reused', async () => {
     let checkpoint: EvidenceUploadCheckpoint | undefined;

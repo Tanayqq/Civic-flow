@@ -1,11 +1,56 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Shield, Clock, Hash, CheckCircle2, User, AlertCircle, ArrowLeft } from 'lucide-react';
+import { Shield, Clock, Hash, User, AlertCircle, ArrowLeft } from 'lucide-react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
-import { api } from '../../services/api';
+import { api, API_BASE, apiRequest } from '../../services/api';
+
+const SavedPhoto: React.FC<{ evidenceId: string }> = ({ evidenceId }) => {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState('loading');
+  const [image, setImage] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl = '';
+    setStatus('loading');
+    setImage('');
+    const load = async () => {
+      try {
+        const response = await apiRequest(`/evidence/${encodeURIComponent(evidenceId)}/status`, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        const state = response.data?.status;
+        if (state !== 'verified') {
+          setStatus(state === 'pending' ? 'pending' : 'unavailable');
+          return;
+        }
+        const photo = await fetch(`${API_BASE}/evidence/${encodeURIComponent(evidenceId)}/content`, {
+          credentials: 'include', signal: controller.signal,
+        });
+        if (!photo.ok || !/^image\/(jpeg|png|webp)(;|$)/i.test(photo.headers.get('content-type') || '')) throw new Error();
+        const blob = await photo.blob();
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        setImage(objectUrl);
+        setStatus('verified');
+      } catch {
+        if (!controller.signal.aborted) setStatus('error');
+      }
+    };
+    void load();
+    return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [evidenceId, attempt]);
+  return <div className="space-y-2">
+    <p role="status" className="text-xs text-[#616161]">{t(status === 'verified' ? 'detail.evidenceVerified' :
+      status === 'pending' ? 'detail.evidencePending' : status === 'loading' ? 'common.loading' :
+      status === 'error' ? 'detail.evidenceLoadError' : 'detail.evidenceMissing')}</p>
+    {image && <img src={image} alt={t('detail.photoAlt')} className="max-h-72 rounded object-contain" />}
+    {(status === 'pending' || status === 'unavailable') && <p className="text-xs text-[#616161]">{t('detail.evidenceHelp')}</p>}
+    {status === 'error' && <Button size="sm" onClick={() => setAttempt(value => value + 1)}>{t('detail.reloadPhoto')}</Button>}
+  </div>;
+};
 
 export interface ComplaintDetailViewProps {
   initialComplaint?: any;
@@ -13,11 +58,50 @@ export interface ComplaintDetailViewProps {
 
 export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initialComplaint }) => {
   const { id } = useParams<{ id: string }>();
-  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
 
   const [complaint, setComplaint] = useState<any>(initialComplaint || null);
   const [reference, setReference] = useState(initialComplaint?.official_reference || '');
   const [savingRef, setSavingRef] = useState(false);
+  const [referenceError, setReferenceError] = useState(false);
+  const [canResume, setCanResume] = useState(false);
+  const filedByCitizen = complaint?.status === 'FILED_BY_CITIZEN' || complaint?.status === 'OFFICIAL_REFERENCE_RECORDED' ||
+    complaint?.status_history?.some((item: any) => item.status === 'FILED_BY_CITIZEN');
+
+  const getRecovery = async () => {
+    const pending = JSON.parse(sessionStorage.getItem('pending_draft') || 'null');
+    const photo = JSON.parse(sessionStorage.getItem('current_evidence') || 'null');
+    if (!complaint?.id || pending?.complaintId !== complaint.id || !photo?.image || !pending.photoHash) return null;
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(photo.image));
+    const photoHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    if (photoHash !== pending.photoHash) return null;
+    const identity = await api.getMe();
+    return identity.data?.user?.id === pending.userId ? { pending, photo } : null;
+  };
+
+  useEffect(() => {
+    let active = true;
+    setCanResume(false);
+    getRecovery().then(recovery => { if (active) setCanResume(!!recovery); }).catch(() => {});
+    return () => { active = false; };
+  }, [complaint?.id]);
+
+  const resumeDraft = async (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    try {
+      const recovery = await getRecovery();
+      if (!recovery) { setCanResume(false); return; }
+      const { pending, photo } = recovery;
+      sessionStorage.setItem('current_evidence', JSON.stringify({ ...photo, ...pending.evidenceMetadata }));
+      sessionStorage.setItem('current_description', pending.payload?.description || '');
+      // Restore the citizen's persisted choice, not an earlier AI suggestion.
+      const category = complaint.category?.code || pending.payload?.categoryId;
+      sessionStorage.setItem('current_analysis', JSON.stringify({classification:{category, source:'fallback'}}));
+      sessionStorage.setItem('current_draft_address', pending.payload?.locationAddress || '');
+      navigate('/review');
+    } catch { setCanResume(false); }
+  };
 
   useEffect(() => {
     if (id && !initialComplaint) {
@@ -35,14 +119,15 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
   }, [id, initialComplaint]);
 
   const handleSaveReference = async () => {
-    if (!id || !reference.trim()) return;
+    if (!id || !reference.trim() || !filedByCitizen) return;
     setSavingRef(true);
+    setReferenceError(false);
     try {
       await api.addReference(id, reference.trim());
       const res = await api.getComplaint(id);
       if (res.data?.complaint) setComplaint(res.data.complaint);
-    } catch (err: any) {
-      alert(err.message || 'Error saving reference');
+    } catch {
+      setReferenceError(true);
     } finally {
       setSavingRef(false);
     }
@@ -57,8 +142,8 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
         </Link>
         <Card className="text-center py-10 space-y-2">
           <AlertCircle className="w-8 h-8 text-[#616161] mx-auto" />
-          <h2 className="text-sm font-semibold text-[#242424]">Report Not Found</h2>
-          <p className="text-xs text-[#616161]">The requested complaint record could not be loaded.</p>
+          <h2 className="text-sm font-semibold text-[#242424]">{t('detail.notFound')}</h2>
+          <p className="text-xs text-[#616161]">{t('detail.loadError')}</p>
         </Card>
       </div>
     );
@@ -80,21 +165,29 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
             </span>
           </div>
           <h1 className="text-xl font-bold text-[#242424] mt-1">
-            {complaint.category?.name_en || 'Civic Grievance'}
+            {(i18n.language.startsWith('kn') ? complaint.category?.name_kn : complaint.category?.name_en) || complaint.category?.name_en || t('detail.grievance')}
           </h1>
-          <p className="text-xs text-[#616161]">{complaint.location_address || 'Location unknown'}</p>
+          <p className="text-xs text-[#616161]">{complaint.location_address || t('detail.unknownLocation')}</p>
         </div>
         <Badge status={complaint.status} />
       </div>
 
+      <Card className="space-y-3">
+        <h2 className="font-semibold text-sm">{t('detail.evidenceTitle')}</h2>
+        {complaint.evidence?.length ? complaint.evidence.map((item: any) => <SavedPhoto key={item.id} evidenceId={item.id} />) :
+          <p className="text-xs text-[#616161]">{t('detail.evidenceMissing')}</p>}
+        {!complaint.evidence?.length && <p className="text-xs text-[#616161]">{t('detail.evidenceHelp')}</p>}
+        {canResume && <Link to="/review" onClick={resumeDraft} className="inline-flex text-sm text-[#0078D4] underline">{t('detail.resumeDraft')}</Link>}
+      </Card>
+
       {/* Official Grievance Reference Input */}
-      <Card className="border-l-4 border-l-[#0078D4]">
+      {filedByCitizen && <Card className="border-l-4 border-l-[#0078D4]">
         <label className="block text-xs font-semibold text-[#242424] mb-1.5 flex items-center">
           <Hash className="w-4 h-4 text-[#0078D4] mr-1" />
           <span>{t('detail.officialRef')}</span>
         </label>
         <p className="text-xs text-[#616161] mb-3">
-          Enter the ticket or grievance ID assigned when you filed this report in Sahaaya 2.0 or with the BBMP/GBA helpline.
+          {t('detail.referenceHelp')}
         </p>
         <div className="flex items-center space-x-2">
           <input
@@ -102,13 +195,15 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
             value={reference}
             onChange={(e) => setReference(e.target.value)}
             placeholder={t('detail.enterRef')}
-            className="flex-1 text-sm p-2 rounded border border-[#E0E0E0] focus:ring-2 focus:ring-[#0078D4]"
+            aria-label={t('detail.officialRef')}
+            className="flex-1 min-w-0 text-sm p-2 rounded border border-[#E0E0E0] focus:ring-2 focus:ring-[#0078D4]"
           />
           <Button size="sm" onClick={handleSaveReference} disabled={savingRef || !reference.trim()}>
             {savingRef ? t('common.loading') : t('detail.saveRef')}
           </Button>
         </div>
-      </Card>
+        {referenceError && <p role="alert" className="text-xs text-[#A4262C] mt-2">{t('detail.referenceError')}</p>}
+      </Card>}
 
       {/* Honest Timeline (Non-negotiable rule) */}
       <Card className="space-y-4">
@@ -143,14 +238,6 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
         </div>
       </Card>
 
-      {/* SLA / Citizen Charter Guidance */}
-      <Card className="bg-[#F8F9FA] border border-[#E0E0E0] text-xs text-[#616161] flex items-start space-x-3">
-        <AlertCircle className="w-4 h-4 text-[#0078D4] shrink-0 mt-0.5" />
-        <div>
-          <div className="font-semibold text-[#242424]">{t('detail.reminderTitle')}</div>
-          <div>{t('detail.reminderDesc')}</div>
-        </div>
-      </Card>
     </div>
   );
 };

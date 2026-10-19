@@ -21,9 +21,22 @@ const reverseGeocodeQuerySchema = z.object({
   lang: z.enum(['en', 'kn']).optional().default('en'),
 });
 
+const placeSearchQuerySchema = z.object({
+  q: z.string().trim().min(3).max(200).refine((text) => !/[\u0000-\u001f\u007f]/.test(text), 'Invalid search text'),
+  lang: z.enum(['en', 'kn']).optional().default('en'),
+});
+
+export async function searchPlacesController(req: Request, res: Response, next: NextFunction) {
+  return handleLocationRequest(req, res, next, true);
+}
+
 export async function reverseGeocodeController(req: Request, res: Response, next: NextFunction) {
+  return handleLocationRequest(req, res, next, false);
+}
+
+async function handleLocationRequest(req: Request, res: Response, next: NextFunction, search: boolean) {
   try {
-    const parseResult = reverseGeocodeQuerySchema.safeParse(req.query);
+    const parseResult = search ? placeSearchQuerySchema.safeParse(req.query) : reverseGeocodeQuerySchema.safeParse(req.query);
     if (!parseResult.success) {
       return res.status(400).json({
         success: false,
@@ -34,9 +47,15 @@ export async function reverseGeocodeController(req: Request, res: Response, next
       });
     }
 
-    const { lat, lng, lang } = parseResult.data;
     const provider = getLocationProvider();
-    const result = await provider.reverseGeocode(lat, lng, lang);
+    let result;
+    if ('q' in parseResult.data) {
+      if (!provider.searchPlaces) return res.status(503).json({ success: false, error: { code: 'GEOCODING_DISABLED', message: 'Place search is unavailable' } });
+      result = await provider.searchPlaces(parseResult.data.q, parseResult.data.lang);
+    } else {
+      const { lat, lng, lang } = parseResult.data;
+      result = await provider.reverseGeocode(lat, lng, lang);
+    }
 
     return res.status(200).json({
       success: true,

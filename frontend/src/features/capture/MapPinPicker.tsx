@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
+import { PlaceSearch } from './PlaceSearch';
 import 'leaflet/dist/leaflet.css';
 
 // Fix default Leaflet icon paths in bundler environments
@@ -88,6 +89,11 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
   }, []);
 
   useEffect(() => {
+    if (effectiveLat === null || effectiveLng === null) {
+      markerRef.current?.remove();
+      markerRef.current = null;
+      return;
+    }
     if (effectiveLat !== null && effectiveLng !== null && mapRef.current) {
       if (!markerRef.current) {
         const marker = L.marker([effectiveLat, effectiveLng], { draggable: true }).addTo(mapRef.current);
@@ -109,6 +115,8 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
 
   return (
     <div className="space-y-2">
+      <PlaceSearch lat={effectiveLat} lng={effectiveLng} onConfirm={onChange}
+        onPreview={(latitude, longitude) => mapRef.current?.setView([latitude, longitude], 17)} />
       <div
         ref={mapContainerRef}
         data-testid="map-pin-container"

@@ -113,6 +113,39 @@ describe('Evidence Verification & Authoritative Hashing (POST /api/evidence/:id/
     const dbEvidence = await prisma.evidence.findUnique({ where: { id: evidenceId } });
     expect(dbEvidence).not.toBeNull();
     expect(dbEvidence!.server_sha256).toBe(completeRes.body.data.server_sha256);
+    const status = await request(app).get(`/api/evidence/${evidenceId}/status`).set('Cookie', authCookie);
+    expect(status.body.data.status).toBe('verified');
+    const content = await request(app).get(`/api/evidence/${evidenceId}/content`).set('Cookie', authCookie);
+    expect(content.status).toBe(200);
+    expect(Buffer.compare(content.body, validJpegBuffer)).toBe(0);
+    expect((await request(app).get(`/api/evidence/${evidenceId}/content`)).status).toBe(401);
+  });
+
+  it('distinguishes pending bytes and unavailable storage from verified evidence', async () => {
+    const initialized = await request(app).post('/api/evidence/init').set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest').send({ complaintId: testComplaintId, mimeType: 'image/jpeg', fileSize: 4 });
+    const id = initialized.body.data.evidence.id;
+    expect(initialized.body.data.uploadUrl).toBe(`/api/evidence/${id}/upload`);
+    const unavailable = await request(app).get(`/api/evidence/${id}/status`).set('Cookie', authCookie);
+    expect(unavailable.body.data.status).toBe('unavailable');
+    await request(app).put(`/api/evidence/${id}/upload`).set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest').set('Content-Type', 'image/jpeg').send(Buffer.from([255,216,255,0]));
+    const pending = await request(app).get(`/api/evidence/${id}/status`).set('Cookie', authCookie);
+    expect(pending.body.data).toEqual({ status: 'pending' });
+    const preview = await request(app).get(`/api/evidence/${id}/content`).set('Cookie', authCookie);
+    expect(preview.status).toBe(409);
+  });
+
+  it('rejects oversized init and binary content different from the declared photo hash', async () => {
+    const oversized = await request(app).post('/api/evidence/init').set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest').send({ complaintId: testComplaintId, mimeType: 'image/jpeg', fileSize: 5 * 1024 * 1024 + 1 });
+    expect(oversized.status).toBe(400);
+    const initialized = await request(app).post('/api/evidence/init').set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest').send({ complaintId: testComplaintId, mimeType: 'image/jpeg', fileSize: 4, clientSha256: 'a'.repeat(64) });
+    const upload = await request(app).put(`/api/evidence/${initialized.body.data.evidence.id}/upload`).set('Cookie', authCookie)
+      .set('X-Requested-With', 'XMLHttpRequest').set('Content-Type', 'image/jpeg').send(Buffer.from([255,216,255,0]));
+    expect(upload.status).toBe(400);
+    expect(upload.body.error.code).toBe('EVIDENCE_HASH_MISMATCH');
   });
 
   it('rejects fake image: detects magic bytes mismatch, deletes object from storage, and rejects (400)', async () => {
@@ -143,7 +176,9 @@ describe('Evidence Verification & Authoritative Hashing (POST /api/evidence/:id/
       .set('Content-Type', 'image/jpeg')
       .send(fakeBuffer);
 
-    expect(uploadRes.status).toBe(200);
+    expect(uploadRes.status).toBe(400);
+    expect(uploadRes.body.error.code).toBe('INVALID_MAGIC_BYTES');
+    await storageProvider.writeBuffer(filePath, fakeBuffer);
 
     // 3. Complete evidence upload -> must detect spoofed file and reject
     const completeRes = await request(app)

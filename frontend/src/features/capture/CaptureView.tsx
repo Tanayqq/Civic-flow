@@ -654,7 +654,7 @@ export const CaptureView: React.FC = () => {
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2 text-xs font-semibold text-[#242424]">
             <MapPin className="w-4 h-4 text-[#0078D4]" />
-            <span>{t('capture.gpsAccuracy')}</span>
+            <span>{t('capture.issueLocation')}</span>
           </div>
           <div className="flex items-center space-x-2">
             {locationSource === 'map_pin' && isLiveCaptured && (

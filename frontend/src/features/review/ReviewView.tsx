@@ -117,12 +117,17 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
   const [loading, setLoading] = useState(false);
   const [savedDraftId, setSavedDraftId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [partialPhotoSave, setPartialPhotoSave] = useState(false);
   const savingRef = useRef(false);
 
   // Suggested Address & Citizen Edit States (Reverse Geocoding)
-  const [addressText, setAddressText] = useState<string>('');
+  const [addressText, setAddressText] = useState<string>(() => {
+    const address = sessionStorage.getItem('current_draft_address') || '';
+    sessionStorage.removeItem('current_draft_address');
+    return address;
+  });
   const [hasCitizenEdited, setHasCitizenEdited] = useState<boolean>(false);
-  const hasCitizenEditedRef = useRef<boolean>(false);
+  const hasCitizenEditedRef = useRef<boolean>(Boolean(addressText));
   const editVersionRef = useRef<number>(0);
   const [suggestedAddress, setSuggestedAddress] = useState<string | null>(null);
   const [loadingAddress, setLoadingAddress] = useState<boolean>(false);
@@ -279,6 +284,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
       return;
     }
     savingRef.current = true;
+    setPartialPhotoSave(false);
     setSaveError(null);
     setSavedDraftId(null);
     setLoading(true);
@@ -317,7 +323,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
         setSaveError(t('review.handoffPreparationFailed'));
       }
     } catch (err: any) {
-      setSaveError(t('review.saveDraftFailed'));
+      setPartialPhotoSave(Boolean(err?.complaintId));
+      setSaveError(t(err?.complaintId ? (err?.code === 'EVIDENCE_STORAGE_UNAVAILABLE' ? 'review.photoStorageUnavailable' : 'review.photoSaveIncomplete') : 'review.saveDraftFailed'));
     } finally {
       savingRef.current = false;
       setLoading(false);
@@ -327,6 +334,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
   useEffect(() => {
     setSavedDraftId(null);
     setSaveError(null);
+    setPartialPhotoSave(false);
   }, [categoryCode, description, locationLat, locationLng, addressText]);
 
   const isFallbackOrNull = !analysisResult?.category || analysisResult?.source === 'fallback';
@@ -539,7 +547,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
                   : t('review.locationSourceUnknown')}
               </span>
               <span className="font-medium text-[#242424]" data-testid="ward-source-label">
-                {authorityInfo?.ward?.ward_source || 'unknown'}
+                {authorityInfo?.ward?.ward_source === 'official_polygon' ? t('review.wardFromBoundary') : t('review.wardNotVerified')}
               </span>
             </div>
             {!isLocationConfirmed && (
@@ -705,7 +713,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
           variant="outline"
           onClick={() => handlePreparePackage(true)}
           disabled={loading || loadingAuthority || !hasCategory || !isLocationConfirmed}
-        >{t('review.saveDraft')}</Button>
+        >{t(partialPhotoSave ? 'review.retryPhotoSave' : 'review.saveDraft')}</Button>
         <Button
           data-testid="prepare-package-button"
           onClick={() => handlePreparePackage()}

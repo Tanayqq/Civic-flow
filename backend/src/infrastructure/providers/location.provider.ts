@@ -8,7 +8,14 @@ export interface GeocodeResult {
   attribution?: string;
 }
 
+export interface PlaceSearchResult {
+  label: string;
+  lat: number;
+  lng: number;
+}
+
 export interface LocationProvider {
+  searchPlaces?(query: string, lang?: string): Promise<PlaceSearchResult[]>;
   reverseGeocode(lat: number, lng: number, lang?: string): Promise<GeocodeResult>;
 }
 
@@ -49,6 +56,8 @@ export class GeocodingTimeoutError extends Error {
 }
 
 export class DisabledLocationProvider implements LocationProvider {
+  async searchPlaces(): Promise<PlaceSearchResult[]> { throw new GeocodingDisabledError(); }
+
   async reverseGeocode(_lat: number, _lng: number, _lang?: string): Promise<GeocodeResult> {
     throw new GeocodingDisabledError();
   }
@@ -128,6 +137,98 @@ export class GeoapifyLocationProvider implements LocationProvider {
       return cached.result;
     }
 
+    const url = new URL(this.baseUrl);
+    url.searchParams.set('lat', String(lat));
+    url.searchParams.set('lon', String(lng));
+    url.searchParams.set('lang', safeLang);
+    url.searchParams.set('limit', '1');
+    const data = await this.requestJson(url);
+
+    // 7. Handle malformed field types safely
+    const safeString = (val: unknown): string | null => {
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        return trimmed.length > 0 ? trimmed : null;
+      }
+      return null;
+    };
+
+    const features = Array.isArray(data?.features) ? data.features : [];
+    if (features.length === 0) {
+      const emptyResult: GeocodeResult = {
+        formattedAddress: null,
+        attribution: 'Powered by Geoapify | © OpenStreetMap contributors',
+      };
+      this.setCache(cacheKey, emptyResult);
+      return emptyResult;
+    }
+
+    const firstFeature = (typeof features[0] === 'object' && features[0] !== null) ? features[0] : null;
+    const props = (typeof firstFeature?.properties === 'object' && firstFeature?.properties !== null)
+      ? firstFeature.properties
+      : {};
+
+    let formattedAddress: string | null = safeString(props.formatted);
+    if (!formattedAddress) {
+      const line1 = safeString(props.address_line1);
+      const line2 = safeString(props.address_line2);
+      const lines = [line1, line2].filter((l): l is string => Boolean(l));
+      if (lines.length > 0) {
+        formattedAddress = lines.join(', ');
+      }
+    }
+
+    const suburb = safeString(props.suburb) || safeString(props.district) || safeString(props.subdistrict) || undefined;
+    const city = safeString(props.city) || safeString(props.town) || safeString(props.county) || undefined;
+    const postcode = safeString(props.postcode) || undefined;
+
+    const result: GeocodeResult = {
+      formattedAddress,
+      suburb,
+      city,
+      postcode,
+      attribution: 'Powered by Geoapify | © OpenStreetMap contributors',
+    };
+
+    this.setCache(cacheKey, result);
+    return result;
+  }
+
+  private readonly searchCache = new Map<string, { result: PlaceSearchResult[]; timestamp: number }>();
+
+  async searchPlaces(query: string, lang = 'en'): Promise<PlaceSearchResult[]> {
+    const text = query.trim();
+    if (text.length < 3 || text.length > 200 || /[\u0000-\u001f\u007f]/.test(text)) {
+      throw new GeocodingServiceError('Invalid place search');
+    }
+    const safeLang = lang === 'kn' ? 'kn' : 'en';
+    const key = `${text.toLowerCase()}:${safeLang}`;
+    const cached = this.searchCache.get(key);
+    if (cached && Date.now() - cached.timestamp < this.cacheTtlMs) return cached.result;
+    const url = new URL('https://api.geoapify.com/v1/geocode/search');
+    url.searchParams.set('text', text);
+    url.searchParams.set('lang', safeLang);
+    url.searchParams.set('limit', '5');
+    url.searchParams.set('filter', 'countrycode:in');
+    const data = await this.requestJson(url);
+    const features = Array.isArray(data?.features) ? data.features : [];
+    const result: PlaceSearchResult[] = [];
+    for (const feature of features.slice(0, 5)) {
+      const props = feature?.properties;
+      if (typeof props?.formatted !== 'string' || !props.formatted.trim() || props.formatted.length > 1000) continue;
+      if (props.country_code !== 'in') continue;
+      const lat = props.lat, lng = props.lon;
+      if (typeof lat !== 'number' || !Number.isFinite(lat) || Math.abs(lat) > 90 ||
+          typeof lng !== 'number' || !Number.isFinite(lng) || Math.abs(lng) > 180) continue;
+      result.push({ label: props.formatted.trim(), lat, lng });
+    }
+    if (this.searchCache.size >= this.maxCacheEntries) this.searchCache.delete(this.searchCache.keys().next().value!);
+    this.searchCache.set(key, { result, timestamp: Date.now() });
+    return result;
+  }
+
+  private async requestJson(url: URL): Promise<any> {
+    const now = Date.now();
     // 2. Free-tier in-memory rate limiting check (max 5 requests per second)
     this.requestTimestamps = this.requestTimestamps.filter((t) => now - t < 1000);
     if (this.requestTimestamps.length >= this.maxRequestsPerSecond) {
@@ -137,13 +238,6 @@ export class GeoapifyLocationProvider implements LocationProvider {
     }
     this.requestTimestamps.push(now);
 
-    // 3. Prepare outbound request
-    // IMPORTANT: Send NO citizen identity, description, photo, cookies, or auth token to Geoapify
-    const url = new URL(this.baseUrl);
-    url.searchParams.set('lat', lat.toString());
-    url.searchParams.set('lon', lng.toString());
-    url.searchParams.set('lang', safeLang);
-    url.searchParams.set('limit', '1');
     url.searchParams.set('apiKey', this.apiKey);
 
     const controller = new AbortController();
@@ -273,54 +367,7 @@ export class GeoapifyLocationProvider implements LocationProvider {
         throw new GeocodingServiceError('Invalid JSON response from geocoding provider');
       }
 
-      // 7. Handle malformed field types safely
-      const safeString = (val: unknown): string | null => {
-        if (typeof val === 'string') {
-          const trimmed = val.trim();
-          return trimmed.length > 0 ? trimmed : null;
-        }
-        return null;
-      };
-
-      const features = Array.isArray(data?.features) ? data.features : [];
-      if (features.length === 0) {
-        const emptyResult: GeocodeResult = {
-          formattedAddress: null,
-          attribution: 'Powered by Geoapify | © OpenStreetMap contributors',
-        };
-        this.setCache(cacheKey, emptyResult);
-        return emptyResult;
-      }
-
-      const firstFeature = (typeof features[0] === 'object' && features[0] !== null) ? features[0] : null;
-      const props = (typeof firstFeature?.properties === 'object' && firstFeature?.properties !== null)
-        ? firstFeature.properties
-        : {};
-
-      let formattedAddress: string | null = safeString(props.formatted);
-      if (!formattedAddress) {
-        const line1 = safeString(props.address_line1);
-        const line2 = safeString(props.address_line2);
-        const lines = [line1, line2].filter((l): l is string => Boolean(l));
-        if (lines.length > 0) {
-          formattedAddress = lines.join(', ');
-        }
-      }
-
-      const suburb = safeString(props.suburb) || safeString(props.district) || safeString(props.subdistrict) || undefined;
-      const city = safeString(props.city) || safeString(props.town) || safeString(props.county) || undefined;
-      const postcode = safeString(props.postcode) || undefined;
-
-      const result: GeocodeResult = {
-        formattedAddress,
-        suburb,
-        city,
-        postcode,
-        attribution: 'Powered by Geoapify | © OpenStreetMap contributors',
-      };
-
-      this.setCache(cacheKey, result);
-      return result;
+      return data;
     } finally {
       clearTimeout(timeoutId);
     }
@@ -338,6 +385,7 @@ export class GeoapifyLocationProvider implements LocationProvider {
 
   clearCacheForTesting() {
     this.cache.clear();
+    this.searchCache.clear();
     this.requestTimestamps = [];
   }
 }

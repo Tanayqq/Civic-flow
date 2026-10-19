@@ -60,4 +60,20 @@ describe('Save draft with unavailable verified authority data', () => {
   expect(screen.getByRole('alert')).not.toHaveTextContent('Could not finish saving');
  });
 
+ it('reports partial persistence honestly when the draft exists but photo storage fails', async () => {
+  vi.mocked(saveComplaintDraft).mockRejectedValue(Object.assign(new Error('private storage details'), {complaintId:'partial-draft',code:'EVIDENCE_STORAGE_UNAVAILABLE'}));
+  render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);
+  await waitFor(()=>expect(screen.getByTestId('save-draft-button')).not.toBeDisabled());
+  fireEvent.click(screen.getByTestId('save-draft-button'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Draft saved; photo storage is unavailable');
+  expect(screen.getByRole('alert')).not.toHaveTextContent('private storage details');
+  expect(screen.queryByTestId('saved-draft-notice')).not.toBeInTheDocument();
+ });
+
+ it('keeps the restored citizen address instead of clearing it during initial lookup setup', async () => {
+  sessionStorage.setItem('current_draft_address','Original citizen landmark');
+  render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);
+  await waitFor(()=>expect(screen.getByTestId('citizen-address-input')).toHaveValue('Original citizen landmark'));
+ });
+
 });

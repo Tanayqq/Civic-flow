@@ -318,11 +318,23 @@ export class S3StorageProvider implements StorageProvider {
     });
 
     const response = await this.s3Client.send(command);
-    const byteArray = await (response.Body as any)?.transformToByteArray();
-    if (!byteArray) {
-      throw new Error(`Failed to read object stream for key ${fileKey}`);
+    const body = response.Body;
+    if (!body || typeof (body as any)[Symbol.asyncIterator] !== 'function' || (response.ContentLength ?? 0) > MAX_FILE_SIZE_BYTES) {
+      (body as any)?.destroy?.();
+      throw new Error('Evidence object is unavailable or oversized');
     }
-    return Buffer.from(byteArray);
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of body as AsyncIterable<Uint8Array>) {
+      const bytes = Buffer.from(chunk);
+      size += bytes.length;
+      if (size > MAX_FILE_SIZE_BYTES) {
+        (body as any).destroy?.();
+        throw new Error('Evidence object is oversized');
+      }
+      chunks.push(bytes);
+    }
+    return Buffer.concat(chunks, size);
   }
 
   async writeBuffer(fileKey: string, buffer: Buffer): Promise<void> {

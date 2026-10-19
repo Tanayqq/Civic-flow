@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authMiddleware } from '../../middleware/auth.middleware';
 import { geocodingRateLimiter } from '../../middleware/rate-limit.middleware';
-import { reverseGeocodeController } from './location.controller';
+import { reverseGeocodeController, searchPlacesController } from './location.controller';
 
 export const locationRouter = Router();
 
@@ -12,3 +12,5 @@ locationRouter.get(
   geocodingRateLimiter as any,
   reverseGeocodeController as any
 );
+
+locationRouter.get('/search', authMiddleware as any, geocodingRateLimiter as any, searchPlacesController as any);

@@ -78,3 +78,12 @@ These items remain explicitly unverified until external confirmation or human va
 3. **Native-Speaker Kannada Review**: Kannada strings are currently machine/developer-translated and require formal review by a native Kannada speaker.
 4. **Verified Government Jurisdiction Boundaries**: Official Ward and Service Area GIS polygons from BBMP/GBA/Survey of India require formal validation before marking `VERIFIED`.
 5. **Official Grievance Portal API Integration**: No scraping or reverse engineering allowed; direct submission requires formal MoU or published API credentials. Assisted filing (`READY_TO_FILE` / `FILED_BY_CITIZEN`) is the only approved mode.
+
+
+## 2026-10-19 — place search and partial-photo-save batch
+- REQ-SEARCH-01 VERIFIED_LOCAL: explicit Search/Enter, India results, preview then confirm before pin update. PlaceSearch and backend place-search tests cover no typing requests, stale query/language/location and errors. Live provider/phone QA still required.
+- REQ-EVID-RECOVERY-01 VERIFIED_LOCAL: same-origin authenticated binary proxy, 5MB/magic/hash guards, checkpoint retry, partial-save messages. Actual production storage configuration remains unverified.
+- REQ-EVID-PREVIEW-01 VERIFIED_LOCAL: owner-only status/content verifies stored hash and serves private/no-store photo preview. Unknown/unavailable objects never display as verified.
+- REQ-DETAIL-TRUTH-01 VERIFIED_LOCAL: no fabricated SLA; draft cannot enter official reference; separate location source and ward-verification labels.
+- REQ-EVID-RESUME-01 VERIFIED_LOCAL: original owner and photo hash required to restore pending draft context. No original photo/context means no automatic repair. Lost init responses remain a known pending-row limitation.
+Verification: 159 backend tests / 112 frontend tests; both builds and secret scan pass. No dependencies, schema change, production writes, commits or deployment. Existing untracked category migration preserved.

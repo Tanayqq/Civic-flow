@@ -55,7 +55,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
     );
 
     expect(screen.getByText(/Captured in-app/i)).toBeInTheDocument();
-    expect(screen.getByText(/Accuracy/i)).toBeInTheDocument();
+    expect(screen.getByText(/Issue location/i)).toBeInTheDocument();
   });
 
   it('renders ReviewView with AI suggestion card and citizen confirmation', () => {
@@ -567,7 +567,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
       expect(screen.queryByText(/Ward 111/i)).not.toBeInTheDocument();
 
       // Ward source is unknown, not citizen_selected
-      expect(screen.getByTestId('ward-source-label')).toHaveTextContent('unknown');
+      expect(screen.getByTestId('ward-source-label')).toHaveTextContent('Ward: not verified');
     });
 
     it('distinguishes AI model results, fallback results, and failed analysis without presenting fallback score as model confidence', () => {

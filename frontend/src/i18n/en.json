@@ -56,7 +56,8 @@
     "galleryLocationRequired": "Photos uploaded from your device gallery were taken in the past and may not match your current device location. Please confirm where the issue occurred on the map.",
     "galleryLocationConfirmed": "Issue location confirmed via map pin. It will not be overwritten by current GPS.",
     "setIssuePinOnMap": "Set Issue Pin on Map",
-    "proceedReview": "Proceed to Review"
+    "proceedReview": "Proceed to Review",
+    "issueLocation": "Issue location"
   },
   "review": {
     "title": "Review & Verification",
@@ -109,7 +110,12 @@
     "draftSavedNeedsVerification": "Draft and photo saved. Authority needs verification; nothing has been filed.",
     "saveDraftFailed": "Could not finish saving the draft and photo. Please sign in if needed, check your connection, and retry. Nothing has been filed.",
     "categoryUnavailable": "Issue categories are unavailable. Please reload and try again.",
-    "handoffPreparationFailed": "Draft and photo saved, but the filing handoff could not be prepared. Nothing has been filed. Please retry preparation later."
+    "handoffPreparationFailed": "Draft and photo saved, but the filing handoff could not be prepared. Nothing has been filed. Please retry preparation later.",
+    "wardNotVerified": "Ward: not verified",
+    "wardFromBoundary": "Ward: verified boundary",
+    "photoSaveIncomplete": "Draft saved; photo saving is incomplete. Retry to finish the photo upload. Nothing has been filed.",
+    "photoStorageUnavailable": "Draft saved; photo storage is unavailable. Please retry later. Nothing has been filed.",
+    "retryPhotoSave": "Retry photo save"
   },
   "handoff": {
     "title": "Assisted Filing Handoff",
@@ -138,7 +144,22 @@
     "statusVerified": "Verified by Official Channel",
     "statusCitizen": "Reported by You",
     "reminderTitle": "Need Follow-up?",
-    "reminderDesc": "Standard resolution window for potholes is 7 business days per Citizen Charter."
+    "reminderDesc": "Standard resolution window for potholes is 7 business days per Citizen Charter.",
+    "referenceHelp": "Enter the reference issued by the official channel where you filed. This records your report; it does not verify authority acceptance.",
+    "referenceError": "Could not save the reference. Please retry.",
+    "evidenceTitle": "Complaint photo",
+    "evidenceVerified": "Photo received and server-verified",
+    "evidencePending": "Photo upload pending",
+    "evidenceMissing": "No completed photo upload",
+    "evidenceHelp": "The draft exists, but photo saving is incomplete. Return to review to retry with the original photo.",
+    "resumeDraft": "Return to review",
+    "evidenceLoadError": "Could not load the saved photo. Retry loading.",
+    "reloadPhoto": "Reload photo",
+    "photoAlt": "Saved complaint photo",
+    "notFound": "Report not found",
+    "loadError": "The requested complaint could not be loaded.",
+    "grievance": "Civic grievance",
+    "unknownLocation": "Location unknown"
   },
   "reports": {
     "title": "My Civic Reports",
@@ -189,5 +210,17 @@
     "timeoutTitle": "Server is taking longer than expected to respond",
     "timeoutDesc": "The backend server could not be reached after multiple attempts. It may still be starting up or temporarily unreachable.",
     "retry": "Retry Connection"
+  },
+  "placeSearch": {
+    "label": "Search for the issue location",
+    "placeholder": "Station, area or landmark and city",
+    "disclosure": "Only when you search, your search text is sent to Geoapify. Do not enter names, phone numbers or other private information.",
+    "search": "Search",
+    "searching": "Searching…",
+    "noResults": "No places found. Add a city or landmark, or place the pin manually.",
+    "failed": "Place search is unavailable. Please retry or place the pin manually.",
+    "invalid": "Enter between 3 and 200 characters.",
+    "confirm": "Confirm this issue location",
+    "approximate": "Approximate places in India. Select a result to inspect it on the map, then confirm the location. This does not verify a ward or authority."
   }
 }
