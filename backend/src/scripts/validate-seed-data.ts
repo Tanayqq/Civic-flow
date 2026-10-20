@@ -131,6 +131,34 @@ export function checkRecordErrors(
   }
 
   // Common checks for all records (including UNVERIFIED & SAMPLE):
+  if (idField === 'channel_id') {
+    if (record.max_chars != null && (!Number.isSafeInteger(record.max_chars) || record.max_chars <= 0 || record.max_chars > 2147483647)) {
+      errors.push('max_chars must be a positive safe integer or null');
+    }
+    for (const key of ['instructions_en', 'instructions_kn', 'exact_category_label', 'evidence_ref']) {
+      if (record[key] != null && (typeof record[key] !== 'string' || !record[key].trim())) {
+        errors.push(`${key} must be nonblank text or null`);
+      }
+    }
+    for (const key of ['exact_category_label', 'evidence_ref']) {
+      if (typeof record[key] === 'string' && /^(todo|tbd|unknown|placeholder)\b/i.test(record[key].trim())) {
+        errors.push(`${key} cannot be a placeholder`);
+      }
+    }
+    if (record.link_checked_at != null) {
+      const value = record.link_checked_at;
+      const parsed = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;
+      if (!parsed || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value || value > new Date().toISOString().slice(0, 10)) {
+        errors.push('link_checked_at must be a real nonfuture calendar date or null');
+      }
+    }
+    if (record.exact_category_label != null && (!Array.isArray(record.supported_issue_types) || record.supported_issue_types.length !== 1)) {
+      errors.push('An exact category label requires one channel record per supported issue type');
+    }
+  }
+
+  // Legacy records may lack handoff evidence. Runtime handoff gates must reject
+  // actions until those nullable fields have been reviewed and populated.
   if (!record.source || typeof record.source !== 'string' || record.source.trim().length === 0) {
     errors.push(`Missing or empty source`);
   }

@@ -1,3 +1,4 @@
+import { actionableChannel } from '../../modules/complaint/assisted-handoff';
 export interface HandoffPackage {
   complaintId: string;
   civicflowId: string;
@@ -41,16 +42,16 @@ ${isIntake ? `Station confirmed by citizen: ${complaint.station.name} (${complai
 ${clarification ? `Citizen clarification:\n${clarification}\n` : ''}
 Reported via: CivicFlow`;
 
-    const isVerified = channel?.verification_status === 'VERIFIED';
+    const isVerified = actionableChannel(channel);
     let verifiedUrl: string | null = null;
     try {
       const endpoint = new URL(channel?.endpoint_ref);
       if (isVerified && endpoint.protocol === 'https:' && !endpoint.username && !endpoint.password) verifiedUrl = endpoint.href;
     } catch { /* Invalid endpoints never become official handoff links. */ }
-    if (!verifiedUrl || !channel?.authority?.name) {
+    if (!channel?.authority?.name) {
       throw new Error('Verified authority and HTTPS filing channel are required');
     }
-    const step2 = `2. Open the official channel: ${verifiedUrl}`;
+    const step2 = verifiedUrl ? `2. Open the official channel: ${verifiedUrl}` : '2. A reviewed filing link is not available; keep the draft until channel verification is complete.';
 
     return {
       complaintId: complaint.id,

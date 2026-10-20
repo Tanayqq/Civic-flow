@@ -1,11 +1,10 @@
+import { finalizedEvidence, actionableChannel } from './assisted-handoff';
 import { Response, NextFunction } from 'express';
-import crypto from 'crypto';
 import { isDeepStrictEqual } from 'util';
 import { resolveRoutingData } from '../authority/authority.controller';
 import { answerSchema, checkedAnswers } from '../authority/routing-contract';
 import { checkRecordErrors } from '../../scripts/validate-seed-data';
 import { stationCodeSchema, verifiedStation, requiresStation } from '../authority/station-intake';
-import { storageProvider, verifyMagicBytes, MAX_FILE_SIZE_BYTES } from '../../infrastructure/providers/storage.provider';
 import { z } from 'zod';
 import { prisma } from '../../infrastructure/db';
 import { AuthenticatedRequest } from '../../middleware/auth.middleware';
@@ -385,19 +384,7 @@ export async function prepareHandoff(req: AuthenticatedRequest, res: Response, n
       return blocked('INVALID_COMPLAINT', 'Confirm the issue category and location before preparation.');
     }
     if (!complaint.evidence.length) return blocked('EVIDENCE_NOT_FINALIZED', 'Upload and finalize the complaint photo before preparation.');
-    // The current schema has no finalized flag: prove every stored object matches its server hash.
-    for (const evidence of complaint.evidence) {
-      try {
-        const bytes = await storageProvider.getFileBuffer(evidence.file_path);
-        if (!bytes.length || bytes.length > MAX_FILE_SIZE_BYTES || bytes.length !== evidence.file_size ||
-            !verifyMagicBytes(bytes, evidence.mime_type) ||
-            crypto.createHash('sha256').update(bytes).digest('hex') !== evidence.server_sha256) {
-          return blocked('EVIDENCE_NOT_FINALIZED', 'Complaint evidence is unavailable or not finalized.');
-        }
-      } catch {
-        return blocked('EVIDENCE_NOT_FINALIZED', 'Complaint evidence is unavailable or not finalized.');
-      }
-    }
+    if (!(await finalizedEvidence(complaint.evidence))) return blocked('EVIDENCE_NOT_FINALIZED', 'Complaint evidence is unavailable or not finalized.');
     // Never trust client ward IDs or routing confidence; re-resolve persisted coordinates strictly.
     const savedAnswers = Array.isArray(complaint.routing_answers) ? complaint.routing_answers as any[] : [];
     let clarification;
@@ -419,7 +406,7 @@ export async function prepareHandoff(req: AuthenticatedRequest, res: Response, n
       (complaint.station_confirmation as any)?.station_code!==route.station?.station_code))return blocked('STALE_STATION_CONFIRMATION','Station details changed; confirm the station again.');
     const supportsIssue = (value: unknown) => Array.isArray(value) && value.includes(complaint.category.code);
     const channels = (route.channels || []).filter((channel: any) =>
-      channel.active && channel.authority_id === target.id && channel.verification_status === 'VERIFIED' &&
+      actionableChannel(channel) && channel.active && channel.authority_id === target.id && channel.verification_status === 'VERIFIED' &&
       checkRecordErrors('channel',channel,'channel_id',true).length === 0 &&
       ['source', 'verification_date', 'verified_by'].every(key => typeof channel[key] === 'string' && channel[key].trim()) &&
       supportsIssue(channel.supported_issue_types) && channel.method === 'manual' &&

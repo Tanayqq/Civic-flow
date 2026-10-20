@@ -61,6 +61,9 @@ export const ReportsListView: React.FC = () => {
                   </h3>
                   <p className="text-xs text-[#616161] line-clamp-1">{report.description}</p>
                   <div className="text-[11px] text-[#8A8886]">{report.location_address}</div>
+                  {report.followup_reminder_opt_in && report.followup_due_at &&
+                    Number.isFinite(Date.parse(report.followup_due_at)) && Date.parse(report.followup_due_at) <= Date.now() &&
+                    <p className="text-xs text-[#A15C00]" data-testid="followup-reminder">{t('reports.followupReminder')}</p>}
                 </div>
                 <ArrowRight className="w-4 h-4 text-[#8A8886] shrink-0 ml-4" />
               </Card>

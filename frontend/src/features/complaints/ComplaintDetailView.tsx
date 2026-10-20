@@ -194,6 +194,8 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
       </Card>
 
       {/* Official Grievance Reference Input */}
+      {['DRAFT', 'READY_TO_FILE'].includes(complaint.status) && complaint.evidence?.length > 0 &&
+        <Link to={`/handoff/${complaint.id}`} className="inline-flex text-sm text-[#0078D4] underline">{t('handoff.resumeAssisted')}</Link>}
       {filedByCitizen && <Card className="border-l-4 border-l-[#0078D4]">
         <label className="block text-xs font-semibold text-[#242424] mb-1.5 flex items-center">
           <Hash className="w-4 h-4 text-[#0078D4] mr-1" />

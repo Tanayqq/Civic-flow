@@ -119,20 +119,51 @@
   },
   "handoff": {
     "title": "Assisted Filing Handoff",
-    "subtitle": "CivicFlow has prepared your complete submission package.",
+    "subtitle": "Prepare, copy and open the official channel. You complete filing there.",
     "instructionsTitle": "Official Filing Steps",
     "instructions": [
       "Copy your formatted complaint summary below.",
-      "Open the official grievance channel for your ward.",
-      "Submit your grievance through the official portal/app.",
-      "Enter your official reference number here to track progress."
+      "Open the selected official channel.",
+      "Review the text, attach the photo and submit there yourself.",
+      "Return here and record the reference number, reported by you."
     ],
     "copySummary": "Copy Formatted Summary",
-    "summaryCopied": "Summary Copied to Clipboard!",
+    "summaryCopied": "Copied. Paste it in the complaint box.",
     "openOfficialChannel": "Open Official Channel",
     "callHelpline": "Call {{number}}",
-    "confirmFiling": "I've Filed It in Sahaaya",
-    "filingWarning": "Never mark filed unless you have submitted the complaint in the official system."
+    "confirmFiling": "I've filed it",
+    "filingWarning": "Never mark filed unless you have submitted the complaint in the official system.",
+    "loadFailed": "Could not load a verified filing package. Please retry.",
+    "retry": "Retry loading",
+    "chooseChannel": "Choose an eligible official channel",
+    "choosePlaceholder": "Choose a channel",
+    "citizenChoice": "Your choice—not confirmed by CivicFlow. The responsible maintenance authority remains unconfirmed.",
+    "noPackage": "No verified filing package is available. Your saved draft is preserved.",
+    "complaintText": "Complaint text",
+    "manualCopy": "Clipboard unavailable. Select the text and copy it manually.",
+    "selectAll": "Select all",
+    "copyAndOpen": "Copy and open {{channel}}",
+    "popupBlocked": "The browser blocked the new tab. Use Open Official Channel below.",
+    "openAttempt": "Official channel opening recorded. Nothing has been filed by CivicFlow.",
+    "openRecordFailed": "The opening attempt could not be saved. Nothing has been marked filed. Retry the official channel link.",
+    "useShort": "Use the shorter version",
+    "tooLong": "The full text exceeds the verified channel limit. Review and shorten it on the official form without adding facts.",
+    "attachPhoto": "Attach this photo yourself on the official channel. Sharing may offer compatible apps; it does not submit the complaint.",
+    "savePhoto": "Save photo",
+    "sharePhoto": "Share photo",
+    "shareFailed": "Sharing failed. Use Save photo instead.",
+    "reminderOptIn": "Show an in-app follow-up reminder after 7 days when I return. No email or SMS will be sent.",
+    "reportLink": "Report a problem with this link",
+    "linkReported": "Link problem recorded for review.",
+    "linkReportFailed": "Could not record the link problem. Please retry.",
+    "didFile": "Did you file it?",
+    "notYet": "Not yet",
+    "filingFailed": "Could not save your filing confirmation. Please retry.",
+    "filedByYou": "Filed by you—citizen-reported, not verified by the authority.",
+    "referenceLabel": "Official reference number (optional, reported by you)",
+    "referenceSaved": "Reference saved as reported by you.",
+    "resumeAssisted": "Prepare assisted filing",
+    "continueNative": "Continue with the selected channel"
   },
   "detail": {
     "title": "Complaint Details",
@@ -164,7 +195,8 @@
   "reports": {
     "title": "My Civic Reports",
     "noReports": "No reports submitted yet. Report your first civic issue today!",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "followupReminder": "Reminder: check the official complaint or consider the channel’s published follow-up steps. This is not an official status update."
   },
   "status": {
     "DRAFT": "Draft",

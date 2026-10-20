@@ -1,239 +1,271 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Copy, ExternalLink, Phone, CheckCircle, AlertTriangle } from 'lucide-react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
-import { api } from '../../services/api';
-
+import { api, API_BASE } from '../../services/api';
+// TODO: Native-speaker review of the new Kannada assisted-filing strings before rollout.
 interface HandoffViewProps {
-  handoffPackage?: {
-    channelUrl?: string | null;
-    channelEndpoint?: string;
-    channelVerified?: boolean;
-    resolutionType?: string;
-    authorityName?: string;
-    phoneChannel?: {
-      endpoint_ref?: string;
-      verification_status?: string;
-    } | null;
-    instructions?: string[];
-  };
-  channel?: {
-    endpoint_ref?: string;
-    verification_status?: string;
-    method?: string;
-  };
-  phoneChannel?: {
-    endpoint_ref?: string;
-    verification_status?: string;
-  } | null;
-  isProduction?: boolean;
+    handoffPackage?: any;
+    channel?: any;
+    phoneChannel?: any;
+    isProduction?: boolean;
 }
-
-const toKannadaDigits = (str: string): string => {
-  const digits = ['೦', '೧', '೨', '೩', '೪', '೫', '೬', '೭', '೮', '೯'];
-  return str.replace(/[0-9]/g, (d) => digits[parseInt(d, 10)]);
+const safeHttps = (value: unknown) => { try {
+    if (typeof value !== 'string' || /\s/.test(value)) return '';
+    const u = new URL(String(value));
+    return u.protocol === 'https:' && !u.username && !u.password ? value : '';
+}
+catch {
+    return '';
+} };
+const canSharePhoto = (photo: File) => {
+    try { return typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [photo] }); } catch { return false; }
 };
-
-export const HandoffView: React.FC<HandoffViewProps> = ({
-  handoffPackage: initialPackage,
-  channel: initialChannel,
-  phoneChannel: initialPhoneChannel,
-  isProduction: isProductionProp,
-}) => {
-  const { id } = useParams<{ id: string }>();
-  const { t, i18n } = useTranslation();
-  const navigate = useNavigate();
-
-  const [complaint, setComplaint] = useState<any>(null);
-  const [copied, setCopied] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [storedPackage, setStoredPackage] = useState<any>(null);
-
-  useEffect(() => {
-    try {
-      const stored = sessionStorage.getItem('current_handoff');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed.handoffPackage) {
-          setStoredPackage(parsed.handoffPackage);
+const safeEndpoint = (pkg: any): string => {
+    const endpoint = pkg?.channelUrl || pkg?.channelEndpoint || '';
+    if (pkg?.method === 'phone')
+        return /^tel:\+?[0-9]{3,15}$/.test(endpoint) ? endpoint : '';
+    if (pkg?.method === 'email')
+        return /^mailto:[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(endpoint) ? endpoint : '';
+    return safeHttps(endpoint);
+};
+export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, channel, phoneChannel }) => {
+    const { id } = useParams<{
+        id: string;
+    }>();
+    const { t, i18n } = useTranslation();
+    const lang = i18n.language.startsWith('kn') ? 'kn' : 'en';
+    const [data, setData] = useState<any>(null), [selected, setSelected] = useState(''), [retry, setRetry] = useState(0);
+    const [loading, setLoading] = useState(Boolean(id)), [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
+    const [fallback, setFallback] = useState(false), [copyMessage, setCopyMessage] = useState(''), [blocked, setBlocked] = useState(false), [short, setShort] = useState(false), [reminder, setReminder] = useState(false);
+    const [returnPrompt, setReturnPrompt] = useState(false), [filed, setFiled] = useState(false), [reference, setReference] = useState('');
+    const [nativeUrl, setNativeUrl] = useState('');
+    const [photo, setPhoto] = useState<File | null>(null), [photoError, setPhotoError] = useState(false), [photoRetry, setPhotoRetry] = useState(0);
+    const context = `${id || ''}:${lang}:${selected}`, current = useRef(context);
+    current.current = context;
+    const opened = useRef(''), left = useRef(false), eventKey = useRef(''), linkProblemKey = useRef(''), loadedContext = useRef(''), textBox = useRef<HTMLTextAreaElement>(null);
+    useEffect(() => { eventKey.current = ''; }, [reminder]);
+    useEffect(() => { setSelected(''); }, [id]);
+    useEffect(() => {
+        if (!id)
+            return;
+        const abort = new AbortController();
+        setLoading(true);
+        setBusy(false);
+        setData(null);
+        setError('');
+        setMessage('');
+        setCopyMessage('');
+        setFallback(false);
+        setBlocked(false);
+        setReturnPrompt(false);
+        setFiled(false);
+        setPhoto(null);
+        setNativeUrl('');
+        opened.current = '';
+        eventKey.current = '';
+        linkProblemKey.current = '';
+        left.current = false;
+        api.getHandoff(id, selected || undefined, lang, abort.signal).then(res => { if (!abort.signal.aborted && current.current === context) {
+            loadedContext.current = context;
+            opened.current = res.data?.handoffOpened ? context : '';
+            setData(res.data);
+            setFiled(res.data?.complaintStatus === 'FILED_BY_CITIZEN');
+            setReference(res.data?.officialReference || '');
+            setReminder(res.data?.reminderOptIn === true);
+            const packageText = res.data?.handoffPackage;
+            setShort(Boolean(packageText?.shortText && packageText.shortText !== packageText.fullText));
+        } })
+            .catch(() => { if (!abort.signal.aborted)
+            setError(t('handoff.loadFailed')); }).finally(() => { if (!abort.signal.aborted)
+            setLoading(false); });
+        return () => abort.abort();
+    }, [id, selected, lang, retry]);
+    // Actual routes accept only server packages; no session-storage verification flags.
+    const pkg = (loadedContext.current === context ? data?.handoffPackage : null) || (!id ? handoffPackage : null), channels: any[] = loadedContext.current === context ? data?.channels || [] : [];
+    const text = (short && pkg?.shortText ? pkg.shortText : pkg?.fullText) || '';
+    const url = safeEndpoint(pkg) || (!id ? safeHttps(channel?.endpoint_ref) : '');
+    const canOpen = Boolean(url && !loading && (id ? pkg?.canOpen === true : pkg?.channelVerified === true || channel?.verification_status === 'VERIFIED'));
+    const phone = !id && phoneChannel?.verification_status === 'VERIFIED' ? phoneChannel.endpoint_ref?.replace(/^tel:/, '') : '';
+    useEffect(() => {
+        setPhoto(null);
+        setPhotoError(false);
+        if (!id || !pkg?.photo?.evidenceId)
+            return;
+        const abort = new AbortController();
+        // Only CivicFlow's authenticated endpoint receives the request for private evidence.
+        fetch(`${API_BASE}/evidence/${encodeURIComponent(pkg.photo.evidenceId)}/content`, { credentials: 'include', signal: abort.signal }).then(async (res) => {
+            if (!res.ok || !/^image\/(jpeg|png|webp)(;|$)/i.test(res.headers.get('content-type') || ''))
+                throw new Error();
+            const blob = await res.blob();
+            if (!blob.size || blob.size > 10 * 1024 * 1024)
+                throw new Error();
+            if (!abort.signal.aborted)
+                setPhoto(new File([blob], `CivicFlow-photo.${blob.type.includes('png') ? 'png' : blob.type.includes('webp') ? 'webp' : 'jpg'}`, { type: blob.type }));
+        }).catch(() => { if (!abort.signal.aborted)
+            setPhotoError(true); });
+        return () => abort.abort();
+    }, [id, pkg?.photo?.evidenceId, photoRetry]);
+    useEffect(() => {
+        const visibility = () => { if (document.visibilityState === 'hidden')
+            left.current = true; if (document.visibilityState === 'visible' && left.current && opened.current === current.current) {
+            setReturnPrompt(true);
+            left.current = false;
+        } };
+        document.addEventListener('visibilitychange', visibility);
+        return () => document.removeEventListener('visibilitychange', visibility);
+    }, []);
+    const copy = async () => { const started = context; try {
+        await navigator.clipboard.writeText(text);
+        if (current.current === started) {
+            setFallback(false);
+            setCopyMessage(t('handoff.summaryCopied'));
         }
-      }
-    } catch {
-      // ignore
     }
-  }, []);
-
-  useEffect(() => {
-    if (id) {
-      api.getComplaint(id)
-        .then((res) => {
-          if (res.data?.complaint) setComplaint(res.data.complaint);
-        })
-        .catch(() => {
-          setComplaint(null);
-        });
+    catch {
+        if (current.current === started) {
+            setFallback(true);
+            setCopyMessage('');
+        }
+    } };
+    const recordOpen = async () => {
+        if (!id || !pkg?.channelId)
+            return null;
+        const started = context;
+        setBusy(true);
+        setError('');
+        eventKey.current ||= crypto.randomUUID();
+        try {
+            const res = await api.recordHandoffOpened(id, { channelId: pkg.channelId, lang, consent: true, reminderOptIn: reminder }, eventKey.current);
+            if (current.current === started) {
+                setData((previous: any) => ({ ...previous, ...res.data, complaintStatus: res.data?.complaint?.status || res.data?.complaintStatus || 'READY_TO_FILE' }));
+                opened.current = started;
+                setMessage(t('handoff.openAttempt'));
+                if (left.current && document.visibilityState === 'visible') {
+                    setReturnPrompt(true);
+                    left.current = false;
+                }
+                return res.data.handoffPackage;
+            }
+            return null;
+        }
+        catch {
+            if (current.current === started)
+                setError(t('handoff.openRecordFailed'));
+            return null;
+        }
+        finally {
+            if (current.current === started)
+                setBusy(false);
+        }
+    };
+    const open = (event?: React.MouseEvent<HTMLElement>, sameTab = false) => {
+        event?.preventDefault();
+        if (!canOpen || busy)
+            return;
+        // Reserve the tab in the click, but revalidate the channel before external navigation.
+        let tab: Window | null = null;
+        const nativeMethod = pkg?.method === 'phone' || pkg?.method === 'email';
+        try {
+            if (!sameTab && !nativeMethod) tab = window.open('about:blank', '_blank');
+            if (tab) {
+            tab.opener = null;
+            const meta = tab.document.createElement('meta');
+            meta.name = 'referrer';
+            meta.content = 'no-referrer';
+            tab.document.head.appendChild(meta);
+            }
+        } catch {
+            tab?.close();
+            tab = null;
+        }
+        if (!tab && !sameTab && !nativeMethod)
+            setBlocked(true);
+        void copy();
+        if (tab || sameTab || nativeMethod) {
+            const reserved = tab;
+            const started = context;
+            void recordOpen().then(confirmedPackage => {
+                const confirmedUrl = safeEndpoint(confirmedPackage);
+                if (current.current === started && confirmedPackage?.canOpen === true && confirmedUrl) {
+                    if (nativeMethod) setNativeUrl(confirmedUrl);
+                    else if (sameTab) window.location.assign(confirmedUrl);
+                    else reserved?.location.replace(confirmedUrl);
+                } else {
+                    reserved?.close();
+                }
+            }).catch(() => { reserved?.close(); });
+        }
+    };
+    const savePhoto = () => { if (!photo)
+        return; const objectUrl = URL.createObjectURL(photo), a = document.createElement('a'); a.href = objectUrl; a.download = photo.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(objectUrl), 1000); };
+    const sharePhoto = async () => { if (!photo)
+        return; try {
+        await navigator.share({ files: [photo] });
     }
-  }, [id]);
-
-  const pkg = initialPackage || storedPackage;
-  const channelUrl =
-    pkg?.channelUrl ||
-    (typeof pkg?.channelEndpoint === 'string' && /^https?:\/\//i.test(pkg.channelEndpoint) ? pkg.channelEndpoint : '') ||
-    (typeof initialChannel?.endpoint_ref === 'string' && /^https?:\/\//i.test(initialChannel.endpoint_ref) ? initialChannel.endpoint_ref : '');
-
-  const isVerified = Boolean(pkg?.channelVerified || initialChannel?.verification_status === 'VERIFIED');
-  const isProd = isProductionProp !== undefined ? isProductionProp : Boolean(import.meta.env.PROD);
-  const shouldRenderLink = Boolean(channelUrl && (!isProd || isVerified));
-
-  // Matching phone channel resolution
-  const phoneRecord =
-    initialPhoneChannel !== undefined
-      ? initialPhoneChannel
-      : (pkg?.phoneChannel || (initialChannel?.method === 'phone' ? initialChannel : null));
-
-  const rawPhone = phoneRecord?.endpoint_ref
-    ? phoneRecord.endpoint_ref.replace(/^tel:/, '').trim()
-    : '';
-
-  const isPhoneVerified = phoneRecord?.verification_status === 'VERIFIED';
-  const shouldRenderPhone = Boolean(rawPhone && (!isProd || isPhoneVerified));
-  const showPhoneUnverifiedNotice = Boolean(!isProd && rawPhone && !isPhoneVerified);
-
-  const displayNumber =
-    i18n.language === 'kn' ? toKannadaDigits(rawPhone) : rawPhone;
-
-  const summaryText = complaint
-    ? `Civic Issue Report [${complaint.civicflow_id}]
-Category: ${complaint.category?.name_en || 'Civic Grievance'}
-Location: ${complaint.location_address || 'Location unknown'}
-Description: ${complaint.description}
-Reported via: CivicFlow (Bengaluru Pilot)`
-    : '';
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(summaryText);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 3000);
-  };
-
-  const handleConfirmFiling = async () => {
-    if (!id) return;
-    setLoading(true);
-    try {
-      await api.markFiled(id);
-      navigate(`/complaints/${id}`);
-    } catch (err: any) {
-      alert(err.message || 'Error updating status');
-    } finally {
-      setLoading(false);
+    catch (e) {
+        if (!(e instanceof DOMException && e.name === 'AbortError'))
+            setMessage(t('handoff.shareFailed'));
+    } };
+    const confirmFiled = async () => { if (!id || opened.current !== context || busy)
+        return; const started = context; setBusy(true); setError(''); try {
+        await api.markFiled(id);
+        if (current.current === started) {
+            setFiled(true);
+            setReturnPrompt(false);
+        }
     }
-  };
-
-  return (
-    <div className="max-w-2xl mx-auto space-y-6 py-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-[#242424]">{t('handoff.title')}</h1>
-          <p className="text-xs text-[#616161]">{t('handoff.subtitle')}</p>
-        </div>
-        <Badge status={complaint?.status || 'READY_TO_FILE'} />
-      </div>
-
-      {/* Step by Step Checklist Card */}
-      {pkg?.resolutionType==='OFFICIAL_INTAKE_CHANNEL'&&<Card className="space-y-2" data-testid="intake-handoff-notice">
-        <h2 className="text-sm font-semibold">{t('routing.intakeTitle')}: {pkg.authorityName}</h2>
-        <p className="text-xs">{t('station.ownerUnconfirmed')}</p>
-        <p className="text-xs">{t('station.manualSteps')}</p>
-      </Card>}
-      <Card className="border-t-4 border-t-[#0078D4] space-y-4">
-        <h3 className="font-semibold text-sm text-[#242424]">
-          {t('handoff.instructionsTitle')}
-        </h3>
-        <ol className="space-y-3 text-xs text-[#242424]">
-          <li className="flex items-start space-x-2">
-            <span className="w-5 h-5 rounded-full bg-[#EFF6FC] text-[#0078D4] font-bold flex items-center justify-center shrink-0">1</span>
-            <span className="pt-0.5">{t('handoff.instructions.0')}</span>
-          </li>
-          <li className="flex items-start space-x-2">
-            <span className="w-5 h-5 rounded-full bg-[#EFF6FC] text-[#0078D4] font-bold flex items-center justify-center shrink-0">2</span>
-            <span className="pt-0.5">{t('handoff.instructions.1')}</span>
-          </li>
-          <li className="flex items-start space-x-2">
-            <span className="w-5 h-5 rounded-full bg-[#EFF6FC] text-[#0078D4] font-bold flex items-center justify-center shrink-0">3</span>
-            <span className="pt-0.5">{t('handoff.instructions.2')}</span>
-          </li>
-          <li className="flex items-start space-x-2">
-            <span className="w-5 h-5 rounded-full bg-[#EFF6FC] text-[#0078D4] font-bold flex items-center justify-center shrink-0">4</span>
-            <span className="pt-0.5">{t('handoff.instructions.3')}</span>
-          </li>
-        </ol>
-
-        {/* Formatted Text Box */}
-        <div className="bg-[#F8F9FA] p-3 rounded border border-[#E0E0E0] font-mono text-xs text-[#242424] whitespace-pre-wrap">
-          {summaryText}
-        </div>
-
-        <div className="flex flex-wrap gap-2.5 pt-2">
-          <Button variant="secondary" size="sm" onClick={handleCopy}>
-            <Copy className="w-4 h-4 mr-1.5" />
-            <span>{copied ? t('handoff.summaryCopied') : t('handoff.copySummary')}</span>
-          </Button>
-          {shouldRenderLink && (
-            <a
-              href={channelUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-testid="handoff-channel-link"
-              className="inline-flex items-center px-4 py-2 text-sm font-medium rounded bg-[#0078D4] text-white hover:bg-[#106EBE]"
-            >
-              <ExternalLink className="w-4 h-4 mr-1.5" />
-              <span>{t('handoff.openOfficialChannel')}</span>
-            </a>
-          )}
-          {shouldRenderPhone && (
-            <a
-              href={`tel:${rawPhone}`}
-              data-testid="handoff-call-button"
-              className="inline-flex items-center px-4 py-2 text-sm font-medium rounded border border-[#8A8886] text-[#242424] hover:bg-[#F3F2F1]"
-            >
-              <Phone className="w-4 h-4 mr-1.5" />
-              <span>{t('handoff.callHelpline', { number: displayNumber })}</span>
-            </a>
-          )}
-        </div>
-
-        {showPhoneUnverifiedNotice && (
-          <div
-            data-testid="authority-unverified-notice"
-            className="mt-2 bg-[#FFF4E5] border border-[#FFE2B8] text-[#8A3B00] text-xs px-2.5 py-1.5 rounded flex items-center gap-1.5"
-          >
-            <span>ℹ️</span>
-            <span className="font-medium">{t('review.detailsBeingVerified')}</span>
-          </div>
-        )}
-      </Card>
-
-      {/* Non-negotiable confirmation warning and action */}
-      <Card className="bg-[#FFF4CE]/40 border-[#FCE183] space-y-4">
-        <div className="flex items-start space-x-2.5 text-xs text-[#797673]">
-          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-          <span>{t('handoff.filingWarning')}</span>
-        </div>
-
-        <div className="flex justify-end">
-          <Button
-            onClick={handleConfirmFiling}
-            disabled={loading}
-            className="bg-[#107C10] hover:bg-[#0E6A0E] text-white"
-          >
-            <CheckCircle className="w-4 h-4 mr-2" />
-            <span>{loading ? t('common.loading') : t('handoff.confirmFiling')}</span>
-          </Button>
-        </div>
-      </Card>
-    </div>
-  );
+    catch {
+        if (current.current === started)
+            setError(t('handoff.filingFailed'));
+    }
+    finally {
+        if (current.current === started)
+            setBusy(false);
+    } };
+    const saveReference = async () => { if (!id || !reference.trim() || busy)
+        return; const started = context; setBusy(true); setError(''); try {
+        await api.addReference(id, reference.trim());
+        if (current.current === started)
+            setMessage(t('handoff.referenceSaved'));
+    }
+    catch {
+        if (current.current === started)
+            setError(t('detail.referenceError'));
+    }
+    finally {
+        if (current.current === started)
+            setBusy(false);
+    } };
+    return <div className="max-w-2xl mx-auto space-y-6 py-4">
+    <div className="flex items-center justify-between"><div><h1 className="text-xl font-bold">{t('handoff.title')}</h1><p className="text-xs">{t('handoff.subtitle')}</p></div><Badge status={filed ? 'FILED_BY_CITIZEN' : data?.complaintStatus || 'DRAFT'}/></div>
+    {loading && <p role="status">{t('common.loading')}</p>}{error && <Card><p role="alert">{error}</p><Button onClick={() => setRetry(n => n + 1)}>{t('handoff.retry')}</Button></Card>}
+    {channels.length > 0 && <Card><label htmlFor="handoff-channel">{t('handoff.chooseChannel')}</label><select id="handoff-channel" value={selected || pkg?.channelId || ''} onChange={e => setSelected(e.target.value)}><option value="">{t('handoff.choosePlaceholder')}</option>{channels.map(c => <option key={c.channelId} value={c.channelId}>{c.name}</option>)}</select></Card>}
+    {pkg?.resolutionType === 'OFFICIAL_INTAKE_CHANNEL' && <Card data-testid="intake-handoff-notice"><h2>{t('routing.intakeTitle')}: {pkg.authorityName}</h2><p>{t('station.ownerUnconfirmed')}</p><p>{t('station.manualSteps')}</p></Card>}
+    {pkg?.resolutionType === 'CONFIRMED_AUTHORITY' && <Card><h2>{t('routing.authorityTitle')}: {pkg.authorityName}</h2></Card>}
+    {pkg?.citizenChoice && <Card>{t('handoff.citizenChoice')}</Card>}
+    <Card className="space-y-4"><h2 className="font-semibold">{t('handoff.instructionsTitle')}</h2><ol className="list-decimal pl-5 text-sm space-y-2">{[0, 1, 2, 3].map(n => <li key={n}>{t(`handoff.instructions.${n}`)}</li>)}</ol>
+      {pkg?.instructions?.map((s: string, n: number) => <p key={n}>{s}</p>)}{!pkg && !loading && <p>{t('handoff.noPackage')}</p>}
+      {text && <><label htmlFor="handoff-text">{t('handoff.complaintText')}</label><textarea id="handoff-text" ref={textBox} value={text} readOnly rows={10} className="w-full p-3 border rounded text-sm"/>
+        {pkg.shortText && pkg.shortText !== pkg.fullText && <label className="block"><input type="checkbox" checked={short} onChange={e => setShort(e.target.checked)}/>{t('handoff.useShort')}</label>}
+        {pkg.maxChars && pkg.shortTextFitsLimit === false && <p>{t('handoff.tooLong')}</p>}
+        {fallback && <div><p>{t('handoff.manualCopy')}</p><Button variant="secondary" onClick={() => { textBox.current?.focus(); textBox.current?.select(); }}>{t('handoff.selectAll')}</Button></div>}
+        <div className="flex gap-2 flex-wrap"><Button variant="secondary" onClick={() => void copy()}>{t('handoff.copySummary')}</Button>{canOpen && <Button disabled={busy} onClick={open}>{t('handoff.copyAndOpen', { channel: pkg.channelName || pkg.authorityName || '' })}</Button>}</div></>}
+      {canOpen && <a href={url} target="_blank" rel="noopener noreferrer" data-testid={pkg?.method === 'phone' ? 'handoff-call-button' : 'handoff-channel-link'} onClick={event => open(event, blocked)} className="underline">{pkg?.method === 'phone' ? t('handoff.callHelpline', { number: url.slice(4) }) : t('handoff.openOfficialChannel')}</a>}
+      {nativeUrl && pkg?.canOpen && <a href={nativeUrl} rel="noopener noreferrer" data-testid="handoff-native-link" onClick={() => setNativeUrl('')} className="underline">{t('handoff.continueNative')}</a>}
+      {blocked && <p role="status">{t('handoff.popupBlocked')}</p>}{phone && /^\+?[0-9]{3,15}$/.test(phone) && <a href={`tel:${phone}`} data-testid="handoff-call-button">{t('handoff.callHelpline', { number: phone })}</a>}
+      {pkg?.photo && <div className="space-y-2"><p>{t('handoff.attachPhoto')}</p>{photo ? <div className="flex gap-2"><Button variant="secondary" onClick={savePhoto}>{t('handoff.savePhoto')}</Button>{canSharePhoto(photo) && <Button variant="secondary" onClick={() => void sharePhoto()}>{t('handoff.sharePhoto')}</Button>}</div> : <p role="status">{t(photoError ? 'detail.evidenceLoadError' : 'common.loading')}</p>}{photoError && <Button onClick={() => setPhotoRetry(n => n + 1)}>{t('detail.reloadPhoto')}</Button>}</div>}
+      {id && pkg?.channelId && <><label className="block text-sm"><input type="checkbox" disabled={busy || opened.current === context} checked={reminder} onChange={e => setReminder(e.target.checked)}/>{t('handoff.reminderOptIn')}</label><Button variant="subtle" disabled={busy} onClick={async () => { const started = context; try {
+        linkProblemKey.current ||= crypto.randomUUID();
+        await api.reportHandoffLink(id, pkg.channelId, linkProblemKey.current);
+        if (current.current === started) setMessage(t('handoff.linkReported'));
+    }
+    catch {
+        if (current.current === started) setError(t('handoff.linkReportFailed'));
+    } }}>{t('handoff.reportLink')}</Button></>}
+    </Card>{copyMessage && <p role="status">{copyMessage}</p>}{message && <p role="status">{message}</p>}
+    <Card className="space-y-3"><p>{t('handoff.filingWarning')}</p>{returnPrompt && !filed && <p>{t('handoff.didFile')}</p>}{!filed && <div className="flex gap-2"><Button disabled={busy || !opened.current || loading} onClick={() => void confirmFiled()}>{t('handoff.confirmFiling')}</Button>{returnPrompt && <Button variant="secondary" onClick={() => setReturnPrompt(false)}>{t('handoff.notYet')}</Button>}</div>}{filed && <><p>{t('handoff.filedByYou')}</p><label htmlFor="handoff-reference">{t('handoff.referenceLabel')}</label><input id="handoff-reference" value={reference} maxLength={120} onChange={e => setReference(e.target.value)} className="w-full border rounded p-2"/><Button disabled={busy || !reference.trim()} onClick={() => void saveReference()}>{t('detail.saveRef')}</Button></>}</Card>
+  </div>;
 };

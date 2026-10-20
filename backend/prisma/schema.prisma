@@ -158,6 +158,12 @@ model SubmissionChannel {
   verification_date     String
   verified_by           String
   permission_note       String?
+  max_chars             Int?
+  instructions_en       String?
+  instructions_kn       String?
+  exact_category_label  String?
+  evidence_ref          String?
+  link_checked_at       String?
   authority             Authority    @relation(fields: [authority_id], references: [authority_id], onDelete: Cascade)
   submissions           Submission[]
   intake_rules          IntakeRule[]
@@ -241,6 +247,8 @@ model Complaint {
   station_code       String?
   station_confirmation Json?
   official_reference String?
+  followup_reminder_opt_in Boolean @default(false)
+  followup_due_at    DateTime?
   location_lat       Float
   location_lng       Float
   location_address   String?

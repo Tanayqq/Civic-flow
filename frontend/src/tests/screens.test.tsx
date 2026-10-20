@@ -77,7 +77,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
     );
 
     expect(screen.getByText(/Official Filing Steps/i)).toBeInTheDocument();
-    expect(screen.getByText(/I've Filed It in Sahaaya/i)).toBeInTheDocument();
+    expect(screen.getByText(/I've filed it/i)).toBeInTheDocument();
     expect(screen.getByText(/Never mark filed unless you have submitted/i)).toBeInTheDocument();
     // No link rendered for unverified/no-url default
     expect(screen.queryByTestId('handoff-channel-link')).not.toBeInTheDocument();
@@ -168,7 +168,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
     expect(screen.getByText(/Call 1916/i)).toBeInTheDocument();
   });
 
-  it('shows call button and verification notice in development when channel is UNVERIFIED', () => {
+  it('keeps unverified development phone records inert', () => {
     render(
       <BrowserRouter>
         <HandoffView
@@ -181,11 +181,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
       </BrowserRouter>
     );
 
-    const callBtn = screen.getByTestId('handoff-call-button');
-    expect(callBtn).toBeInTheDocument();
-    expect(callBtn).toHaveAttribute('href', 'tel:1533');
-    expect(screen.getByTestId('authority-unverified-notice')).toBeInTheDocument();
-    expect(screen.getByText(/Authority details are being verified/i)).toBeInTheDocument();
+    expect(screen.queryByTestId('handoff-call-button')).not.toBeInTheDocument();
   });
 
   it('renders ComplaintDetailView with honest timeline', () => {

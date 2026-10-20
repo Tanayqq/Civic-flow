@@ -1,0 +1,47 @@
+import crypto from 'crypto';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+const m=vi.hoisted(()=>({find:vi.fn(),channels:vi.fn(),audit:vi.fn(),update:vi.fn(),create:vi.fn(),bytes:vi.fn(),resolve:vi.fn()}));
+vi.mock('../infrastructure/db',()=>({prisma:{complaint:{findFirst:m.find},submissionChannel:{findMany:m.channels},auditLog:{findUnique:m.audit,findFirst:m.audit},$transaction:(fn:any)=>fn({complaint:{update:m.update},auditLog:{create:m.create}})}}));
+vi.mock('../modules/authority/authority.controller',()=>({resolveRoutingData:m.resolve}));
+vi.mock('../infrastructure/providers/storage.provider',()=>({storageProvider:{getFileBuffer:m.bytes},MAX_FILE_SIZE_BYTES:1000,verifyMagicBytes:(b:Buffer)=>b[0]===255}));
+import { actionableChannel,buildAssistedPackage,getAssistedHandoff,recordHandoffOpened } from '../modules/complaint/assisted-handoff';
+const channel=()=>({channel_id:'sample',active:true,verification_status:'VERIFIED',source:'https://sample.invalid/source',verified_by:'Sample Reviewer',verification_date:'2026-10-19',link_checked_at:'2026-10-19',evidence_ref:'SAMPLE evidence',exact_category_label:'SAMPLE official category',supported_issue_types:['sample'],method:'manual',endpoint_ref:'https://sample.invalid/file',authority:{authority_id:'sample',official_website:'https://sample.invalid/source',name:'SAMPLE intake',verification_status:'VERIFIED',source:'https://sample.invalid/source',verification_date:'2026-10-19',verified_by:'Sample Reviewer'}});
+const bytes=Buffer.from([255,1,2]);
+const complaint=()=>({id:'one',civicflow_id:'CF-SAMPLE',status:'DRAFT',category:{active:true,code:'sample',name_en:'SAMPLE category',name_kn:'ಮಾದರಿ',routing_questions:[]},description:'Broken flooring reported',routing_answers:[],location_lat:13,location_lng:77,evidence:[{id:'photo',file_path:'sample',file_size:3,mime_type:'image/jpeg',server_sha256:crypto.createHash('sha256').update(bytes).digest('hex'),is_live_captured:false,captured_at:new Date()}]});
+const response=()=>{const r:any={status:vi.fn(),json:vi.fn()};r.status.mockReturnValue(r);return r;};
+const request=(body:any={})=>({params:{id:'one'},query:{},body,user:{userId:'owner'},get:()=> 'unique-key'} as any);
+beforeEach(()=>{vi.clearAllMocks();m.find.mockResolvedValue(complaint());m.channels.mockResolvedValue([channel()]);m.resolve.mockResolvedValue({status:200,body:{data:{resolved:false,resolution_type:'NEEDS_MANUAL_CHECK'}}});m.audit.mockResolvedValue(null);m.bytes.mockResolvedValue(bytes);m.update.mockResolvedValue({status:'READY_TO_FILE'});});
+describe('assisted handoff verified channels and honest delivery',()=>{
+  it('requires current metadata, one exact category, safe bare endpoint and human provenance',()=>{
+    expect(actionableChannel(channel())).toBe(true);
+    for(const patch of [{verification_status:'UNVERIFIED'},{source:''},{link_checked_at:'2026-02-30'},{link_checked_at:'2999-01-01'},{evidence_ref:''},{exact_category_label:''},{supported_issue_types:['one','two']},{verified_by:'Codex'},{endpoint_ref:'javascript:alert(1)'},{endpoint_ref:'https://sample.invalid/file?body=secret'},{endpoint_ref:'https://user:secret@sample.invalid/file'}])expect(actionableChannel({...channel(),...patch})).toBe(false);
+    expect(actionableChannel({...channel(),method:'email',endpoint_ref:'mailto:sample@example.invalid'})).toBe(true);
+    expect(actionableChannel({...channel(),method:'email',endpoint_ref:'mailto:sample@example.invalid?body=autofill'})).toBe(false);
+  });
+  it('builds bilingual citizen facts without invented capture time or maintenance owner',()=>{
+    const p=buildAssistedPackage(complaint(),channel(),{},'en',true);
+    expect(p.resolutionType).toBe('NEEDS_MANUAL_CHECK');expect(p.authorityName).toBe('');expect(p.fullText).toContain('not confirmed by CivicFlow');expect(p.fullText).toContain('original capture time is not verified');expect(p.fullText).not.toContain('In-app capture time');expect(p.fullText).not.toMatch(/\b(I|my|we|our)\b/i);expect(p.photo?.evidenceId).toBe('photo');
+    expect(buildAssistedPackage(complaint(),channel(),{},'kn',true).fullText).toContain('ನಾಗರಿಕರು');
+  });
+  it('does not silently truncate facts when an official limit is too small',()=>{const p=buildAssistedPackage(complaint(),{...channel(),max_chars:10},{},'en',true);expect(p.shortText).toBeNull();expect(p.shortTextFitsLimit).toBe(false);expect(p.fullText).toContain(complaint().description);});
+  it('does not claim a photo is available when no finalized evidence exists',()=>{
+    const missing=buildAssistedPackage({...complaint(),evidence:[]},null,{},'en');expect(missing.fullText).toContain('No finalized photo available');expect(missing.fullText).not.toContain('Photo available;');expect(missing.photo).toBeNull();
+    const pending=buildAssistedPackage({...complaint(),evidence_finalized:false},channel(),{},'en',true);expect(pending.fullText).toContain('No finalized photo available');expect(pending.photo).toBeNull();
+  });
+  it('offers an explicitly abbreviated version within the verified limit without removing location facts',()=>{
+    const p=buildAssistedPackage({...complaint(),description:'Damaged flooring. '.repeat(100)},{...channel(),max_chars:700},{},'en',true);
+    expect(p.shortText).not.toBeNull();expect([...p.shortText!].length).toBeLessThanOrEqual(700);expect(p.shortText).toContain('abbreviated');expect(p.shortText).toContain('Coordinates: 13, 77');expect(p.shortText).toContain('https://www.google.com/maps/');expect(p.fullText.length).toBeGreaterThan(p.shortText!.length);
+  });
+  it('GET is read-only, filters unverified and mismatched category candidates and checks ownership',async()=>{
+    m.channels.mockResolvedValue([channel(),{...channel(),channel_id:'unsafe',verification_status:'UNVERIFIED'},{...channel(),supported_issue_types:['other']}]);
+    const r=response();await getAssistedHandoff(request(),r,vi.fn());expect(r.json.mock.calls[0][0].data.channels).toHaveLength(1);expect(m.update).not.toHaveBeenCalled();expect(m.find.mock.calls[0][0].where).toEqual({id:'one',user_id:'owner'});
+    m.find.mockResolvedValue(null);const missing=response();await getAssistedHandoff(request(),missing,vi.fn());expect(missing.status).toHaveBeenCalledWith(404);
+  });
+  it('explicit choice prepares only READY with unverified ownership and audit has no complaint text',async()=>{const r=response();await recordHandoffOpened(request({channelId:'sample',lang:'en',consent:true,reminderOptIn:true}),r,vi.fn());const data=m.update.mock.calls[0][0].data;expect(data.status).toBe('READY_TO_FILE');expect(data.routing_evidence.resolution_type).toBe('NEEDS_MANUAL_CHECK');expect(data.routing_evidence.citizen_choice.scope_confirmed).toBe(false);expect(data.routing_confidence).toBe('MANUAL_CHECK');expect(data.followup_reminder_opt_in).toBe(true);expect(m.create.mock.calls[0][0].data.metadata).toEqual({channel_id:'sample',citizen_choice:true,request_hash:expect.any(String)});});
+  it('requires consent and key, refuses unverified channel and unfinished photos',async()=>{
+    const next=vi.fn();await recordHandoffOpened(request({channelId:'sample',consent:false}),response(),next);expect(next).toHaveBeenCalled();
+    const req=request({channelId:'sample',consent:true});req.get=()=>undefined;await recordHandoffOpened(req,response(),next);expect(next).toHaveBeenCalledTimes(2);
+    m.bytes.mockResolvedValue(Buffer.from('wrong'));const r=response();await recordHandoffOpened(request({channelId:'sample',consent:true}),r,vi.fn());expect(r.status).toHaveBeenCalledWith(409);expect(m.update).not.toHaveBeenCalled();
+  });
+  it('idempotent replay does not duplicate histories or audit events; conflicts do not change channel',async()=>{m.audit.mockResolvedValue({metadata:{channel_id:'sample',request_hash:crypto.createHash('sha256').update(JSON.stringify(['sample','en',null])).digest('hex')}});await recordHandoffOpened(request({channelId:'sample',consent:true}),response(),vi.fn());expect(m.update).not.toHaveBeenCalled();m.audit.mockResolvedValue({metadata:{channel_id:'other'}});const r=response();await recordHandoffOpened(request({channelId:'sample',consent:true}),r,vi.fn());expect(r.status).toHaveBeenCalledWith(409);});
+});

@@ -14,7 +14,7 @@ const complaint = () => ({ id: 'complaint', civicflow_id: 'CF-test', status: 'DR
 const route = () => ({ status: 200, body: { data: { resolution_type:'CONFIRMED_AUTHORITY', evidence:[], resolved: true, routing_confidence: 'HIGH', authority: { id: 'authority', name: 'Verified test authority' },
   department: { id: 'department' }, channels: [{ active: true, authority_id: 'authority', method: 'manual', verification_status: 'VERIFIED',
     source: 'https://official.example/responsibility', verification_date: '2026-10-19', verified_by: 'Sample Reviewer',
-    supported_issue_types: ['pothole_road_damage'], endpoint_ref: 'https://official.example/file' }] } } });
+    link_checked_at: '2026-10-19', evidence_ref: 'SAMPLE test evidence', exact_category_label: 'SAMPLE road damage', supported_issue_types: ['pothole_road_damage'], endpoint_ref: 'https://official.example/file' }] } } });
 function response() { const res: any = { status: vi.fn(), json: vi.fn() }; res.status.mockReturnValue(res); return res; }
 const req: any = { params: { id: 'complaint' }, user: { userId: 'owner' }, body: { reference: 'REF-1' } };
 

@@ -76,6 +76,12 @@ export const api = {
   listComplaints: () => apiRequest('/complaints'),
   getComplaint: (id: string) => apiRequest(`/complaints/${id}`),
   prepareHandoff: (id: string) => apiRequest(`/complaints/${id}/prepare`, { method: 'POST' }),
+  getHandoff: (id: string, channelId?: string, lang = 'en', signal?: AbortSignal) =>
+    apiRequest(`/complaints/${encodeURIComponent(id)}/handoff?lang=${encodeURIComponent(lang)}${channelId ? `&channelId=${encodeURIComponent(channelId)}` : ''}`, { signal }),
+  recordHandoffOpened: (id: string, payload: { channelId: string; lang: string; consent: true; reminderOptIn: boolean }, key: string) =>
+    apiRequest(`/complaints/${encodeURIComponent(id)}/handoff-opened`, { method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify(payload) }),
+  reportHandoffLink: (id: string, channelId: string, key: string) =>
+    apiRequest(`/complaints/${encodeURIComponent(id)}/handoff-link-problem`, { method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify({ channelId }) }),
   markFiled: (id: string) => apiRequest(`/complaints/${id}/mark-filed`, { method: 'POST' }),
   addReference: (id: string, reference: string) =>
     apiRequest(`/complaints/${id}/reference`, { method: 'POST', body: JSON.stringify({ reference }) }),

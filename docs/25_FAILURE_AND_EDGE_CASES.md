@@ -1,5 +1,10 @@
 # 25_FAILURE_AND_EDGE_CASES.md — CivicFlow Failure, Defect & Edge Case Ledger
 
+## Assisted-filing implementation — local work, 2026-10-20
+
+Plan 24 is implemented against the existing resolution types, adapters, authentication and evidence flow; no v3/H5 model is required. Backend packages reload from server data, verified channel choice is explicit, opening attempts remain distinct from citizen filing, and saved reports link to assisted filing. New nullable channel evidence/instruction/limit fields and opt-in in-app reminder dates use one NEW migration. Existing data is not promoted to VERIFIED. Local tests/review are recorded in docs/32_ASSISTED_FILING_LOCAL.md. Real channel activation and Android/iPhone checks remain external acceptance gates. No commit, push, deployment or production migration in this implementation batch.
+
+
 ## Railway intake phase 2 additions
 
 - DEF-RAIL-SCOPE-01 VERIFIED_LOCAL: expired/unsupported/conflicting intake rules cannot prepare a
