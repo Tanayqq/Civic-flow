@@ -147,7 +147,7 @@ describe('Authority Seed Data Validation & Modes (Strict Provenance Rules)', () 
 
       for (const file of files) {
         const content = fs.readFileSync(path.join(seedDir, file), 'utf8');
-        expect(content).not.toMatch(/@/);
+        expect(content).not.toMatch(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
       }
     });
   });

@@ -64,4 +64,19 @@ describe('server-backed assisted filing',()=>{
  it('stages a native phone link only after the server revalidates it, without prefill or an unsolicited call',async()=>{
    vi.spyOn(api,'markFiled').mockResolvedValue({success:true});vi.mocked(api.getHandoff).mockResolvedValue(result({method:'phone',channelUrl:'tel:12345'}));vi.mocked(api.recordHandoffOpened).mockResolvedValue({success:true,data:{complaint:{status:'READY_TO_FILE'},handoffPackage:{...samplePackage,method:'phone',channelUrl:'tel:12345'}}});vi.spyOn(window,'open').mockReturnValue(null);mount();expect(screen.queryByTestId('handoff-native-link')).not.toBeInTheDocument();fireEvent.click(await screen.findByRole('button',{name:'Copy and open SAMPLE intake'}));expect(await screen.findByTestId('handoff-native-link')).toHaveAttribute('href','tel:12345');expect(window.open).not.toHaveBeenCalled();expect(api.markFiled).not.toHaveBeenCalled();
  });
+ it('shows the official-system identity without promising an assigned owner or subtype',async()=>{
+   vi.mocked(api.getHandoff).mockResolvedValue(result({method:'official_intake',instructions:['SAMPLE: Select Station and choose the category there.']}));mount();
+   expect(await screen.findByText(/Indian Railways’ official complaint system/)).toBeInTheDocument();
+   expect(screen.queryByText(/the channel assigns the complaint/)).not.toBeInTheDocument();
+   expect(screen.getByTestId('handoff-channel-link')).toHaveAttribute('href',samplePackage.channelUrl);
+ });
+
+ it('copies the form-compatible variant and keeps the complete original accessible',async()=>{
+   vi.mocked(api.getHandoff).mockResolvedValue(result({method:'official_intake',formText:'SAMPLE form compatible text',shortText:'STALE unadapted short text',fullText:'SAMPLE original: 13, 77 & map'}));mount();
+   expect(await screen.findByRole('textbox',{name:'Complaint text'})).toHaveValue('SAMPLE form compatible text');
+   fireEvent.click(screen.getByRole('button',{name:'Copy Formatted Summary'}));
+   await waitFor(()=>expect(navigator.clipboard.writeText).toHaveBeenCalledWith('SAMPLE form compatible text'));
+   expect(screen.getByText('SAMPLE original: 13, 77 & map')).toBeInTheDocument();
+ });
+
 });

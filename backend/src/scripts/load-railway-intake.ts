@@ -3,19 +3,19 @@ import path from 'path';
 import { z } from 'zod';
 import { prisma } from '../infrastructure/db';
 import { checkRecordErrors } from './validate-seed-data';
-import { currentReviewedRecord, intakeCriteriaSchema, stationCodeSchema } from '../modules/authority/station-intake';
+import { currentReviewedRecord, publicIntakeCriteriaSchema, intakeCriteriaSchema, stationCodeSchema } from '../modules/authority/station-intake';
 
 const text=z.string().trim().min(1);
 const provenance={verification_status:z.enum(['SAMPLE','UNVERIFIED','VERIFIED']),source:text,verification_date:text,verified_by:text};
 const catalogSchema=z.object({version:z.literal(1),
   authorities:z.array(z.object({authority_id:text,name:text,type:text,official_website:text,contact_ref:text,...provenance}).strict()),
-  channels:z.array(z.object({channel_id:text,authority_id:text,method:z.literal('manual'),endpoint_ref:text,supported_issue_types:z.array(text),
+  channels:z.array(z.object({channel_id:text,authority_id:text,method:z.enum(['manual','official_intake']),endpoint_ref:text,supported_issue_types:z.array(text),
     active:z.boolean(),permission_note:text,max_chars:z.number().int().positive().max(2147483647).nullable().optional(),
     instructions_en:text.nullable().optional(),instructions_kn:text.nullable().optional(),
     exact_category_label:text.nullable().optional(),evidence_ref:text.nullable().optional(),link_checked_at:text.nullable().optional(),...provenance}).strict()),
   stations:z.array(z.object({station_code:stationCodeSchema,name:text.max(200),country_code:z.literal('IN'),network:text.max(80),active:z.boolean(),
     valid_until:text.nullable(),...provenance}).strict()),
-  rules:z.array(z.object({rule_id:text,authority_id:text,channel_id:text,issue_type:text,criteria:intakeCriteriaSchema,
+  rules:z.array(z.object({rule_id:text,authority_id:text,channel_id:text,issue_type:text,criteria:z.union([intakeCriteriaSchema,publicIntakeCriteriaSchema]),
     active:z.boolean(),valid_until:text.nullable(),...provenance}).strict()),
 }).strict();
 
@@ -35,6 +35,7 @@ export function validateRailwayCatalog(input:unknown,productionApply=false){
   for(const rule of catalog.rules){
     const channel=catalog.channels.find(row=>row.channel_id===rule.channel_id);
     if(!authorityIds.has(rule.authority_id)||!channel||channel.authority_id!==rule.authority_id||!channel.supported_issue_types.includes(rule.issue_type))throw new Error('Invalid intake rule links or unsupported issue');
+    if(!(channel.method==='official_intake'?publicIntakeCriteriaSchema:intakeCriteriaSchema).safeParse(rule.criteria).success)throw new Error('Intake criteria must match channel method');
     if(rule.active&&(!channel.active||channel.verification_status!=='VERIFIED'||catalog.authorities.find(row=>row.authority_id===rule.authority_id)?.verification_status!=='VERIFIED'))throw new Error('Active rule requires reviewed linked records');
   }
   return catalog;

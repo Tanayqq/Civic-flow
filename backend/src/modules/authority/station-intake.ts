@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { prisma } from '../../infrastructure/db';
-import { checkRecordErrors } from '../../scripts/validate-seed-data';
+import { checkRecordErrors, reviewToday } from '../../scripts/validate-seed-data';
 import { answerSchema, buildRoutingContract, checkedAnswers, RoutingEvidence } from './routing-contract';
 
 export const stationCodeSchema = z.string().trim().min(1).max(16).regex(/^[A-Z0-9][A-Z0-9 -]*$/);
@@ -9,12 +9,13 @@ export type StationSelection = z.infer<typeof stationSelectionSchema>;
 export const intakeCriteriaSchema = z.object({country_code:z.string().regex(/^[A-Z]{2}$/),network:z.string().min(1).max(80),
   required_answers:answerSchema.min(1).refine(answers => new Set(answers.map(a=>a.questionId)).size === answers.length && answers.every(a=>a.value !== 'unsure')),
 }).strict();
+export const publicIntakeCriteriaSchema=z.object({required_answers:intakeCriteriaSchema.shape.required_answers,description_disallowed_characters:z.string().min(1).max(80).optional(),omit_map_url_from_description:z.boolean().optional()}).strict();
 const validDate = (value: unknown): value is string => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date=new Date(`${value}T00:00:00Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === value;
 };
-export function currentReviewedRecord(record:any, expiryRequired=false, today=new Date().toISOString().slice(0,10)) {
+export function currentReviewedRecord(record:any, expiryRequired=false, today=reviewToday()) {
   if (!record || record.verification_status !== 'VERIFIED' || !validDate(record.verification_date) ||
       checkRecordErrors('intake',record,'id',true).length) return false;
   try {const source=new URL(record.source);if(source.username || source.password)return false;} catch{return false;}
@@ -43,7 +44,7 @@ export async function resolveStationIntake(issueType:string, checked:ReturnType<
   const station=await verifiedStation(selection.stationCode);
   if (!station) return manual('STATION_NOT_VERIFIED');
   const stationEvidence=recordEvidence('station',station.station_code,station);
-  const rules=await prisma.intakeRule.findMany({where:{issue_type:issueType,active:true,verification_status:'VERIFIED'},
+  const rules=await prisma.intakeRule.findMany({where:{issue_type:issueType,active:true,verification_status:'VERIFIED',channel:{method:'manual'}},
     include:{authority:true,channel:true},orderBy:{rule_id:'asc'},take:101});
   if (rules.length>=101)return manual('INTAKE_RULE_LIMIT',[stationEvidence]);
   if(rules.some(rule=>!intakeCriteriaSchema.safeParse(rule.criteria).success))return manual('INVALID_INTAKE_CONFIGURATION',[stationEvidence]);

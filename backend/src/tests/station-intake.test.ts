@@ -52,9 +52,10 @@ describe('station intake policy',()=>{
     for(const value of ['public_road','unsure'])expect(await resolveStationIntake('SAMPLE_issue',answers(value),selection)).toBeNull();
     expect(db.station).not.toHaveBeenCalled();
   });
-  it('keeps the real candidate catalog unverified and rejects production activation',()=>{
+  it('reviews only the public intake identity without adding station or ownership records',()=>{
     const catalog=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../../authority-data/railway-intake-catalog.json'),'utf8'));
-    expect(validateRailwayCatalog(catalog).stations).toHaveLength(0);expect(validateRailwayCatalog(catalog).rules).toHaveLength(0);
-    expect(()=>validateRailwayCatalog(catalog,true)).toThrow();
+    expect(validateRailwayCatalog(catalog,true).stations).toHaveLength(0);
+    expect(catalog.channels.every((c:any)=>c.method==='official_intake' && c.exact_category_label===null)).toBe(true);
+    expect(catalog.rules.every((r:any)=>r.criteria.required_answers.length===1)).toBe(true);
   });
 });

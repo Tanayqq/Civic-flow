@@ -169,7 +169,10 @@
     "noChannelHelp": "CivicFlow has not verified a filing channel for this issue, so it cannot offer an official filing button. You can copy the draft text. Copying does not send the complaint.",
     "draftCopied": "Draft text copied. Nothing has been sent; a verified filing channel is still needed.",
     "limitSubtitle": "Review the complaint length before continuing to the official channel.",
-    "textCopied": "Text copied. Nothing has been sent."
+    "textCopied": "Text copied. Nothing has been sent.",
+    "intakeIdentityOnly": "Indian Railways’ official complaint system. Select Station and choose the category there. Your premises answer is citizen-reported; a specific maintenance owner, subtype or platform is not verified.",
+    "formAdapted": "Copy text adapted to the official form’s published punctuation restrictions. The map URL is omitted; coordinates remain. Review the wording before submission. The complete original is preserved below.",
+    "originalText": "View complete original text and map link"
   },
   "detail": {
     "title": "Complaint Details",

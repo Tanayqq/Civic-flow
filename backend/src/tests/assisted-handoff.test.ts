@@ -31,6 +31,20 @@ describe('assisted handoff verified channels and honest delivery',()=>{
     expect(p.fullText).toContain('CivicFlow reference: CF-SAMPLE');
     expect(p.fullText).not.toContain('platform 3');
   });
+  it('allows a reviewed official system without prescribing a category, but rejects invented official labels',()=>{
+    const intake={...channel(),method:'official_intake',exact_category_label:null};
+    expect(actionableChannel(intake)).toBe(true);
+    expect(actionableChannel({...intake,exact_category_label:'Assumed flooring category'})).toBe(false);
+    const p=buildAssistedPackage(complaint(),intake,{resolution_type:'OFFICIAL_INTAKE_CHANNEL'},'en');
+    expect(p.fullText).toContain('CivicFlow classification: SAMPLE category');
+    expect(p.fullText).not.toContain('Official category:');expect(p.canOpen).toBe(true);
+  });
+  it('preserves original facts while adapting a copy variant to published form restrictions',()=>{
+    const p=buildAssistedPackage(complaint(),{...channel(),method:'official_intake',exact_category_label:null},{description_disallowed_characters:'{}!@#$^:;&+=₹÷,*%"',omit_map_url_from_description:true},'en');
+    expect(p.fullText).toContain('https://www.google.com/maps/');
+    expect(p.formText).not.toMatch(/[{}!@#$^:;&+=₹÷,*%"]|https:/);
+    expect(p.formText).toContain('13  77');expect(p.formText).toContain(complaint().description);expect(p.formText).toContain('CF-SAMPLE');
+  });
   it('does not silently truncate facts when an official limit is too small',()=>{const p=buildAssistedPackage(complaint(),{...channel(),max_chars:10},{},'en',true);expect(p.shortText).toBeNull();expect(p.shortTextFitsLimit).toBe(false);expect(p.fullText).toContain(complaint().description);});
   it('does not claim a photo is available when no finalized evidence exists',()=>{
     const missing=buildAssistedPackage({...complaint(),evidence:[]},null,{},'en');expect(missing.fullText).toContain('No finalized photo available');expect(missing.fullText).not.toContain('Photo available;');expect(missing.photo).toBeNull();

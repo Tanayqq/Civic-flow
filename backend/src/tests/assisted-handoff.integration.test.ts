@@ -62,4 +62,31 @@ describe('assisted handoff authenticated HTTP/database integration',()=>{
     expect((await report(channelId+'-unverified','unverified')).status).toBe(404);
   });
 
+  it('offers premises-only official intake without station identity, but excludes public roads, other facilities, unsure and stale answers',async()=>{
+    const intakeId=channelId+'-directory';
+    const question={id:'premises',text:{en:'SAMPLE premises?',kn:'ಮಾದರಿ'},options:[
+      {value:'railway_station',en:'SAMPLE Indian Railways station',kn:'ಮಾದರಿ',requires_manual_check:true,requires_station_confirmation:true},
+      {value:'public_road',en:'SAMPLE road',kn:'ಮಾದರಿ',requires_manual_check:false,requires_station_confirmation:false},
+      {value:'other_compound',en:'SAMPLE another facility',kn:'ಮಾದರಿ',requires_manual_check:true,requires_station_confirmation:false},
+      {value:'unsure',en:'SAMPLE unsure',kn:'ಮಾದರಿ',requires_manual_check:true,requires_station_confirmation:false}]};
+    await prisma.issueCategory.update({where:{category_id:categoryId},data:{routing_questions:[question]}});
+    await prisma.submissionChannel.create({data:{channel_id:intakeId,authority_id:authorityId,method:'official_intake',endpoint_ref:'https://sample.example.invalid/system',supported_issue_types:[code],link_checked_at:date,evidence_ref:'SAMPLE system identity',exact_category_label:null,...source}});
+    await prisma.intakeRule.create({data:{rule_id:intakeId,authority_id:authorityId,channel_id:intakeId,issue_type:code,criteria:{required_answers:[{questionId:'premises',value:'railway_station'}]},active:true,valid_until:'2099-01-01',...source}});
+    for(const value of ['railway_station','public_road','other_compound','unsure']){
+      const option=question.options.find(o=>o.value===value)!;
+      await prisma.complaint.update({where:{id:complaintId},data:{status:'DRAFT',station_code:null,station_confirmation:undefined,routing_answers:[{questionId:'premises',value,question:question.text,answer:{en:option.en,kn:option.kn},source:'citizen_reported'}]}});
+      const response=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie).query({channelId:intakeId});
+      expect(response.status).toBe(200);expect(response.body.data.handoffPackage.canOpen).toBe(value==='railway_station');
+      if(value==='railway_station'){
+        expect(response.body.data.handoffPackage.resolutionType).toBe('OFFICIAL_INTAKE_CHANNEL');
+        expect(response.body.data.handoffPackage.fullText).not.toContain('Official category:');
+        const opened=await request(app).post(`/api/complaints/${complaintId}/handoff-opened`).set('Cookie',cookie).set('X-Requested-With','XMLHttpRequest').set('Idempotency-Key','SAMPLE-directory-open').send({channelId:intakeId,consent:true});
+        expect(opened.status).toBe(200);expect(opened.body.data.complaint.status).toBe('READY_TO_FILE');expect(opened.body.data.complaint.routing_confidence).toBe('MANUAL_CHECK');
+      }
+    }
+    await prisma.complaint.update({where:{id:complaintId},data:{routing_answers:[{questionId:'premises',value:'railway_station',question:question.text,answer:{en:'FORGED',kn:'ಮಾದರಿ'},source:'citizen_reported'}]}});
+    const stale=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie).query({channelId:intakeId});expect(stale.body.data.handoffPackage.canOpen).toBe(false);
+    await prisma.issueCategory.update({where:{category_id:categoryId},data:{routing_questions:[]}});
+  });
+
 });

@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { checkRecordErrors } from '../scripts/validate-seed-data';
+import { describe, it, expect, vi } from 'vitest';
+import { checkRecordErrors, reviewToday } from '../scripts/validate-seed-data';
 
 const record = {channel_id:'SAMPLE-channel',verification_status:'SAMPLE' as const,
   source:'https://example.invalid/SAMPLE',verified_by:'SAMPLE fixture',supported_issue_types:['SAMPLE_issue']};
@@ -23,4 +23,10 @@ describe('assisted-filing channel seed fields',()=>{
     expect(errors({exact_category_label:'SAMPLE exact label',supported_issue_types:['SAMPLE_a','SAMPLE_b']})).not.toEqual([]);
     expect(errors({exact_category_label:'SAMPLE exact label',evidence_ref:'SAMPLE-review-1'})).toEqual([]);
   });
+  it('uses the India review calendar at the UTC day boundary',()=>{
+    vi.useFakeTimers();
+    try { vi.setSystemTime(new Date('2026-10-20T20:00:00Z')); expect(reviewToday()).toBe('2026-10-21'); expect(errors({link_checked_at:'2026-10-21'})).toEqual([]); expect(errors({link_checked_at:'2026-10-22'}).length).toBeGreaterThan(0); }
+    finally { vi.useRealTimers(); }
+  });
+
 });

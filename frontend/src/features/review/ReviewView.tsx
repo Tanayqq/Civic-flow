@@ -762,7 +762,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
       </div>
 
       {saveError && <p role="alert" className="text-sm text-[#A80000]">{saveError}</p>}
-      {savedDraftId && <p role="status" data-testid="saved-draft-notice" className="text-sm">{t('review.draftSavedNeedsVerification')}</p>}
+      {savedDraftId && <p role="status" data-testid="saved-draft-notice" className="text-sm">{t('review.draftSavedNeedsVerification')} <button className="underline" onClick={() => navigate(`/handoff/${savedDraftId}`)}>{t('handoff.resumeAssisted')}</button></p>}
       {/* Action Footer */}
       <div className="flex flex-wrap gap-3 justify-between items-center pt-4 border-t border-[#E0E0E0]">
         <Button variant="subtle" onClick={() => navigate('/capture')}>

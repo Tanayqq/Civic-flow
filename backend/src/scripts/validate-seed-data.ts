@@ -10,6 +10,8 @@ interface BaseRecord {
   [key: string]: any;
 }
 
+// Review dates are calendar dates for the India deployment, independent of host timezone.
+export const reviewToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const SEED_DIR = path.resolve(__dirname, '../../../authority-data');
 
 let errorCount = 0;
@@ -122,7 +124,7 @@ export function checkRecordErrors(
       if (isNaN(parsedDate.getTime())) {
         errors.push(`Invalid calendar date ('${dateVal}') for VERIFIED record`);
       } else {
-        const todayStr = new Date().toISOString().slice(0, 10);
+        const todayStr = reviewToday();
         if (dateVal > todayStr) {
           errors.push(`verification_date ('${dateVal}') cannot be in the future for VERIFIED record`);
         }
@@ -148,7 +150,7 @@ export function checkRecordErrors(
     if (record.link_checked_at != null) {
       const value = record.link_checked_at;
       const parsed = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;
-      if (!parsed || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value || value > new Date().toISOString().slice(0, 10)) {
+      if (!parsed || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value || value > reviewToday()) {
         errors.push('link_checked_at must be a real nonfuture calendar date or null');
       }
     }
