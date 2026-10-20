@@ -87,6 +87,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, channe
     const pkg = (loadedContext.current === context ? data?.handoffPackage : null) || (!id ? handoffPackage : null), channels: any[] = loadedContext.current === context ? data?.channels || [] : [];
     const text = (short && pkg?.shortText ? pkg.shortText : pkg?.fullText) || '';
     const url = safeEndpoint(pkg) || (!id ? safeHttps(channel?.endpoint_ref) : '');
+    const exceedsLimit = Boolean(pkg?.channelId && pkg?.maxChars && pkg?.shortTextFitsLimit === false);
     const canOpen = Boolean(url && !loading && (id ? pkg?.canOpen === true : pkg?.channelVerified === true || channel?.verification_status === 'VERIFIED'));
     const phone = !id && phoneChannel?.verification_status === 'VERIFIED' ? phoneChannel.endpoint_ref?.replace(/^tel:/, '') : '';
     useEffect(() => {
@@ -121,7 +122,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, channe
         await navigator.clipboard.writeText(text);
         if (current.current === started) {
             setFallback(false);
-            setCopyMessage(t('handoff.summaryCopied'));
+            setCopyMessage(t(canOpen ? 'handoff.summaryCopied' : exceedsLimit ? 'handoff.textCopied' : 'handoff.draftCopied'));
         }
     }
     catch {
@@ -240,14 +241,14 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, channe
             setBusy(false);
     } };
     return <div className="max-w-2xl mx-auto space-y-6 py-4">
-    <div className="flex items-center justify-between"><div><h1 className="text-xl font-bold">{t('handoff.title')}</h1><p className="text-xs">{t('handoff.subtitle')}</p></div><Badge status={filed ? 'FILED_BY_CITIZEN' : data?.complaintStatus || 'DRAFT'}/></div>
+    <div className="flex items-center justify-between"><div><h1 className="text-xl font-bold">{t('handoff.title')}</h1><p className="text-xs">{t(pkg && !canOpen ? (exceedsLimit ? 'handoff.limitSubtitle' : 'handoff.draftSubtitle') : 'handoff.subtitle')}</p></div><Badge status={filed ? 'FILED_BY_CITIZEN' : data?.complaintStatus || 'DRAFT'}/></div>
     {loading && <p role="status">{t('common.loading')}</p>}{error && <Card><p role="alert">{error}</p><Button onClick={() => setRetry(n => n + 1)}>{t('handoff.retry')}</Button></Card>}
     {channels.length > 0 && <Card><label htmlFor="handoff-channel">{t('handoff.chooseChannel')}</label><select id="handoff-channel" value={selected || pkg?.channelId || ''} onChange={e => setSelected(e.target.value)}><option value="">{t('handoff.choosePlaceholder')}</option>{channels.map(c => <option key={c.channelId} value={c.channelId}>{c.name}</option>)}</select></Card>}
     {pkg?.resolutionType === 'OFFICIAL_INTAKE_CHANNEL' && <Card data-testid="intake-handoff-notice"><h2>{t('routing.intakeTitle')}: {pkg.authorityName}</h2><p>{t('station.ownerUnconfirmed')}</p><p>{t('station.manualSteps')}</p></Card>}
     {pkg?.resolutionType === 'CONFIRMED_AUTHORITY' && <Card><h2>{t('routing.authorityTitle')}: {pkg.authorityName}</h2></Card>}
     {pkg?.citizenChoice && <Card>{t('handoff.citizenChoice')}</Card>}
-    <Card className="space-y-4"><h2 className="font-semibold">{t('handoff.instructionsTitle')}</h2><ol className="list-decimal pl-5 text-sm space-y-2">{[0, 1, 2, 3].map(n => <li key={n}>{t(`handoff.instructions.${n}`)}</li>)}</ol>
-      {pkg?.instructions?.map((s: string, n: number) => <p key={n}>{s}</p>)}{!pkg && !loading && <p>{t('handoff.noPackage')}</p>}
+    <Card className="space-y-4">{pkg && !canOpen && !exceedsLimit && <div role="status"><h2 className="font-semibold">{t('handoff.noChannelTitle')}</h2><p>{t('handoff.noChannelHelp')}</p></div>}{(canOpen || exceedsLimit) && <><h2 className="font-semibold">{t('handoff.instructionsTitle')}</h2><ol className="list-decimal pl-5 text-sm space-y-2">{[0, 1, 2, 3].map(n => <li key={n}>{t(`handoff.instructions.${n}`)}</li>)}</ol>
+      {pkg?.instructions?.map((s: string, n: number) => <p key={n}>{s}</p>)}</>}{!pkg && !loading && <p>{t('handoff.noPackage')}</p>}
       {text && <><label htmlFor="handoff-text">{t('handoff.complaintText')}</label><textarea id="handoff-text" ref={textBox} value={text} readOnly rows={10} className="w-full p-3 border rounded text-sm"/>
         {pkg.shortText && pkg.shortText !== pkg.fullText && <label className="block"><input type="checkbox" checked={short} onChange={e => setShort(e.target.checked)}/>{t('handoff.useShort')}</label>}
         {pkg.maxChars && pkg.shortTextFitsLimit === false && <p>{t('handoff.tooLong')}</p>}

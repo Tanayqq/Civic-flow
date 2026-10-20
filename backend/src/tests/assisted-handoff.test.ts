@@ -23,14 +23,22 @@ describe('assisted handoff verified channels and honest delivery',()=>{
     expect(p.resolutionType).toBe('NEEDS_MANUAL_CHECK');expect(p.authorityName).toBe('');expect(p.fullText).toContain('not confirmed by CivicFlow');expect(p.fullText).toContain('original capture time is not verified');expect(p.fullText).not.toContain('In-app capture time');expect(p.fullText).not.toMatch(/\b(I|my|we|our)\b/i);expect(p.photo?.evidenceId).toBe('photo');
     expect(buildAssistedPackage(complaint(),channel(),{},'kn',true).fullText).toContain('ನಾಗರಿಕರು');
   });
+  it('writes an actionable request with paragraph breaks and preserves the reference and citizen description',()=>{
+    const p=buildAssistedPackage(complaint(),null,{},'en');
+    expect(p.fullText).toMatch(/^Subject: Request to inspect/);
+    expect(p.fullText).toContain('\n\nDescription provided by citizen: Broken flooring reported');
+    expect(p.fullText).toContain('Please inspect the reported location');
+    expect(p.fullText).toContain('CivicFlow reference: CF-SAMPLE');
+    expect(p.fullText).not.toContain('platform 3');
+  });
   it('does not silently truncate facts when an official limit is too small',()=>{const p=buildAssistedPackage(complaint(),{...channel(),max_chars:10},{},'en',true);expect(p.shortText).toBeNull();expect(p.shortTextFitsLimit).toBe(false);expect(p.fullText).toContain(complaint().description);});
   it('does not claim a photo is available when no finalized evidence exists',()=>{
     const missing=buildAssistedPackage({...complaint(),evidence:[]},null,{},'en');expect(missing.fullText).toContain('No finalized photo available');expect(missing.fullText).not.toContain('Photo available;');expect(missing.photo).toBeNull();
     const pending=buildAssistedPackage({...complaint(),evidence_finalized:false},channel(),{},'en',true);expect(pending.fullText).toContain('No finalized photo available');expect(pending.photo).toBeNull();
   });
   it('offers an explicitly abbreviated version within the verified limit without removing location facts',()=>{
-    const p=buildAssistedPackage({...complaint(),description:'Damaged flooring. '.repeat(100)},{...channel(),max_chars:700},{},'en',true);
-    expect(p.shortText).not.toBeNull();expect([...p.shortText!].length).toBeLessThanOrEqual(700);expect(p.shortText).toContain('abbreviated');expect(p.shortText).toContain('Coordinates: 13, 77');expect(p.shortText).toContain('https://www.google.com/maps/');expect(p.fullText.length).toBeGreaterThan(p.shortText!.length);
+    const p=buildAssistedPackage({...complaint(),description:'Damaged flooring. '.repeat(100)},{...channel(),max_chars:1100},{},'en',true);
+    expect(p.shortText).not.toBeNull();expect([...p.shortText!].length).toBeLessThanOrEqual(1100);expect(p.shortText).toContain('abbreviated');expect(p.shortText).toContain('Coordinates: 13, 77');expect(p.shortText).toContain('https://www.google.com/maps/');expect(p.fullText.length).toBeGreaterThan(p.shortText!.length);
   });
   it('GET is read-only, filters unverified and mismatched category candidates and checks ownership',async()=>{
     m.channels.mockResolvedValue([channel(),{...channel(),channel_id:'unsafe',verification_status:'UNVERIFIED'},{...channel(),supported_issue_types:['other']}]);

@@ -76,7 +76,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
       </BrowserRouter>
     );
 
-    expect(screen.getByText(/Official Filing Steps/i)).toBeInTheDocument();
+    expect(screen.getByText(/No verified filing package is available/i)).toBeInTheDocument();
     expect(screen.getByText(/I've filed it/i)).toBeInTheDocument();
     expect(screen.getByText(/Never mark filed unless you have submitted/i)).toBeInTheDocument();
     // No link rendered for unverified/no-url default
@@ -99,8 +99,8 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
     // No link button rendered
     expect(screen.queryByTestId('handoff-channel-link')).not.toBeInTheDocument();
     // Plain-text instructions rendered
-    expect(screen.getByText(/Official Filing Steps/i)).toBeInTheDocument();
-    expect(screen.getByText(/Copy your formatted complaint summary below/i)).toBeInTheDocument();
+    expect(screen.getByText(/No verified filing link is available/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Open the selected official channel/i)).not.toBeInTheDocument();
   });
 
   it('renders HandoffView with link button only when verified URL exists', () => {

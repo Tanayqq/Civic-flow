@@ -28,9 +28,9 @@ export function buildAssistedPackage(c:any,channel:any|null,route:any,lang:'en'|
   const t=(en:string,kn:string)=>lang==='kn'?kn:en;
   const category=channel?.exact_category_label || (lang==='kn'?c.category.name_kn:c.category.name_en);
   const coords=`${c.location_lat}, ${c.location_lng}`;
-  const facts=[`CivicFlow ${t('reference','ಉಲ್ಲೇಖ')}: ${c.civicflow_id}`,
+  const facts=[`${t('Subject: Request to inspect and address the reported issue','ವಿಷಯ: ವರದಿಯಾದ ಸಮಸ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಕ್ರಮ ಕೈಗೊಳ್ಳಲು ವಿನಂತಿ')}`,
     `${t(channel?'Official category':'CivicFlow classification',channel?'ಅಧಿಕೃತ ವರ್ಗ':'CivicFlow ವರ್ಗೀಕರಣ')}: ${category}`,
-    `${t('Citizen description (reported by citizen)','ನಾಗರಿಕರ ವಿವರಣೆ (ನಾಗರಿಕರು ತಿಳಿಸಿದ್ದು)')}: ${c.description}`,
+    `${t('Description provided by citizen','ನಾಗರಿಕರ ವಿವರಣೆ (ನಾಗರಿಕರು ತಿಳಿಸಿದ್ದು)')}: ${c.description}`,
     `${t('Location (confirmed by citizen)','ಸ್ಥಳ (ನಾಗರಿಕರು ದೃಢಪಡಿಸಿದ್ದು)')}: ${c.location_address||coords}`,
     `${t('Coordinates','ನಿರ್ದೇಶಾಂಕಗಳು')}: ${coords}`,
     `${t('Map','ನಕ್ಷೆ')}: https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coords)}`];
@@ -39,17 +39,19 @@ export function buildAssistedPackage(c:any,channel:any|null,route:any,lang:'en'|
   else facts.push(t('Imported photo; original capture time is not verified.','ಆಮದು ಮಾಡಿದ ಚಿತ್ರ; ಮೂಲ ಚಿತ್ರ ತೆಗೆದ ಸಮಯ ಪರಿಶೀಲಿಸಿಲ್ಲ.'));
   if(photo?.gps_accuracy!=null&&Number.isFinite(photo.gps_accuracy))facts.push(`${t('Recorded GPS accuracy (not confirmed issue accuracy)','ದಾಖಲಾದ GPS ನಿಖರತೆ (ಸಮಸ್ಯೆಯ ಸ್ಥಳದ ನಿಖರತೆ ದೃಢಪಡಿಸಿಲ್ಲ)')}: ${photo.gps_accuracy} m`);
   for(const a of Array.isArray(c.routing_answers)?c.routing_answers:[])if(a.question?.[lang]&&a.answer?.[lang])facts.push(`${a.question[lang]}: ${a.answer[lang]} (${t('reported by citizen','ನಾಗರಿಕರು ತಿಳಿಸಿದ್ದು')})`);
+  facts.push(t('Please inspect the reported location, assess the issue and take appropriate action. If it falls outside the receiving office’s remit, please advise the appropriate complaint channel.','ವರದಿಯಾದ ಸ್ಥಳವನ್ನು ಪರಿಶೀಲಿಸಿ, ಸಮಸ್ಯೆಯನ್ನು ಮೌಲ್ಯಮಾಪನ ಮಾಡಿ ಸೂಕ್ತ ಕ್ರಮ ಕೈಗೊಳ್ಳಿ. ಇದು ಸ್ವೀಕರಿಸುವ ಕಚೇರಿಯ ವ್ಯಾಪ್ತಿಗೆ ಬಾರದಿದ್ದರೆ, ಸೂಕ್ತ ದೂರು ಮಾರ್ಗವನ್ನು ತಿಳಿಸಿ.'));
+  facts.push(`CivicFlow ${t('reference','ಉಲ್ಲೇಖ')}: ${c.civicflow_id}`);
   facts.push(photo && c.evidence_finalized!==false ? t('Photo available; the citizen will attach it to the official complaint.','ಚಿತ್ರ ಲಭ್ಯವಿದೆ; ನಾಗರಿಕರು ಅದನ್ನು ಅಧಿಕೃತ ದೂರಿಗೆ ಲಗತ್ತಿಸಬೇಕು.') : t('No finalized photo available; photo saving must be completed before filing.','ಪೂರ್ಣವಾಗಿ ಉಳಿಸಿದ ಚಿತ್ರ ಲಭ್ಯವಿಲ್ಲ; ದೂರು ಸಲ್ಲಿಸುವ ಮೊದಲು ಚಿತ್ರ ಉಳಿಸುವುದನ್ನು ಪೂರ್ಣಗೊಳಿಸಬೇಕು.'));
   if(citizenChoice)facts.push(t('Channel chosen by citizen; responsibility and intake scope are not confirmed by CivicFlow.','ನಾಗರಿಕರು ಆಯ್ಕೆ ಮಾಡಿದ ಮಾರ್ಗ; ಜವಾಬ್ದಾರಿ ಮತ್ತು ಸ್ವೀಕೃತಿ ವ್ಯಾಪ್ತಿಯನ್ನು CivicFlow ದೃಢಪಡಿಸಿಲ್ಲ.'));
   else if(route?.resolution_type==='OFFICIAL_INTAKE_CHANNEL')facts.push(t('Official intake channel; specific maintenance owner is not confirmed.','ಅಧಿಕೃತ ದೂರು ಸ್ವೀಕೃತಿ ಮಾರ್ಗ; ನಿರ್ದಿಷ್ಟ ನಿರ್ವಹಣಾ ಸಂಸ್ಥೆ ದೃಢಪಟ್ಟಿಲ್ಲ.'));
-  const fullText=facts.join('\n'),maxChars=Number.isInteger(channel?.max_chars)&&channel.max_chars>0?channel.max_chars:null;
+  const fullText=facts.join('\n\n'),maxChars=Number.isInteger(channel?.max_chars)&&channel.max_chars>0?channel.max_chars:null;
   // Never silently discard confirmed facts to fit a small official limit.
   let shortText:string|null=fullText;
   if(maxChars && [...fullText].length>maxChars){
     const prefix=t('Citizen description (abbreviated; review full text)','ನಾಗರಿಕರ ವಿವರಣೆ (ಸಂಕ್ಷಿಪ್ತ; ಪೂರ್ಣ ಪಠ್ಯ ಪರಿಶೀಲಿಸಿ)')+': ';
-    const remaining=facts.filter((_,i)=>i!==2).join('\n');
+    const remaining=facts.filter((_,i)=>i!==2).join('\n\n');
     const available=maxChars-[...remaining].length-[...prefix].length-3;
-    shortText=available>=40 ? [...facts.slice(0,2),prefix+[...c.description].slice(0,available).join('')+'…',...facts.slice(3)].join('\n') : null;
+    shortText=available>=40 ? [...facts.slice(0,2),prefix+[...c.description].slice(0,available).join('')+'…',...facts.slice(3)].join('\n\n') : null;
   }
   const canOpen=Boolean(channel&&actionableChannel(channel)&&shortText!==null);
   return {complaintId:c.id,civicflowId:c.civicflow_id,category,description:c.description,locationAddress:c.location_address,

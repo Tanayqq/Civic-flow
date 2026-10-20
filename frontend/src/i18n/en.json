@@ -163,7 +163,13 @@
     "referenceLabel": "Official reference number (optional, reported by you)",
     "referenceSaved": "Reference saved as reported by you.",
     "resumeAssisted": "Prepare assisted filing",
-    "continueNative": "Continue with the selected channel"
+    "continueNative": "Continue with the selected channel",
+    "draftSubtitle": "Prepare and save your complaint text. A verified filing channel is not available yet.",
+    "noChannelTitle": "No verified filing link is available",
+    "noChannelHelp": "CivicFlow has not verified a filing channel for this issue, so it cannot offer an official filing button. You can copy the draft text. Copying does not send the complaint.",
+    "draftCopied": "Draft text copied. Nothing has been sent; a verified filing channel is still needed.",
+    "limitSubtitle": "Review the complaint length before continuing to the official channel.",
+    "textCopied": "Text copied. Nothing has been sent."
   },
   "detail": {
     "title": "Complaint Details",
