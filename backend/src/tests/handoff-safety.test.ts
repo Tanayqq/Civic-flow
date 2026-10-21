@@ -1,3 +1,4 @@
+import { reviewedEvidence } from './evidence-fixtures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import crypto from 'crypto';
 const mocks = vi.hoisted(() => ({ findFirst: vi.fn(), update: vi.fn(), getFileBuffer: vi.fn(), resolve: vi.fn() }));
@@ -12,7 +13,7 @@ const evidence = { file_path: 'evidence/photo', file_size: bytes.length, mime_ty
 const complaint = () => ({ id: 'complaint', civicflow_id: 'CF-test', status: 'DRAFT', category: { active: true, code: 'pothole_road_damage', name_en: 'Road damage' },
   location_lat: 13.3, location_lng: 77.1, description: 'Citizen description', evidence: [evidence] });
 const route = () => ({ status: 200, body: { data: { resolution_type:'CONFIRMED_AUTHORITY', evidence:[], resolved: true, routing_confidence: 'HIGH', authority: { id: 'authority', name: 'Verified test authority' },
-  department: { id: 'department' }, channels: [{ active: true, authority_id: 'authority', method: 'manual', verification_status: 'VERIFIED',
+  department: { id: 'department' }, channels: [{ ...reviewedEvidence('https://official.example/file'), active: true, authority_id: 'authority', method: 'manual', verification_status: 'VERIFIED',
     source: 'https://official.example/responsibility', verification_date: '2026-10-19', verified_by: 'Sample Reviewer',
     link_checked_at: '2026-10-19', evidence_ref: 'SAMPLE test evidence', exact_category_label: 'SAMPLE road damage', supported_issue_types: ['pothole_road_damage'], endpoint_ref: 'https://official.example/file' }] } } });
 function response() { const res: any = { status: vi.fn(), json: vi.fn() }; res.status.mockReturnValue(res); return res; }
@@ -39,7 +40,7 @@ describe('Verified handoff safety boundary', () => {
   it.each(['inactive', 'unverified', 'wrong-authority', 'wrong-category', 'missing-source', 'unsafe-url'])('rejects %s channels', async kind => {
     const result = route(); const channel = result.body.data.channels[0];
     if (kind === 'inactive') channel.active = false;
-    if (kind === 'unverified') channel.verification_status = 'UNVERIFIED';
+    if (kind === 'unverified') channel.identity_status = 'UNVERIFIED';
     if (kind === 'wrong-authority') channel.authority_id = 'other';
     if (kind === 'wrong-category') channel.supported_issue_types = ['other'];
     if (kind === 'missing-source') channel.source = '';

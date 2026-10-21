@@ -8,12 +8,24 @@
       "garbage_dumping",
       "pothole_road_damage"
     ],
-    "active": true,
+    "active": false,
     "verification_status": "UNVERIFIED",
     "source": "TODO: needs human verification (previously cited: GBA / Sahaaya 2.0 Public Grievance Portal)",
     "verification_date": "2026-09-30",
     "verified_by": "TODO: human verifier",
-    "permission_note": "Public citizen grievance portal (assisted filing mode)"
+    "permission_note": "Public citizen grievance portal (assisted filing mode)",
+    "identity_status": "UNVERIFIED",
+    "intake_scope_status": "UNVERIFIED",
+    "ownership_status": "UNVERIFIED",
+    "official_url_checked": null,
+    "page_loaded_ok": false,
+    "coverage_statement": null,
+    "ownership_statement": null,
+    "helpline_displayed": null,
+    "date_checked": null,
+    "reviewer": null,
+    "evidence_ref": null,
+    "notes": null
   },
   {
     "channel_id": "chan-gba-helpline-1533",
@@ -24,12 +36,24 @@
       "garbage_dumping",
       "pothole_road_damage"
     ],
-    "active": true,
+    "active": false,
     "verification_status": "UNVERIFIED",
     "source": "TODO: needs human verification (previously cited: GBA 24x7 Control Room Directory)",
     "verification_date": "2026-09-30",
     "verified_by": "TODO: human verifier",
-    "permission_note": "Toll-free citizen emergency civic helpline"
+    "permission_note": "Toll-free citizen emergency civic helpline",
+    "identity_status": "UNVERIFIED",
+    "intake_scope_status": "UNVERIFIED",
+    "ownership_status": "UNVERIFIED",
+    "official_url_checked": null,
+    "page_loaded_ok": false,
+    "coverage_statement": null,
+    "ownership_statement": null,
+    "helpline_displayed": null,
+    "date_checked": null,
+    "reviewer": null,
+    "evidence_ref": null,
+    "notes": null
   },
   {
     "channel_id": "chan-bwssb-helpline-1916",
@@ -40,12 +64,24 @@
       "water_leakage_sewage",
       "open_manhole"
     ],
-    "active": true,
+    "active": false,
     "verification_status": "UNVERIFIED",
     "source": "TODO: needs human verification (previously cited: BWSSB Central Control Room Directory)",
     "verification_date": "2026-09-30",
     "verified_by": "TODO: human verifier",
-    "permission_note": "24x7 water and sewerage grievance helpline"
+    "permission_note": "24x7 water and sewerage grievance helpline",
+    "identity_status": "UNVERIFIED",
+    "intake_scope_status": "UNVERIFIED",
+    "ownership_status": "UNVERIFIED",
+    "official_url_checked": null,
+    "page_loaded_ok": false,
+    "coverage_statement": null,
+    "ownership_statement": null,
+    "helpline_displayed": null,
+    "date_checked": null,
+    "reviewer": null,
+    "evidence_ref": null,
+    "notes": null
   },
   {
     "channel_id": "chan-bescom-helpline-1912",
@@ -55,11 +91,23 @@
     "supported_issue_types": [
       "streetlight_fault"
     ],
-    "active": true,
+    "active": false,
     "verification_status": "UNVERIFIED",
     "source": "TODO: needs human verification (previously cited: BESCOM Consumer Grievance Redressal Directory)",
     "verification_date": "2026-09-30",
     "verified_by": "TODO: human verifier",
-    "permission_note": "24x7 electricity and street lighting helpline"
+    "permission_note": "24x7 electricity and street lighting helpline",
+    "identity_status": "UNVERIFIED",
+    "intake_scope_status": "UNVERIFIED",
+    "ownership_status": "UNVERIFIED",
+    "official_url_checked": null,
+    "page_loaded_ok": false,
+    "coverage_statement": null,
+    "ownership_statement": null,
+    "helpline_displayed": null,
+    "date_checked": null,
+    "reviewer": null,
+    "evidence_ref": null,
+    "notes": null
   }
 ]

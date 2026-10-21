@@ -2,21 +2,25 @@ import fs from 'fs';
 import path from 'path';
 import { z } from 'zod';
 import { prisma } from '../infrastructure/db';
-import { checkRecordErrors } from './validate-seed-data';
+import { checkRecordErrors, channelEvidenceGates } from './validate-seed-data';
 import { currentReviewedRecord, publicIntakeCriteriaSchema, intakeCriteriaSchema, stationCodeSchema } from '../modules/authority/station-intake';
 
 const text=z.string().trim().min(1);
 const provenance={verification_status:z.enum(['SAMPLE','UNVERIFIED','VERIFIED']),source:text,verification_date:text,verified_by:text};
+const status=z.enum(['UNVERIFIED','VERIFIED','CONFLICTING','NOT_ESTABLISHED']).default('UNVERIFIED');
+const evidence={identity_status:status,intake_scope_status:status,ownership_status:status,
+  official_url_checked:text.nullable().optional(),page_loaded_ok:z.boolean().default(false),coverage_statement:text.nullable().optional(),ownership_statement:text.nullable().optional(),
+  helpline_displayed:text.nullable().optional(),date_checked:text.nullable().optional(),reviewer:text.nullable().optional(),notes:text.nullable().optional()};
 const catalogSchema=z.object({version:z.literal(1),
   authorities:z.array(z.object({authority_id:text,name:text,type:text,official_website:text,contact_ref:text,...provenance}).strict()),
   channels:z.array(z.object({channel_id:text,authority_id:text,method:z.enum(['manual','official_intake']),endpoint_ref:text,supported_issue_types:z.array(text),
     active:z.boolean(),permission_note:text,max_chars:z.number().int().positive().max(2147483647).nullable().optional(),
     instructions_en:text.nullable().optional(),instructions_kn:text.nullable().optional(),
-    exact_category_label:text.nullable().optional(),evidence_ref:text.nullable().optional(),link_checked_at:text.nullable().optional(),...provenance}).strict()),
+    exact_category_label:text.nullable().optional(),evidence_ref:text.nullable().optional(),link_checked_at:text.nullable().optional(),...evidence,...provenance}).strict()),
   stations:z.array(z.object({station_code:stationCodeSchema,name:text.max(200),country_code:z.literal('IN'),network:text.max(80),active:z.boolean(),
     valid_until:text.nullable(),...provenance}).strict()),
   rules:z.array(z.object({rule_id:text,authority_id:text,channel_id:text,issue_type:text,criteria:z.union([intakeCriteriaSchema,publicIntakeCriteriaSchema]),
-    active:z.boolean(),valid_until:text.nullable(),...provenance}).strict()),
+    active:z.boolean(),valid_until:text.nullable(),evidence_ref:text.nullable().optional(),...evidence,...provenance}).strict()),
 }).strict();
 
 export function validateRailwayCatalog(input:unknown,productionApply=false){
@@ -26,8 +30,8 @@ export function validateRailwayCatalog(input:unknown,productionApply=false){
     if(new Set(rows.map((row:any)=>row[idField])).size!==rows.length)throw new Error('Duplicate catalog record');
     for(const row of rows){
       if(checkRecordErrors('railway-intake',row,idField,productionApply).length)throw new Error('Invalid catalog provenance');
-      if(row.verification_status==='VERIFIED'&&!currentReviewedRecord(row,idField==='rule_id'||idField==='station_code'))throw new Error('Invalid or expired verified record');
-      if('active' in row&&row.active&&row.verification_status!=='VERIFIED')throw new Error('Unverified record cannot be active');
+      if((idField==='authority_id'||idField==='station_code')&&row.verification_status==='VERIFIED'&&!currentReviewedRecord(row,idField==='station_code'))throw new Error('Invalid or expired verified record');
+      if('active' in row&&row.active&&('identity_status' in row?!channelEvidenceGates(row).identity:row.verification_status!=='VERIFIED'))throw new Error('Unverified record cannot be active');
     }
   }
   const authorityIds=new Set(catalog.authorities.map(row=>row.authority_id));
@@ -36,7 +40,7 @@ export function validateRailwayCatalog(input:unknown,productionApply=false){
     const channel=catalog.channels.find(row=>row.channel_id===rule.channel_id);
     if(!authorityIds.has(rule.authority_id)||!channel||channel.authority_id!==rule.authority_id||!channel.supported_issue_types.includes(rule.issue_type))throw new Error('Invalid intake rule links or unsupported issue');
     if(!(channel.method==='official_intake'?publicIntakeCriteriaSchema:intakeCriteriaSchema).safeParse(rule.criteria).success)throw new Error('Intake criteria must match channel method');
-    if(rule.active&&(!channel.active||channel.verification_status!=='VERIFIED'||catalog.authorities.find(row=>row.authority_id===rule.authority_id)?.verification_status!=='VERIFIED'))throw new Error('Active rule requires reviewed linked records');
+    if(rule.active&&(!channel.active||!channelEvidenceGates(channel).identity||catalog.authorities.find(row=>row.authority_id===rule.authority_id)?.verification_status!=='VERIFIED'))throw new Error('Active rule requires reviewed linked records');
   }
   return catalog;
 }

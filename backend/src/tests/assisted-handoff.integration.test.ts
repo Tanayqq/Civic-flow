@@ -1,3 +1,5 @@
+import { Prisma } from '@prisma/client';
+import { reviewedEvidence } from './evidence-fixtures';
 import { beforeAll,afterAll,beforeEach,describe,it,expect,vi } from 'vitest';
 import request from 'supertest';
 import crypto from 'crypto';
@@ -16,8 +18,8 @@ describe('assisted handoff authenticated HTTP/database integration',()=>{
   beforeAll(async()=>{
     await prisma.issueCategory.create({data:{category_id:categoryId,code,name_en:'SAMPLE flooring',name_kn:'ಮಾದರಿ',description_en:'SAMPLE',description_kn:'ಮಾದರಿ',icon:'sample',regional_availability:[],routing_questions:[],...source,verification_status:'SAMPLE'}});
     await prisma.authority.create({data:{authority_id:authorityId,name:'SAMPLE manual choice',type:'SAMPLE',contact_ref:'SAMPLE',official_website:source.source,...source}});
-    await prisma.submissionChannel.create({data:{channel_id:channelId,authority_id:authorityId,method:'manual',endpoint_ref:'https://sample.example.invalid/form',supported_issue_types:[code],link_checked_at:date,evidence_ref:'SAMPLE screenshot',exact_category_label:'SAMPLE official flooring category',...source}});
-    await prisma.submissionChannel.create({data:{channel_id:channelId+'-other',authority_id:authorityId,method:'manual',endpoint_ref:'https://sample.example.invalid/other',supported_issue_types:[code],link_checked_at:date,evidence_ref:'SAMPLE screenshot',exact_category_label:'SAMPLE official flooring category',...source}});
+    await prisma.submissionChannel.create({data:{...reviewedEvidence('https://sample.example.invalid/form'),channel_id:channelId,authority_id:authorityId,method:'manual',endpoint_ref:'https://sample.example.invalid/form',supported_issue_types:[code],link_checked_at:date,evidence_ref:'SAMPLE screenshot',exact_category_label:'SAMPLE official flooring category',...source}});
+    await prisma.submissionChannel.create({data:{...reviewedEvidence('https://sample.example.invalid/other'),channel_id:channelId+'-other',authority_id:authorityId,method:'manual',endpoint_ref:'https://sample.example.invalid/other',supported_issue_types:[code],link_checked_at:date,evidence_ref:'SAMPLE screenshot',exact_category_label:'SAMPLE official flooring category',...source}});
     await prisma.submissionChannel.create({data:{channel_id:channelId+'-unverified',authority_id:authorityId,method:'manual',endpoint_ref:'https://sample.example.invalid/unverified',supported_issue_types:[code],...source,verification_status:'UNVERIFIED'}});
     const second=await request(app).post('/api/auth/register').send({email:`handoff-other-${suffix}@example.com`,password:'CivicFlowPass123!',name:'Sample Other Citizen',consentGiven:true});expect(second.status).toBe(201);otherUserId=second.body.data.user.id;otherCookie=second.headers['set-cookie'].find((s:string)=>s.startsWith('token=')).split(';')[0];
     const registered=await request(app).post('/api/auth/register').send({email:`handoff-${suffix}@example.com`,password:'CivicFlowPass123!',name:'Sample Citizen',consentGiven:true});
@@ -62,7 +64,7 @@ describe('assisted handoff authenticated HTTP/database integration',()=>{
     expect((await report(channelId+'-unverified','unverified')).status).toBe(404);
   });
 
-  it('offers premises-only official intake without station identity, but excludes public roads, other facilities, unsure and stale answers',async()=>{
+  it('allows explicit identity-only channel choice without treating premises or uncertain answers as verified scope',async()=>{
     const intakeId=channelId+'-directory';
     const question={id:'premises',text:{en:'SAMPLE premises?',kn:'ಮಾದರಿ'},options:[
       {value:'railway_station',en:'SAMPLE Indian Railways station',kn:'ಮಾದರಿ',requires_manual_check:true,requires_station_confirmation:true},
@@ -70,22 +72,23 @@ describe('assisted handoff authenticated HTTP/database integration',()=>{
       {value:'other_compound',en:'SAMPLE another facility',kn:'ಮಾದರಿ',requires_manual_check:true,requires_station_confirmation:false},
       {value:'unsure',en:'SAMPLE unsure',kn:'ಮಾದರಿ',requires_manual_check:true,requires_station_confirmation:false}]};
     await prisma.issueCategory.update({where:{category_id:categoryId},data:{routing_questions:[question]}});
-    await prisma.submissionChannel.create({data:{channel_id:intakeId,authority_id:authorityId,method:'official_intake',endpoint_ref:'https://sample.example.invalid/system',supported_issue_types:[code],link_checked_at:date,evidence_ref:'SAMPLE system identity',exact_category_label:null,...source}});
-    await prisma.intakeRule.create({data:{rule_id:intakeId,authority_id:authorityId,channel_id:intakeId,issue_type:code,criteria:{required_answers:[{questionId:'premises',value:'railway_station'}]},active:true,valid_until:'2099-01-01',...source}});
+    await prisma.submissionChannel.create({data:{...reviewedEvidence('https://sample.example.invalid/system'),intake_scope_status:'NOT_ESTABLISHED',ownership_status:'NOT_ESTABLISHED',channel_id:intakeId,authority_id:authorityId,method:'official_intake',endpoint_ref:'https://sample.example.invalid/system',supported_issue_types:[code],link_checked_at:date,evidence_ref:'SAMPLE system identity',exact_category_label:null,...source}});
+    await prisma.intakeRule.create({data:{...reviewedEvidence('https://sample.example.invalid/system'),intake_scope_status:'NOT_ESTABLISHED',ownership_status:'NOT_ESTABLISHED',rule_id:intakeId,authority_id:authorityId,channel_id:intakeId,issue_type:code,criteria:{required_answers:[{questionId:'premises',value:'railway_station'}]},active:true,valid_until:'2099-01-01',...source}});
     for(const value of ['railway_station','public_road','other_compound','unsure']){
       const option=question.options.find(o=>o.value===value)!;
-      await prisma.complaint.update({where:{id:complaintId},data:{status:'DRAFT',station_code:null,station_confirmation:undefined,routing_answers:[{questionId:'premises',value,question:question.text,answer:{en:option.en,kn:option.kn},source:'citizen_reported'}]}});
+      await prisma.complaint.update({where:{id:complaintId},data:{status:'DRAFT',routing_evidence:Prisma.DbNull,station_code:null,station_confirmation:undefined,routing_answers:[{questionId:'premises',value,question:question.text,answer:{en:option.en,kn:option.kn},source:'citizen_reported'}]}});
+      const unselected=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie);expect(unselected.body.data.handoffPackage.channelId).toBeNull();expect(unselected.body.data.handoffPackage.canOpen).toBe(false);
       const response=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie).query({channelId:intakeId});
-      expect(response.status).toBe(200);expect(response.body.data.handoffPackage.canOpen).toBe(value==='railway_station');
+      expect(response.status).toBe(200);expect(response.body.data.handoffPackage.canOpen).toBe(true);expect(response.body.data.handoffPackage.citizenChoice).toBe(true);expect(response.body.data.handoffPackage.intakeScopeStatus).toBe('NOT_ESTABLISHED');expect(response.body.data.handoffPackage.ownershipStatus).toBe('NOT_ESTABLISHED');expect(response.body.data.handoffPackage.resolutionType).toBe('NEEDS_MANUAL_CHECK');
       if(value==='railway_station'){
-        expect(response.body.data.handoffPackage.resolutionType).toBe('OFFICIAL_INTAKE_CHANNEL');
+        expect(response.body.data.handoffPackage.resolutionType).toBe('NEEDS_MANUAL_CHECK');
         expect(response.body.data.handoffPackage.fullText).not.toContain('Official category:');
         const opened=await request(app).post(`/api/complaints/${complaintId}/handoff-opened`).set('Cookie',cookie).set('X-Requested-With','XMLHttpRequest').set('Idempotency-Key','SAMPLE-directory-open').send({channelId:intakeId,consent:true});
         expect(opened.status).toBe(200);expect(opened.body.data.complaint.status).toBe('READY_TO_FILE');expect(opened.body.data.complaint.routing_confidence).toBe('MANUAL_CHECK');
       }
     }
     await prisma.complaint.update({where:{id:complaintId},data:{routing_answers:[{questionId:'premises',value:'railway_station',question:question.text,answer:{en:'FORGED',kn:'ಮಾದರಿ'},source:'citizen_reported'}]}});
-    const stale=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie).query({channelId:intakeId});expect(stale.body.data.handoffPackage.canOpen).toBe(false);
+    const stale=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie).query({channelId:intakeId});expect(stale.body.data.handoffPackage.canOpen).toBe(true);expect(stale.body.data.handoffPackage.citizenChoice).toBe(true);expect(stale.body.data.handoffPackage.resolutionType).toBe('NEEDS_MANUAL_CHECK');
     await prisma.issueCategory.update({where:{category_id:categoryId},data:{routing_questions:[]}});
   });
 

@@ -26,16 +26,17 @@ export async function loadSeedData(modeParam?: SeedMode) {
     console.log('--- Starting CivicFlow Authority Data Seed Loader (STAGING - UNVERIFIED and SAMPLE records permitted) ---');
   } else if (mode === 'prod') {
     console.log('--- Starting CivicFlow Authority Data Seed Loader (PRODUCTION - strict guard active) ---');
+    console.log('Channels/rules require active=true and reviewed identity/scope/ownership statuses; legacy UNVERIFIED does not gate them. SAMPLE records remain forbidden.');
   } else {
     console.log('--- Starting CivicFlow Authority Data Seed Loader (DEVELOPMENT) ---');
   }
 
-  // Step 1: Run Seed Validation (Production guard refuses UNVERIFIED & SAMPLE records)
+  // Step 1: Production rejects SAMPLE and unreviewed evidence; non-channel/rule records also require legacy verification.
   const isStrictProduction = mode === 'prod';
   const isValid = runValidation(isStrictProduction);
   if (!isValid) {
     throw new Error(
-      'Seed validation failed. Production seed guard refuses UNVERIFIED and SAMPLE records or invalid authority data. Aborting database seed.'
+      'Seed validation failed. Production requires active, reviewed channel/rule evidence, verified other record types, and no SAMPLE data. Aborting database seed.'
     );
   }
 

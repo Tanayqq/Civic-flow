@@ -671,6 +671,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
           {/* Routed Authority Card */}
           {routingQuestions.length > 0 && <Card>
             <p className="text-xs mb-3">{t('routing.citizenFacts')}</p>
+            <p className="text-xs mb-3">{t('handoff.hazardSafety')}</p>
             {routingQuestions.slice(0,2).map((question: any) => <label key={question.id} className="block text-xs mb-3">
               {question.text[i18n.language.startsWith('kn') ? 'kn' : 'en']}
               <select data-testid={`routing-question-${question.id}`} className="block w-full border rounded p-2 mt-1"

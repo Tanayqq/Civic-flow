@@ -1,0 +1,97 @@
+{
+  "status": "SUPERSEDED",
+  "notice": "Historical snapshot only; reviewer/date values below are withdrawn from current operational seed records. Do not import or use as verification evidence.",
+  "superseded_by": "docs/36_RAILMADAD_CURRENT_REVIEW_FIELDS.json",
+  "historical_records": [
+    {
+      "channel_id": "chan-railmadad-system-garbage_dumping",
+      "rule_id": null,
+      "reviewer": "[withdrawn reviewer]",
+      "date_checked": "2026-10-21",
+      "evidence_ref": "docs/33_RAILMADAD_INTAKE_REVIEW.md",
+      "identity_status": "UNVERIFIED",
+      "active": false
+    },
+    {
+      "channel_id": "chan-railmadad-system-pothole_road_damage",
+      "rule_id": null,
+      "reviewer": "[withdrawn reviewer]",
+      "date_checked": "2026-10-21",
+      "evidence_ref": "docs/33_RAILMADAD_INTAKE_REVIEW.md",
+      "identity_status": "UNVERIFIED",
+      "active": false
+    },
+    {
+      "channel_id": "chan-railmadad-system-water_leakage_sewage",
+      "rule_id": null,
+      "reviewer": "[withdrawn reviewer]",
+      "date_checked": "2026-10-21",
+      "evidence_ref": "docs/33_RAILMADAD_INTAKE_REVIEW.md",
+      "identity_status": "UNVERIFIED",
+      "active": false
+    },
+    {
+      "channel_id": "chan-railmadad-system-streetlight_fault",
+      "rule_id": null,
+      "reviewer": "[withdrawn reviewer]",
+      "date_checked": "2026-10-21",
+      "evidence_ref": "docs/33_RAILMADAD_INTAKE_REVIEW.md",
+      "identity_status": "UNVERIFIED",
+      "active": false
+    },
+    {
+      "channel_id": "chan-railmadad-system-open_manhole",
+      "rule_id": null,
+      "reviewer": "[withdrawn reviewer]",
+      "date_checked": "2026-10-21",
+      "evidence_ref": "docs/33_RAILMADAD_INTAKE_REVIEW.md",
+      "identity_status": "UNVERIFIED",
+      "active": false
+    },
+    {
+      "channel_id": "chan-railmadad-system-garbage_dumping",
+      "rule_id": "rule-railmadad-system-garbage_dumping",
+      "reviewer": "[withdrawn reviewer]",
+      "date_checked": "2026-10-21",
+      "evidence_ref": "docs/33_RAILMADAD_INTAKE_REVIEW.md",
+      "identity_status": "UNVERIFIED",
+      "active": false
+    },
+    {
+      "channel_id": "chan-railmadad-system-pothole_road_damage",
+      "rule_id": "rule-railmadad-system-pothole_road_damage",
+      "reviewer": "[withdrawn reviewer]",
+      "date_checked": "2026-10-21",
+      "evidence_ref": "docs/33_RAILMADAD_INTAKE_REVIEW.md",
+      "identity_status": "UNVERIFIED",
+      "active": false
+    },
+    {
+      "channel_id": "chan-railmadad-system-water_leakage_sewage",
+      "rule_id": "rule-railmadad-system-water_leakage_sewage",
+      "reviewer": "[withdrawn reviewer]",
+      "date_checked": "2026-10-21",
+      "evidence_ref": "docs/33_RAILMADAD_INTAKE_REVIEW.md",
+      "identity_status": "UNVERIFIED",
+      "active": false
+    },
+    {
+      "channel_id": "chan-railmadad-system-streetlight_fault",
+      "rule_id": "rule-railmadad-system-streetlight_fault",
+      "reviewer": "[withdrawn reviewer]",
+      "date_checked": "2026-10-21",
+      "evidence_ref": "docs/33_RAILMADAD_INTAKE_REVIEW.md",
+      "identity_status": "UNVERIFIED",
+      "active": false
+    },
+    {
+      "channel_id": "chan-railmadad-system-open_manhole",
+      "rule_id": "rule-railmadad-system-open_manhole",
+      "reviewer": "[withdrawn reviewer]",
+      "date_checked": "2026-10-21",
+      "evidence_ref": "docs/33_RAILMADAD_INTAKE_REVIEW.md",
+      "identity_status": "UNVERIFIED",
+      "active": false
+    }
+  ]
+}

@@ -99,6 +99,8 @@ model Ward {
   verified_by         String
   local_body          LocalBody                        @relation(fields: [local_body_id], references: [local_body_id], onDelete: Cascade)
   complaints          Complaint[]
+
+  @@index([boundary], type: Gist, map: "ward_boundary_gist_idx")
 }
 
 model Authority {
@@ -144,6 +146,8 @@ model ServiceArea {
   verification_date   String
   verified_by         String
   authority           Authority                        @relation(fields: [authority_id], references: [authority_id], onDelete: Cascade)
+
+  @@index([geometry], type: Gist, map: "service_area_geometry_gist_idx")
 }
 
 model SubmissionChannel {
@@ -167,6 +171,18 @@ model SubmissionChannel {
   authority             Authority    @relation(fields: [authority_id], references: [authority_id], onDelete: Cascade)
   submissions           Submission[]
   intake_rules          IntakeRule[]
+  identity_status       String @default("UNVERIFIED")
+  intake_scope_status   String @default("UNVERIFIED")
+  ownership_status      String @default("UNVERIFIED")
+  official_url_checked  String?
+  page_loaded_ok        Boolean @default(false)
+  coverage_statement    String?
+  ownership_statement   String?
+  helpline_displayed    String?
+  date_checked          String?
+  reviewer              String?
+  notes                 String?
+
 }
 
 model RailwayStation {
@@ -197,6 +213,19 @@ model IntakeRule {
   authority           Authority @relation(fields: [authority_id], references: [authority_id], onDelete: Cascade)
   channel             SubmissionChannel @relation(fields: [channel_id], references: [channel_id], onDelete: Cascade)
   @@index([issue_type, active, verification_status])
+  identity_status       String @default("UNVERIFIED")
+  intake_scope_status   String @default("UNVERIFIED")
+  ownership_status      String @default("UNVERIFIED")
+  official_url_checked  String?
+  page_loaded_ok        Boolean @default(false)
+  coverage_statement    String?
+  ownership_statement   String?
+  helpline_displayed    String?
+  date_checked          String?
+  reviewer              String?
+  evidence_ref          String?
+  notes                 String?
+
 }
 
 model IssueCategory {
@@ -218,6 +247,7 @@ model IssueCategory {
 }
 
 model RoutingRule {
+  active Boolean @default(false)
   rule_id             String     @id
   region_code         String
   local_body_id       String?
@@ -232,6 +262,19 @@ model RoutingRule {
   verified_by         String
   authority           Authority  @relation(fields: [authority_id], references: [authority_id], onDelete: Cascade)
   department          Department @relation(fields: [department_id], references: [department_id], onDelete: Cascade)
+  identity_status       String @default("UNVERIFIED")
+  intake_scope_status   String @default("UNVERIFIED")
+  ownership_status      String @default("UNVERIFIED")
+  official_url_checked  String?
+  page_loaded_ok        Boolean @default(false)
+  coverage_statement    String?
+  ownership_statement   String?
+  helpline_displayed    String?
+  date_checked          String?
+  reviewer              String?
+  evidence_ref          String?
+  notes                 String?
+
 }
 
 model Complaint {

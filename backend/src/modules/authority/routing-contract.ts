@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { checkRecordErrors } from '../../scripts/validate-seed-data';
+import { checkRecordErrors, channelEvidenceGates } from '../../scripts/validate-seed-data';
 
 export type ResolutionType = 'CONFIRMED_AUTHORITY' | 'OFFICIAL_INTAKE_CHANNEL' | 'NEEDS_MANUAL_CHECK';
 const text = z.string().trim().min(1).max(500);
@@ -38,6 +38,7 @@ export function checkedAnswers(questionData: unknown, answerData: unknown) {
 export interface RoutingEvidence {
   record_type: 'coverage' | 'local_body' | 'rule' | 'authority' | 'department' | 'channel' | 'intake_scope' | 'station';
   record_id: string; verification_status: string; source: string; verification_date: string; verified_by: string;
+  [key:string]:any;
   source_date?: string;
   valid_until?: string;
 }
@@ -59,10 +60,11 @@ export function buildRoutingContract(requested: ResolutionType, evidence: Routin
         record.verification_status === 'VERIFIED' && checkRecordErrors('routing', {...record,verification_status:'VERIFIED'}, 'record_id', true).length === 0;
     } catch { return false; }
   });
+  const scopedEvidence=requested==='CONFIRMED_AUTHORITY'?evidence.some(record=>record.record_type==='rule'&&channelEvidenceGates(record).ownership):evidence.some(record=>record.record_type==='intake_scope'&&channelEvidenceGates(record).intakeScope)&&evidence.some(record=>record.record_type==='channel'&&channelEvidenceGates(record).identity);
   const sufficient = required.every(type => evidence.some(record => record.record_type === type));
   const intakeAcceptsAnswers = requested === 'OFFICIAL_INTAKE_CHANNEL' && answers.answers.length > 0 &&
     answers.answers.every(answer => answer.value !== 'unsure' && acceptedIntakeAnswers.some(accepted => accepted.questionId === answer.questionId && accepted.value === answer.value));
-  const resolution_type: ResolutionType = requested !== 'NEEDS_MANUAL_CHECK' && verified && sufficient &&
+  const resolution_type: ResolutionType = requested !== 'NEEDS_MANUAL_CHECK' && verified && sufficient && scopedEvidence &&
     !answers.needsClarification && (!answers.needsManualCheck || intakeAcceptsAnswers) ? requested : 'NEEDS_MANUAL_CHECK';
   return { resolution_type, evidence, citizen_answers: answers.snapshots,
     questions: answers.questions, clarification_required: answers.needsClarification,

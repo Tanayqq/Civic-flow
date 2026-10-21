@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { prisma } from '../../infrastructure/db';
-import { checkRecordErrors, reviewToday } from '../../scripts/validate-seed-data';
+import { checkRecordErrors, reviewToday, channelEvidenceGates, channelEvidenceSnapshot } from '../../scripts/validate-seed-data';
 import { answerSchema, buildRoutingContract, checkedAnswers, RoutingEvidence } from './routing-contract';
 
 export const stationCodeSchema = z.string().trim().min(1).max(16).regex(/^[A-Z0-9][A-Z0-9 -]*$/);
@@ -30,7 +30,7 @@ export function requiresStation(checked:ReturnType<typeof checkedAnswers>) {
   return checked.answers.some(answer=>checked.questions.find(q=>q.id===answer.questionId)?.options.find(option=>option.value===answer.value)?.requires_station_confirmation);
 }
 const recordEvidence = (record_type:RoutingEvidence['record_type'],record_id:string,record:any):RoutingEvidence => ({
-  record_type,record_id,verification_status:record.verification_status,source:record.source,
+  ...channelEvidenceSnapshot(record),record_type,record_id,verification_status:record.verification_status,source:record.source,
   verification_date:record.verification_date,verified_by:record.verified_by,...(record.valid_until?{valid_until:record.valid_until}:{}),
 });
 
@@ -61,7 +61,7 @@ export async function resolveStationIntake(issueType:string, checked:ReturnType<
   const {rule,criteria}=matches[0];const channel=rule.channel;
   const evidence=[stationEvidence,recordEvidence('rule',rule.rule_id,rule),recordEvidence('intake_scope',rule.rule_id,rule),
     recordEvidence('authority',rule.authority_id,rule.authority),recordEvidence('channel',rule.channel_id,channel)];
-  if (!currentReviewedRecord(rule,true) || !currentReviewedRecord(rule.authority) || !currentReviewedRecord(channel) || rule.authority.authority_id!==rule.authority_id ||
+  if (!channelEvidenceGates(rule).intakeScope || !channelEvidenceGates(channel).intakeScope || !currentReviewedRecord(rule,true) || !currentReviewedRecord(rule.authority) || !currentReviewedRecord(channel) || rule.authority.authority_id!==rule.authority_id ||
       channel.authority_id!==rule.authority_id || channel.channel_id!==rule.channel_id || !channel.active || channel.method!=='manual' ||
       !Array.isArray(channel.supported_issue_types) || !channel.supported_issue_types.includes(issueType)) return manual('INTAKE_EVIDENCE_INVALID',evidence);
   try {const url=new URL(channel.endpoint_ref);if(url.protocol!=='https:'||url.username||url.password)return manual('INTAKE_CHANNEL_INVALID',evidence);}catch{return manual('INTAKE_CHANNEL_INVALID',evidence);}

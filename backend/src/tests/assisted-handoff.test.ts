@@ -1,3 +1,4 @@
+import { reviewedEvidence } from './evidence-fixtures';
 import crypto from 'crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const m=vi.hoisted(()=>({find:vi.fn(),channels:vi.fn(),audit:vi.fn(),update:vi.fn(),create:vi.fn(),bytes:vi.fn(),resolve:vi.fn()}));
@@ -5,7 +6,7 @@ vi.mock('../infrastructure/db',()=>({prisma:{complaint:{findFirst:m.find},submis
 vi.mock('../modules/authority/authority.controller',()=>({resolveRoutingData:m.resolve}));
 vi.mock('../infrastructure/providers/storage.provider',()=>({storageProvider:{getFileBuffer:m.bytes},MAX_FILE_SIZE_BYTES:1000,verifyMagicBytes:(b:Buffer)=>b[0]===255}));
 import { actionableChannel,buildAssistedPackage,getAssistedHandoff,recordHandoffOpened } from '../modules/complaint/assisted-handoff';
-const channel=()=>({channel_id:'sample',active:true,verification_status:'VERIFIED',source:'https://sample.invalid/source',verified_by:'Sample Reviewer',verification_date:'2026-10-19',link_checked_at:'2026-10-19',evidence_ref:'SAMPLE evidence',exact_category_label:'SAMPLE official category',supported_issue_types:['sample'],method:'manual',endpoint_ref:'https://sample.invalid/file',authority:{authority_id:'sample',official_website:'https://sample.invalid/source',name:'SAMPLE intake',verification_status:'VERIFIED',source:'https://sample.invalid/source',verification_date:'2026-10-19',verified_by:'Sample Reviewer'}});
+const channel=()=>({...reviewedEvidence('https://sample.invalid/file'),channel_id:'sample',active:true,verification_status:'VERIFIED',source:'https://sample.invalid/source',verified_by:'Sample Reviewer',verification_date:'2026-10-19',link_checked_at:'2026-10-19',evidence_ref:'SAMPLE evidence',exact_category_label:'SAMPLE official category',supported_issue_types:['sample'],method:'manual',endpoint_ref:'https://sample.invalid/file',authority:{authority_id:'sample',official_website:'https://sample.invalid/source',name:'SAMPLE intake',verification_status:'VERIFIED',source:'https://sample.invalid/source',verification_date:'2026-10-19',verified_by:'Sample Reviewer'}});
 const bytes=Buffer.from([255,1,2]);
 const complaint=()=>({id:'one',civicflow_id:'CF-SAMPLE',status:'DRAFT',category:{active:true,code:'sample',name_en:'SAMPLE category',name_kn:'ಮಾದರಿ',routing_questions:[]},description:'Broken flooring reported',routing_answers:[],location_lat:13,location_lng:77,evidence:[{id:'photo',file_path:'sample',file_size:3,mime_type:'image/jpeg',server_sha256:crypto.createHash('sha256').update(bytes).digest('hex'),is_live_captured:false,captured_at:new Date()}]});
 const response=()=>{const r:any={status:vi.fn(),json:vi.fn()};r.status.mockReturnValue(r);return r;};
@@ -14,9 +15,20 @@ beforeEach(()=>{vi.clearAllMocks();m.find.mockResolvedValue(complaint());m.chann
 describe('assisted handoff verified channels and honest delivery',()=>{
   it('requires current metadata, one exact category, safe bare endpoint and human provenance',()=>{
     expect(actionableChannel(channel())).toBe(true);
-    for(const patch of [{verification_status:'UNVERIFIED'},{source:''},{link_checked_at:'2026-02-30'},{link_checked_at:'2999-01-01'},{evidence_ref:''},{exact_category_label:''},{supported_issue_types:['one','two']},{verified_by:'Codex'},{endpoint_ref:'javascript:alert(1)'},{endpoint_ref:'https://sample.invalid/file?body=secret'},{endpoint_ref:'https://user:secret@sample.invalid/file'}])expect(actionableChannel({...channel(),...patch})).toBe(false);
+    for(const patch of [{identity_status:'UNVERIFIED'},{page_loaded_ok:false},{official_url_checked:'https://other.invalid/file'},{date_checked:'2026-02-30'},{date_checked:'2999-01-01'},{evidence_ref:''},{reviewer:'Codex'},{endpoint_ref:'javascript:alert(1)'},{endpoint_ref:'https://sample.invalid/file?body=secret'},{endpoint_ref:'https://user:secret@sample.invalid/file'}])expect(actionableChannel({...channel(),...patch})).toBe(false);
     expect(actionableChannel({...channel(),method:'email',endpoint_ref:'mailto:sample@example.invalid'})).toBe(true);
     expect(actionableChannel({...channel(),method:'email',endpoint_ref:'mailto:sample@example.invalid?body=autofill'})).toBe(false);
+  });
+  it('does not elevate legacy verification or URL identity into scope or ownership',()=>{
+    expect(actionableChannel({...channel(),identity_status:'UNVERIFIED'})).toBe(false);
+    const identityOnly={...channel(),intake_scope_status:'NOT_ESTABLISHED',ownership_status:'NOT_ESTABLISHED'};
+    const scope=buildAssistedPackage(complaint(),identityOnly,{resolution_type:'OFFICIAL_INTAKE_CHANNEL'},'en',true);
+    expect(scope.identityStatus).toBe('VERIFIED');expect(scope.canOpen).toBe(true);expect(scope.resolutionType).toBe('NEEDS_MANUAL_CHECK');expect(scope.fullText).toContain('CivicFlow classification:');expect(scope.fullText).not.toContain('Official category:');expect(scope.authorityName).toBe('');
+    const intake={...identityOnly,intake_scope_status:'VERIFIED'};
+    expect(buildAssistedPackage(complaint(),intake,{resolution_type:'OFFICIAL_INTAKE_CHANNEL'},'en').resolutionType).toBe('OFFICIAL_INTAKE_CHANNEL');
+    expect(buildAssistedPackage(complaint(),intake,{resolution_type:'CONFIRMED_AUTHORITY'},'en').resolutionType).toBe('NEEDS_MANUAL_CHECK');
+    expect(actionableChannel({...channel(),method:'phone',endpoint_ref:'tel:12345',helpline_displayed:'12345'})).toBe(true);
+    expect(actionableChannel({...channel(),method:'phone',endpoint_ref:'tel:12345',helpline_displayed:'54321'})).toBe(false);
   });
   it('builds bilingual citizen facts without invented capture time or maintenance owner',()=>{
     const p=buildAssistedPackage(complaint(),channel(),{},'en',true);
@@ -34,7 +46,7 @@ describe('assisted handoff verified channels and honest delivery',()=>{
   it('allows a reviewed official system without prescribing a category, but rejects invented official labels',()=>{
     const intake={...channel(),method:'official_intake',exact_category_label:null};
     expect(actionableChannel(intake)).toBe(true);
-    expect(actionableChannel({...intake,exact_category_label:'Assumed flooring category'})).toBe(false);
+    const identityOnly={...intake,intake_scope_status:'NOT_ESTABLISHED',ownership_status:'NOT_ESTABLISHED'};expect(buildAssistedPackage(complaint(),identityOnly,{resolution_type:'OFFICIAL_INTAKE_CHANNEL'},'en').resolutionType).toBe('NEEDS_MANUAL_CHECK');
     const p=buildAssistedPackage(complaint(),intake,{resolution_type:'OFFICIAL_INTAKE_CHANNEL'},'en');
     expect(p.fullText).toContain('CivicFlow classification: SAMPLE category');
     expect(p.fullText).not.toContain('Official category:');expect(p.canOpen).toBe(true);
@@ -55,7 +67,7 @@ describe('assisted handoff verified channels and honest delivery',()=>{
     expect(p.shortText).not.toBeNull();expect([...p.shortText!].length).toBeLessThanOrEqual(1100);expect(p.shortText).toContain('abbreviated');expect(p.shortText).toContain('Coordinates: 13, 77');expect(p.shortText).toContain('https://www.google.com/maps/');expect(p.fullText.length).toBeGreaterThan(p.shortText!.length);
   });
   it('GET is read-only, filters unverified and mismatched category candidates and checks ownership',async()=>{
-    m.channels.mockResolvedValue([channel(),{...channel(),channel_id:'unsafe',verification_status:'UNVERIFIED'},{...channel(),supported_issue_types:['other']}]);
+    m.channels.mockResolvedValue([channel(),{...channel(),channel_id:'unsafe',identity_status:'UNVERIFIED'},{...channel(),supported_issue_types:['other']}]);
     const r=response();await getAssistedHandoff(request(),r,vi.fn());expect(r.json.mock.calls[0][0].data.channels).toHaveLength(1);expect(m.update).not.toHaveBeenCalled();expect(m.find.mock.calls[0][0].where).toEqual({id:'one',user_id:'owner'});
     m.find.mockResolvedValue(null);const missing=response();await getAssistedHandoff(request(),missing,vi.fn());expect(missing.status).toHaveBeenCalledWith(404);
   });

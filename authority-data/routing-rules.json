@@ -11,7 +11,20 @@
     "verification_status": "UNVERIFIED",
     "source": "TODO: needs human verification (previously cited: GBA Solid Waste Redressal Framework 2024)",
     "verification_date": "2026-09-30",
-    "verified_by": "TODO: human verifier"
+    "verified_by": "TODO: human verifier",
+    "active": false,
+    "identity_status": "UNVERIFIED",
+    "intake_scope_status": "UNVERIFIED",
+    "ownership_status": "UNVERIFIED",
+    "official_url_checked": null,
+    "page_loaded_ok": false,
+    "coverage_statement": null,
+    "ownership_statement": null,
+    "helpline_displayed": null,
+    "date_checked": null,
+    "reviewer": null,
+    "evidence_ref": null,
+    "notes": null
   },
   {
     "rule_id": "rule-pothole-central",
@@ -25,7 +38,20 @@
     "verification_status": "UNVERIFIED",
     "source": "TODO: needs human verification (previously cited: GBA Road Infrastructure Redressal Framework 2024)",
     "verification_date": "2026-09-30",
-    "verified_by": "TODO: human verifier"
+    "verified_by": "TODO: human verifier",
+    "active": false,
+    "identity_status": "UNVERIFIED",
+    "intake_scope_status": "UNVERIFIED",
+    "ownership_status": "UNVERIFIED",
+    "official_url_checked": null,
+    "page_loaded_ok": false,
+    "coverage_statement": null,
+    "ownership_statement": null,
+    "helpline_displayed": null,
+    "date_checked": null,
+    "reviewer": null,
+    "evidence_ref": null,
+    "notes": null
   },
   {
     "rule_id": "rule-water-bwssb",
@@ -39,7 +65,20 @@
     "verification_status": "UNVERIFIED",
     "source": "TODO: needs human verification (previously cited: BWSSB Citizen Charter)",
     "verification_date": "2026-09-30",
-    "verified_by": "TODO: human verifier"
+    "verified_by": "TODO: human verifier",
+    "active": false,
+    "identity_status": "UNVERIFIED",
+    "intake_scope_status": "UNVERIFIED",
+    "ownership_status": "UNVERIFIED",
+    "official_url_checked": null,
+    "page_loaded_ok": false,
+    "coverage_statement": null,
+    "ownership_statement": null,
+    "helpline_displayed": null,
+    "date_checked": null,
+    "reviewer": null,
+    "evidence_ref": null,
+    "notes": null
   },
   {
     "rule_id": "rule-streetlight-bescom",
@@ -53,7 +92,20 @@
     "verification_status": "UNVERIFIED",
     "source": "TODO: needs human verification (previously cited: BESCOM Street Lighting Operational Framework)",
     "verification_date": "2026-09-30",
-    "verified_by": "TODO: human verifier"
+    "verified_by": "TODO: human verifier",
+    "active": false,
+    "identity_status": "UNVERIFIED",
+    "intake_scope_status": "UNVERIFIED",
+    "ownership_status": "UNVERIFIED",
+    "official_url_checked": null,
+    "page_loaded_ok": false,
+    "coverage_statement": null,
+    "ownership_statement": null,
+    "helpline_displayed": null,
+    "date_checked": null,
+    "reviewer": null,
+    "evidence_ref": null,
+    "notes": null
   },
   {
     "rule_id": "rule-manhole-bwssb",
@@ -67,6 +119,19 @@
     "verification_status": "UNVERIFIED",
     "source": "TODO: needs human verification (previously cited: BWSSB Citizen Charter)",
     "verification_date": "2026-09-30",
-    "verified_by": "TODO: human verifier"
+    "verified_by": "TODO: human verifier",
+    "active": false,
+    "identity_status": "UNVERIFIED",
+    "intake_scope_status": "UNVERIFIED",
+    "ownership_status": "UNVERIFIED",
+    "official_url_checked": null,
+    "page_loaded_ok": false,
+    "coverage_statement": null,
+    "ownership_statement": null,
+    "helpline_displayed": null,
+    "date_checked": null,
+    "reviewer": null,
+    "evidence_ref": null,
+    "notes": null
   }
 ]

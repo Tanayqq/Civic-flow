@@ -1,3 +1,4 @@
+import { channelEvidenceGates, channelEvidenceSnapshot } from '../../scripts/validate-seed-data';
 import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../../infrastructure/db';
 import { answerSchema, checkedAnswers, buildRoutingContract, RoutingAnswer } from './routing-contract';
@@ -17,7 +18,7 @@ export async function listAuthorities(req: Request, res: Response, next: NextFun
       where: isProduction ? { verification_status: 'VERIFIED' } : {},
       include: {
         departments: isProduction ? { where: { verification_status: 'VERIFIED' } } : true,
-        submission_channels: isProduction ? { where: { verification_status: 'VERIFIED' } } : true,
+        submission_channels: {where:{active:true,identity_status:'VERIFIED',...(isProduction?{verification_status:{not:'SAMPLE'}}:{})}},
         local_body: true,
       },
     });
@@ -36,6 +37,7 @@ export async function listAuthorities(req: Request, res: Response, next: NextFun
 
     const mapped = authorities.map((a) => ({
       ...a,
+      submission_channels:a.submission_channels.filter(c=>channelEvidenceGates(c,isProduction).identity),
       is_unverified: a.verification_status !== 'VERIFIED',
     }));
 
@@ -81,7 +83,7 @@ export async function resolveAuthority(req: Request, res: Response, next: NextFu
 
 export async function resolveRoutingData(lat: number, lng: number, issueType: string, answers: RoutingAnswer[] = [], isProduction = true, station?:StationSelection) {
   const category = await prisma.issueCategory.findUnique({where:{code:issueType}});
-  if (!category?.active) return {status:400,body:{success:false,error:{code:'INVALID_CATEGORY',message:'Choose an active issue category'}}};
+  if (!category?.active || (process.env.NODE_ENV==='production'&&category.verification_status==='SAMPLE')) return {status:400,body:{success:false,error:{code:'INVALID_CATEGORY',message:'Choose an active issue category'}}};
   let checked;
   try { checked = checkedAnswers(category.routing_questions, answers); }
   catch { return {status:400,body:{success:false,error:{code:'INVALID_ROUTING_ANSWERS',message:'Choose valid clarification answers'}}}; }
@@ -215,7 +217,7 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
     });
     const matchedServiceArea = relevantAreas[0];
     const asEvidence = (record_type: string, record_id: string, record: any) => ({
-      record_type,record_id,verification_status:record?.verification_status,source:record?.source,
+      ...channelEvidenceSnapshot(record),record_type,record_id,verification_status:record?.verification_status,source:record?.source,
       verification_date:record?.verification_date,verified_by:record?.verified_by,
       ...(record?.source_date ? {source_date:record.source_date} : {}),
     });
@@ -306,7 +308,7 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
         include: {
           authority: {
             include: {
-              submission_channels: isProduction ? { where: { verification_status: 'VERIFIED' } } : true,
+              submission_channels: {where:{active:true,identity_status:'VERIFIED',...(isProduction?{verification_status:{not:'SAMPLE'}}:{})}},
               local_body: true,
             },
           },
@@ -333,7 +335,7 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
         include: {
           authority: {
             include: {
-              submission_channels: isProduction ? { where: { verification_status: 'VERIFIED' } } : true,
+              submission_channels: {where:{active:true,identity_status:'VERIFIED',...(isProduction?{verification_status:{not:'SAMPLE'}}:{})}},
               local_body: true,
             },
           },
@@ -380,6 +382,7 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
       } };
     }
 
+    if(!channelEvidenceGates(rule,isProduction).ownership)return unresolved('Ownership evidence is not established for this category and area.');
     if (strictHandoff) {
       const hasEvidence = (record: any, dateField = 'verification_date') =>
         record?.verification_status === 'VERIFIED' &&
@@ -463,7 +466,7 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
         department: verifiedDepartment,
         local_body: verifiedLocalBody,
         ward: verifiedWard,
-        channels: rule.authority.submission_channels || [],
+        channels: (rule.authority.submission_channels || []).filter((c:any)=>channelEvidenceGates(c,isProduction).identity),
         evidence:routeEvidence,
         explanation: isGeometrySampleOrUnverified
           ? 'Coverage could not be verified; routing needs manual checking.'

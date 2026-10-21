@@ -111,6 +111,8 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
             channelUrl: 'https://verified-portal.example.gov.in',
             channelEndpoint: 'https://verified-portal.example.gov.in',
             channelVerified: true,
+            canOpen: true,
+            identityStatus: 'VERIFIED',
           }}
         />
       </BrowserRouter>
@@ -157,6 +159,8 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
           phoneChannel={{
             endpoint_ref: 'tel:1916',
             verification_status: 'VERIFIED',
+            identityStatus: 'VERIFIED',
+            canOpen: true,
           }}
         />
       </BrowserRouter>

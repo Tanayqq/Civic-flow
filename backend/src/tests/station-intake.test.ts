@@ -1,3 +1,4 @@
+import { reviewedEvidence } from './evidence-fixtures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const db=vi.hoisted(()=>({station:vi.fn(),rules:vi.fn()}));
 vi.mock('../infrastructure/db',()=>({prisma:{railwayStation:{findUnique:db.station},intakeRule:{findMany:db.rules}}}));
@@ -16,10 +17,10 @@ const questions=[{id:'premises',text:{en:'Where?',kn:'ಎಲ್ಲಿ?'},options
   {value:'unsure',en:'Unsure',kn:'ಖಚಿತವಿಲ್ಲ',requires_manual_check:true},
 ]}];
 const answers=(value='railway_station')=>checkedAnswers(questions,[{questionId:'premises',value}]);
-const rule=()=>({...provenance,rule_id:'SAMPLE-rule',authority_id:'SAMPLE-intake',channel_id:'SAMPLE-channel',issue_type:'SAMPLE_issue',active:true,valid_until:'2099-01-01',
+const rule=()=>({...provenance,...reviewedEvidence(),rule_id:'SAMPLE-rule',authority_id:'SAMPLE-intake',channel_id:'SAMPLE-channel',issue_type:'SAMPLE_issue',active:true,valid_until:'2099-01-01',
   criteria:{country_code:'IN',network:'SAMPLE_RAILWAY',required_answers:[{questionId:'premises',value:'railway_station'}]},
   authority:{...provenance,authority_id:'SAMPLE-intake',name:'SAMPLE intake organisation'},
-  channel:{...provenance,channel_id:'SAMPLE-channel',authority_id:'SAMPLE-intake',method:'manual',active:true,supported_issue_types:['SAMPLE_issue'],endpoint_ref:'https://official.example.invalid/SAMPLE-form'},
+  channel:{...provenance,...reviewedEvidence('https://official.example.invalid/SAMPLE-form'),channel_id:'SAMPLE-channel',authority_id:'SAMPLE-intake',method:'manual',active:true,supported_issue_types:['SAMPLE_issue'],endpoint_ref:'https://official.example.invalid/SAMPLE-form'},
 });
 const selection={stationCode:'SAMPLE',confirmed:true as const};
 describe('station intake policy',()=>{
@@ -54,7 +55,11 @@ describe('station intake policy',()=>{
   });
   it('reviews only the public intake identity without adding station or ownership records',()=>{
     const catalog=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../../authority-data/railway-intake-catalog.json'),'utf8'));
-    expect(validateRailwayCatalog(catalog,true).stations).toHaveLength(0);
+    expect(validateRailwayCatalog(catalog,false).stations).toHaveLength(0);
+    expect(catalog.channels).toHaveLength(1);expect(catalog.rules).toHaveLength(0);
+    expect(catalog.channels[0]).toMatchObject({active:false,identity_status:'UNVERIFIED',intake_scope_status:'UNVERIFIED',ownership_status:'UNVERIFIED',reviewer:null,date_checked:null,exact_category_label:null});
+    expect(catalog.channels[0].supported_issue_types).toHaveLength(5);
+    expect(()=>validateRailwayCatalog(catalog,true)).toThrow();
     expect(catalog.channels.every((c:any)=>c.method==='official_intake' && c.exact_category_label===null)).toBe(true);
     expect(catalog.rules.every((r:any)=>r.criteria.required_answers.length===1)).toBe(true);
   });

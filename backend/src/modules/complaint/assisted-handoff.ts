@@ -5,19 +5,18 @@ import { z } from 'zod';
 import { AuthenticatedRequest } from '../../middleware/auth.middleware';
 import { prisma } from '../../infrastructure/db';
 import { storageProvider, verifyMagicBytes, MAX_FILE_SIZE_BYTES } from '../../infrastructure/providers/storage.provider';
-import { checkRecordErrors, reviewToday } from '../../scripts/validate-seed-data';
+import { checkRecordErrors, reviewToday, channelEvidenceErrors, channelEvidenceGates } from '../../scripts/validate-seed-data';
 import { resolveRoutingData } from '../authority/authority.controller';
 import { currentReviewedRecord, publicIntakeCriteriaSchema } from '../authority/station-intake';
 import { checkedAnswers } from '../authority/routing-contract';
 
 const calendarDate=(v:unknown)=>typeof v==='string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0,10)===v && v<=reviewToday();
 export function actionableChannel(c:any):boolean {
-  if(c?.method==='official_intake' && c.exact_category_label!=null)return false;
-  if(!Array.isArray(c?.supported_issue_types) || c.supported_issue_types.length!=1 || !c?.active || c.verification_status!=='VERIFIED' || checkRecordErrors('channel',c,'channel_id',true).length || !calendarDate(c.link_checked_at) || !c.evidence_ref?.trim() || (c.method!=='official_intake' && !c.exact_category_label?.trim()) || /^(TODO|TBD|PLACEHOLDER|UNKNOWN)\b/i.test(c.evidence_ref.trim()) || /^(TODO|TBD|PLACEHOLDER|UNKNOWN)\b/i.test(c.exact_category_label?.trim()||''))return false;
+  if(!channelEvidenceGates(c).identity)return false;
   try {
     const u=new URL(c.endpoint_ref);if(u.username||u.password)return false;
-    if(['official_intake','manual','web','portal','web_form','mobile_app','whatsapp'].includes(c.method))return u.protocol==='https:'&&!u.search&&!u.hash;
-    if(c.method==='phone')return /^tel:\+?[0-9]{3,15}$/.test(c.endpoint_ref);
+    if(['official_intake','manual','web','portal','web_form','mobile_app','whatsapp'].includes(c.method))return u.protocol==='https:'&&!u.search&&!u.hash&&u.href===new URL(c.official_url_checked).href;
+    if(c.method==='phone')return /^tel:\+?[0-9]{3,15}$/.test(c.endpoint_ref)&&c.helpline_displayed?.replace(/[\s()-]/g,'')===c.endpoint_ref.slice(4);
     if(c.method==='email')return /^mailto:[^\s?&#]+@[^\s?&#]+$/.test(c.endpoint_ref);
   }catch{}return false;
 }
@@ -28,10 +27,11 @@ export async function finalizedEvidence(items:any[]):Promise<boolean>{
 }
 export function buildAssistedPackage(c:any,channel:any|null,route:any,lang:'en'|'kn'='en',citizenChoice=false){
   const t=(en:string,kn:string)=>lang==='kn'?kn:en;
-  const category=channel?.exact_category_label || (lang==='kn'?c.category.name_kn:c.category.name_en);
+  const gates=channelEvidenceGates(channel);
+  const category=(gates.intakeScope&&channel?.exact_category_label) || (lang==='kn'?c.category.name_kn:c.category.name_en);
   const coords=`${c.location_lat}, ${c.location_lng}`;
   const facts=[`${t('Subject: Request to inspect and address the reported issue','ವಿಷಯ: ವರದಿಯಾದ ಸಮಸ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಕ್ರಮ ಕೈಗೊಳ್ಳಲು ವಿನಂತಿ')}`,
-    `${t(channel?.exact_category_label?'Official category':'CivicFlow classification',channel?.exact_category_label?'ಅಧಿಕೃತ ವರ್ಗ':'CivicFlow ವರ್ಗೀಕರಣ')}: ${category}`,
+    `${t(gates.intakeScope&&channel?.exact_category_label?'Official category':'CivicFlow classification',gates.intakeScope&&channel?.exact_category_label?'ಅಧಿಕೃತ ವರ್ಗ':'CivicFlow ವರ್ಗೀಕರಣ')}: ${category}`,
     `${t('Description provided by citizen','ನಾಗರಿಕರ ವಿವರಣೆ (ನಾಗರಿಕರು ತಿಳಿಸಿದ್ದು)')}: ${c.description}`,
     `${t('Location (confirmed by citizen)','ಸ್ಥಳ (ನಾಗರಿಕರು ದೃಢಪಡಿಸಿದ್ದು)')}: ${c.location_address||coords}`,
     `${t('Coordinates','ನಿರ್ದೇಶಾಂಕಗಳು')}: ${coords}`,
@@ -45,7 +45,7 @@ export function buildAssistedPackage(c:any,channel:any|null,route:any,lang:'en'|
   facts.push(`CivicFlow ${t('reference','ಉಲ್ಲೇಖ')}: ${c.civicflow_id}`);
   facts.push(photo && c.evidence_finalized!==false ? t('Photo available; the citizen will attach it to the official complaint.','ಚಿತ್ರ ಲಭ್ಯವಿದೆ; ನಾಗರಿಕರು ಅದನ್ನು ಅಧಿಕೃತ ದೂರಿಗೆ ಲಗತ್ತಿಸಬೇಕು.') : t('No finalized photo available; photo saving must be completed before filing.','ಪೂರ್ಣವಾಗಿ ಉಳಿಸಿದ ಚಿತ್ರ ಲಭ್ಯವಿಲ್ಲ; ದೂರು ಸಲ್ಲಿಸುವ ಮೊದಲು ಚಿತ್ರ ಉಳಿಸುವುದನ್ನು ಪೂರ್ಣಗೊಳಿಸಬೇಕು.'));
   if(citizenChoice)facts.push(t('Channel chosen by citizen; responsibility and intake scope are not confirmed by CivicFlow.','ನಾಗರಿಕರು ಆಯ್ಕೆ ಮಾಡಿದ ಮಾರ್ಗ; ಜವಾಬ್ದಾರಿ ಮತ್ತು ಸ್ವೀಕೃತಿ ವ್ಯಾಪ್ತಿಯನ್ನು CivicFlow ದೃಢಪಡಿಸಿಲ್ಲ.'));
-  else if(route?.resolution_type==='OFFICIAL_INTAKE_CHANNEL')facts.push(t('Official intake channel; specific maintenance owner is not confirmed.','ಅಧಿಕೃತ ದೂರು ಸ್ವೀಕೃತಿ ಮಾರ್ಗ; ನಿರ್ದಿಷ್ಟ ನಿರ್ವಹಣಾ ಸಂಸ್ಥೆ ದೃಢಪಟ್ಟಿಲ್ಲ.'));
+  else if(gates.intakeScope&&route?.resolution_type==='OFFICIAL_INTAKE_CHANNEL')facts.push(t('Official intake channel; specific maintenance owner is not confirmed.','ಅಧಿಕೃತ ದೂರು ಸ್ವೀಕೃತಿ ಮಾರ್ಗ; ನಿರ್ದಿಷ್ಟ ನಿರ್ವಹಣಾ ಸಂಸ್ಥೆ ದೃಢಪಟ್ಟಿಲ್ಲ.'));
   const fullText=facts.join('\n\n'),maxChars=Number.isInteger(channel?.max_chars)&&channel.max_chars>0?channel.max_chars:null;
   // Never silently discard confirmed facts to fit a small official limit.
   let shortText:string|null=fullText;
@@ -57,11 +57,12 @@ export function buildAssistedPackage(c:any,channel:any|null,route:any,lang:'en'|
   }
   const restrictions=route?.description_disallowed_characters;
   const formText=typeof restrictions==='string' ? [...facts.filter((_,index)=>!route.omit_map_url_from_description || index!==5).join('\n\n')].map(char=>restrictions.includes(char)?' ':char).join('') : null;
+  const resolutionType=gates.ownership&&route?.resolution_type==='CONFIRMED_AUTHORITY'?'CONFIRMED_AUTHORITY':gates.intakeScope&&route?.resolution_type==='OFFICIAL_INTAKE_CHANNEL'?'OFFICIAL_INTAKE_CHANNEL':'NEEDS_MANUAL_CHECK';
   const canOpen=Boolean(channel&&actionableChannel(channel)&&shortText!==null);
   return {complaintId:c.id,civicflowId:c.civicflow_id,category,description:c.description,locationAddress:c.location_address,
-    authorityName:citizenChoice?'':route?.authority?.name||route?.intake_organisation?.name||'',channelName:channel?.authority?.name||'',
+    authorityName:resolutionType==='NEEDS_MANUAL_CHECK'?'':route?.authority?.name||route?.intake_organisation?.name||'',channelName:channel?.authority?.name||'',
     channelId:channel?.channel_id??null,method:channel?.method??null,channelVerified:canOpen,canOpen,citizenChoice,
-    resolutionType:citizenChoice?'NEEDS_MANUAL_CHECK':route?.resolution_type||'NEEDS_MANUAL_CHECK',channelUrl:canOpen?channel.endpoint_ref:null,channelEndpoint:canOpen?channel.endpoint_ref:'',
+    identityStatus:channel?.identity_status||'UNVERIFIED',intakeScopeStatus:channel?.intake_scope_status||'UNVERIFIED',ownershipStatus:channel?.ownership_status||'UNVERIFIED',demoData:gates.demoData||c.category?.verification_status==='SAMPLE',resolutionType:citizenChoice?'NEEDS_MANUAL_CHECK':resolutionType,channelUrl:canOpen?channel.endpoint_ref:null,channelEndpoint:canOpen?channel.endpoint_ref:'',
     fullText,formText,preparedTextToCopy:formText||fullText,shortText,shortTextFitsLimit:shortText!==null,maxChars,
     instructions:[channel?.[lang==='kn'?'instructions_kn':'instructions_en']||t('Copy the text, open the official channel, review its requirements, attach the photo and submit there. Nothing has been filed by CivicFlow.','ಪಠ್ಯ ನಕಲಿಸಿ, ಅಧಿಕೃತ ಮಾರ್ಗ ತೆರೆದು, ಅದರ ಅವಶ್ಯಕತೆ ಪರಿಶೀಲಿಸಿ, ಚಿತ್ರ ಲಗತ್ತಿಸಿ ಅಲ್ಲಿ ಸಲ್ಲಿಸಿ. CivicFlow ಮೂಲಕ ಏನನ್ನೂ ಸಲ್ಲಿಸಿಲ್ಲ.')],
     photo:photo&&c.evidence_finalized!==false?{evidenceId:photo.id,mimeType:photo.mime_type,filename:`${c.civicflow_id}.${photo.mime_type==='image/png'?'png':photo.mime_type==='image/webp'?'webp':'jpg'}`}:null};
@@ -70,7 +71,8 @@ const optionsSchema=z.object({channelId:z.string().trim().min(1).max(200).option
 const openedSchema=optionsSchema.extend({channelId:z.string().trim().min(1).max(200),consent:z.literal(true),reminderOptIn:z.boolean().optional()}).strict();
 async function context(id:string,userId:string,channelId?:string,lang:'en'|'kn'='en'){
   const complaint=await prisma.complaint.findFirst({where:{id,user_id:userId},include:{category:true,evidence:true}});if(!complaint)return null;
-  let channels=(await prisma.submissionChannel.findMany({where:{active:true,verification_status:'VERIFIED',supported_issue_types:{array_contains:[complaint.category.code]}},include:{authority:true},orderBy:{channel_id:'asc'},take:200})).filter(c=>actionableChannel(c)&&c.authority?.verification_status==='VERIFIED'&&checkRecordErrors('authority',{...c.authority,verification_status:'VERIFIED'},'authority_id',true).length===0&&Array.isArray(c.supported_issue_types)&&c.supported_issue_types.includes(complaint.category.code));
+  if(process.env.NODE_ENV==='production'&&complaint.category.verification_status==='SAMPLE')return null;
+  let channels=(await prisma.submissionChannel.findMany({where:{active:true,identity_status:'VERIFIED',...(process.env.NODE_ENV==='production'?{verification_status:{not:'SAMPLE'}}:{}),supported_issue_types:{array_contains:[complaint.category.code]}},include:{authority:true},orderBy:{channel_id:'asc'},take:200})).filter(c=>actionableChannel(c)&&Array.isArray(c.supported_issue_types)&&c.supported_issue_types.includes(complaint.category.code));
   let route:any={resolution_type:'NEEDS_MANUAL_CHECK'};
   let canonicalAnswers:any[]=[];
   try{const saved=Array.isArray(complaint.routing_answers)?complaint.routing_answers as any[]:[];
@@ -79,20 +81,20 @@ async function context(id:string,userId:string,channelId?:string,lang:'en'|'kn'=
   }catch{/* Resolution failure must never become verified ownership. */}
   // Premises-only official intake is a directory handoff, not category or asset ownership verification.
   const intakeChannels=channels.filter(c=>c.method==='official_intake');
-  const rules=intakeChannels.length ? await prisma.intakeRule.findMany({where:{issue_type:complaint.category.code,active:true,verification_status:'VERIFIED',channel_id:{in:intakeChannels.map(c=>c.channel_id)}}}) : [];
-  const matchingRules=rules.filter(rule=>{const parsed=publicIntakeCriteriaSchema.safeParse(rule.criteria);return currentReviewedRecord(rule,true)&&parsed.success&&parsed.data.required_answers.every(required=>canonicalAnswers.some(answer=>answer.questionId===required.questionId&&answer.value===required.value))&&intakeChannels.some(c=>c.channel_id===rule.channel_id&&c.authority_id===rule.authority_id);});
-  channels=channels.filter(c=>c.method!=='official_intake'||matchingRules.some(rule=>rule.channel_id===c.channel_id));
-  if(matchingRules.length===1){const rule=matchingRules[0],intake=channels.find(c=>c.channel_id===rule.channel_id)!;route={...publicIntakeCriteriaSchema.parse(rule.criteria),resolution_type:'OFFICIAL_INTAKE_CHANNEL',intake_organisation:intake.authority,channels:[intake],evidence:[{record_type:'rule',record_id:rule.rule_id,source:rule.source,verification_date:rule.verification_date,verified_by:rule.verified_by,verification_status:rule.verification_status,citizen_answers:canonicalAnswers,scope:'official_system_only; category selected by citizen on official site; ownership unconfirmed'}]};}
+  const rules=intakeChannels.length ? await prisma.intakeRule.findMany({where:{issue_type:complaint.category.code,active:true,channel_id:{in:intakeChannels.map(c=>c.channel_id)}}}) : [];
+  const matchingRules=rules.filter(rule=>{const parsed=publicIntakeCriteriaSchema.safeParse(rule.criteria);return channelEvidenceErrors(rule,false).length===0&&rule.active&&rule.valid_until!=null&&calendarDate(rule.date_checked)&&rule.valid_until>=reviewToday()&&parsed.success&&parsed.data.required_answers.every(required=>canonicalAnswers.some(answer=>answer.questionId===required.questionId&&answer.value===required.value))&&intakeChannels.some(c=>c.channel_id===rule.channel_id&&c.authority_id===rule.authority_id);});
+  // Without a premises match, an identity-verified entry can only be an explicit citizen choice; no automatic scope or ownership inference.
+  if(matchingRules.length===1){const rule=matchingRules[0],intake=channels.find(c=>c.channel_id===rule.channel_id)!;route={...publicIntakeCriteriaSchema.parse(rule.criteria),resolution_type:channelEvidenceGates(rule).intakeScope&&channelEvidenceGates(intake).intakeScope?'OFFICIAL_INTAKE_CHANNEL':'NEEDS_MANUAL_CHECK',intake_organisation:intake.authority,channels:[intake],evidence:[{record_type:'rule',record_id:rule.rule_id,source:rule.source,verification_date:rule.verification_date,verified_by:rule.verified_by,verification_status:rule.verification_status,citizen_answers:canonicalAnswers,scope:'official_system_only; category selected by citizen on official site; ownership unconfirmed'}]};}
   const previous=complaint.routing_evidence as any,selectedId=channelId||previous?.citizen_choice?.channel_id||previous?.channel_id;
-  const channel=channels.find(c=>c.channel_id===selectedId)||(!selectedId?channels.find(c=>route.channels?.some((r:any)=>r.channel_id===c.channel_id)):null)||null;
-  const citizenChoice=Boolean(channel&&!route.channels?.some((c:any)=>c.channel_id===channel.channel_id));
+  const channel=channels.find(c=>c.channel_id===selectedId)||(!selectedId&&route.resolution_type!=='NEEDS_MANUAL_CHECK'?channels.find(c=>route.channels?.some((r:any)=>r.channel_id===c.channel_id)):null)||null;
+  const citizenChoice=Boolean(channel&&(route.resolution_type==='NEEDS_MANUAL_CHECK'||!route.channels?.some((c:any)=>c.channel_id===channel.channel_id)));
   const photoFinalized=await finalizedEvidence(complaint.evidence);
   const handoffPackage=buildAssistedPackage({...complaint,evidence_finalized:photoFinalized},channel,route,lang,citizenChoice);
   if(!complaint.category.active || !Number.isFinite(complaint.location_lat) || Math.abs(complaint.location_lat)>90 ||
       !Number.isFinite(complaint.location_lng) || Math.abs(complaint.location_lng)>180 || !photoFinalized) {
     handoffPackage.canOpen=false; handoffPackage.channelUrl=null; handoffPackage.channelEndpoint='';
   }
-  return {complaint,route,channel,citizenChoice,handoffPackage,channels:channels.map(c=>({channelId:c.channel_id,name:c.authority.name,method:c.method,citizenChoice:!route.channels?.some((r:any)=>r.channel_id===c.channel_id)}))};
+  return {complaint,route,channel,citizenChoice,handoffPackage,channels:channels.map(c=>({channelId:c.channel_id,name:c.authority.name,method:c.method,identityStatus:c.identity_status,intakeScopeStatus:c.intake_scope_status,ownershipStatus:c.ownership_status,demoData:channelEvidenceGates(c).demoData,citizenChoice:!route.channels?.some((r:any)=>r.channel_id===c.channel_id)}))};
 }
 export async function getAssistedHandoff(req:AuthenticatedRequest,res:Response,next:NextFunction){try{const q=optionsSchema.parse(req.query),c=await context(req.params.id,req.user!.userId,q.channelId,q.lang);if(!c)return res.status(404).json({success:false,error:{code:'NOT_FOUND',message:'Complaint not found'}});const opened=c.channel?await prisma.auditLog.findFirst({where:{user_id:req.user!.userId,entity:'complaint',entity_id:c.complaint.id,action:'handoff_opened',metadata:{path:['channel_id'],equals:c.channel.channel_id}}}):null;return res.json({success:true,data:{handoffPackage:c.handoffPackage,channels:c.channels,complaintStatus:c.complaint.status,handoffOpened:Boolean(opened),officialReference:c.complaint.official_reference,reminderOptIn:c.complaint.followup_reminder_opt_in,followupDueAt:c.complaint.followup_due_at}});}catch(e){return next(e);}}
 export async function recordHandoffOpened(req:AuthenticatedRequest,res:Response,next:NextFunction){try{
@@ -107,7 +109,7 @@ export async function recordHandoffOpened(req:AuthenticatedRequest,res:Response,
   if(previous)return res.json({success:true,data:{complaint,handoffPackage,idempotent_replay:true}});
   if(!['DRAFT','READY_TO_FILE'].includes(complaint.status))return res.status(409).json({success:false,error:{code:'INVALID_COMPLAINT_STATE',message:'This complaint cannot start a handoff'}});
   if(!complaint.category.active||!Number.isFinite(complaint.location_lat)||Math.abs(complaint.location_lat)>90||!Number.isFinite(complaint.location_lng)||Math.abs(complaint.location_lng)>180||!(await finalizedEvidence(complaint.evidence)))return res.status(409).json({success:false,error:{code:'EVIDENCE_NOT_FINALIZED',message:'Confirm location and finalize the photo before opening a filing channel'}});
-  const snapshot:any={resolution_type:citizenChoice?'NEEDS_MANUAL_CHECK':route.resolution_type,channel_id:channel.channel_id,evidence:route.evidence||[],...(citizenChoice?{citizen_choice:{channel_id:channel.channel_id,source:'citizen_reported',scope_confirmed:false}}:{}),channel_source:channel.source,channel_verification_date:channel.verification_date};
+  const snapshot:any={resolution_type:handoffPackage.resolutionType,identity_status:channel.identity_status,intake_scope_status:channel.intake_scope_status,ownership_status:channel.ownership_status,date_checked:channel.date_checked,reviewer:channel.reviewer,evidence_ref:channel.evidence_ref,channel_id:channel.channel_id,evidence:route.evidence||[],...(citizenChoice?{citizen_choice:{channel_id:channel.channel_id,source:'citizen_reported',scope_confirmed:false}}:{}),channel_source:channel.official_url_checked,channel_verification_date:channel.date_checked};
   const updated=await prisma.$transaction(async tx=>{const result=await tx.complaint.update({where:{id:complaint.id,user_id:req.user!.userId,status:complaint.status},data:{status:'READY_TO_FILE',routing_evidence:snapshot,
     ...((citizenChoice||channel.method==='official_intake')?{routing_confidence:'MANUAL_CHECK',ward_id:null,local_body_id:null,ward_source:'unknown'}:{}),
     ...(q.reminderOptIn===undefined?{}:{followup_reminder_opt_in:q.reminderOptIn,followup_due_at:q.reminderOptIn?new Date(Date.now()+7*86400000):null}),
@@ -120,7 +122,7 @@ export async function reportHandoffLinkProblem(req:AuthenticatedRequest,res:Resp
   const complaint=await prisma.complaint.findFirst({where:{id:req.params.id,user_id:req.user!.userId},include:{category:true}});if(!complaint)return res.status(404).json({success:false,error:{code:'NOT_FOUND',message:'Complaint not found'}});
   const channel=await prisma.submissionChannel.findUnique({where:{channel_id:channelId},include:{authority:true}});
   const savedChannel=(complaint.routing_evidence as any)?.channel_id;
-  const eligible=channel && actionableChannel(channel) && channel.authority.verification_status==='VERIFIED' && checkRecordErrors('authority',{...channel.authority,verification_status:'VERIFIED'},'authority_id',true).length===0 && Array.isArray(channel.supported_issue_types) && channel.supported_issue_types.includes(complaint.category.code);
+  const eligible=channel && actionableChannel(channel) && Array.isArray(channel.supported_issue_types) && channel.supported_issue_types.includes(complaint.category.code);
   if(!channel || (!eligible && savedChannel!==channelId))return res.status(404).json({success:false,error:{code:'NOT_FOUND',message:'Channel not found'}});
   const id=crypto.createHash('sha256').update(JSON.stringify(['link_problem',req.user!.userId,complaint.id,key])).digest('hex');
   let recorded; try { recorded=await prisma.auditLog.upsert({where:{id},create:{id,user_id:req.user!.userId,action:'handoff_link_problem',entity:'complaint',entity_id:complaint.id,metadata:{channel_id:channelId}},update:{}}); } catch(e:any) { if(e?.code!=='P2002')throw e; recorded=await prisma.auditLog.findUniqueOrThrow({where:{id}}); }

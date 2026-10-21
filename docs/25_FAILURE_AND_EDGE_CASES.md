@@ -1,5 +1,9 @@
 # 25_FAILURE_AND_EDGE_CASES.md — CivicFlow Failure, Defect & Edge Case Ledger
 
+## Channel evidence model — local work, 2026-10-21
+
+H5 is now implemented locally and supersedes the earlier no-H5 phase note below. Separate identity, scope and ownership gates pass 269 backend and 160 frontend tests; both builds pass. RailMadad remains inactive with identity UNVERIFIED. No production import, deployment, commit or push. See docs/34_CHANNEL_EVIDENCE_MODEL.md for validation and local migration history details.
+
 ## Assisted-filing implementation — local work, 2026-10-20
 
 Plan 24 is implemented against the existing resolution types, adapters, authentication and evidence flow; no v3/H5 model is required. Backend packages reload from server data, verified channel choice is explicit, opening attempts remain distinct from citizen filing, and saved reports link to assisted filing. New nullable channel evidence/instruction/limit fields and opt-in in-app reminder dates use one NEW migration. Existing data is not promoted to VERIFIED. Local tests/review are recorded in docs/32_ASSISTED_FILING_LOCAL.md. Real channel activation and Android/iPhone checks remain external acceptance gates. No commit, push, deployment or production migration in this implementation batch.

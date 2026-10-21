@@ -30,3 +30,8 @@ uploads/
 .DS_Store
 *.pem
 data/
+
+# Private screen recordings: never include video, including under fixture paths.
+*.mp4
+*.mov
+*.mkv

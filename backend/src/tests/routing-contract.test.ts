@@ -1,3 +1,4 @@
+import { reviewedEvidence } from './evidence-fixtures';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 const db = vi.hoisted(() => ({category:vi.fn(),count:vi.fn(),query:vi.fn(),rules:vi.fn()}));
 vi.mock('../infrastructure/db', () => ({prisma:{issueCategory:{findUnique:db.category},authority:{count:db.count},$queryRawUnsafe:db.query,routingRule:{findMany:db.rules}}}));
@@ -7,7 +8,7 @@ import { resolveRoutingData } from '../modules/authority/authority.controller';
 import { checkRecordErrors } from '../scripts/validate-seed-data';
 
 // SAMPLE fixtures only. These do not certify real authorities, URLs or ownership.
-const records = (types: RoutingEvidence['record_type'][]) => types.map(type => ({record_type:type,record_id:`SAMPLE-${type}`,
+const records = (types: RoutingEvidence['record_type'][]) => types.map(type => ({...reviewedEvidence(),record_type:type,record_id:`SAMPLE-${type}`,
   verification_status:'VERIFIED',source:'https://official.example.invalid/SAMPLE',verification_date:'2026-10-19',verified_by:'Sample Reviewer'}));
 const questions = [{id:'premises',text:{en:'Where is it?',kn:'ಎಲ್ಲಿದೆ?'},options:[
   {value:'public_road',en:'Public road',kn:'ಸಾರ್ವಜನಿಕ ರಸ್ತೆ',requires_manual_check:false},
@@ -31,6 +32,18 @@ describe('typed, evidence-backed routing policy', () => {
       const evidence=records(['coverage','rule','authority','department','intake_scope','channel']);evidence[0].verification_status=status;
       expect(buildRoutingContract(type,evidence,checkedAnswers([],[])).resolution_type).toBe('NEEDS_MANUAL_CHECK');
     }
+  });
+  it('legacy VERIFIED provenance alone cannot establish ownership or intake scope',()=>{
+    const legacy=records(['coverage','rule','authority','department','intake_scope','channel']).map(({identity_status,intake_scope_status,ownership_status,...record})=>record);
+    for(const requested of ['CONFIRMED_AUTHORITY','OFFICIAL_INTAKE_CHANNEL'] as const)expect(buildRoutingContract(requested,legacy,checkedAnswers([],[])).resolution_type).toBe('NEEDS_MANUAL_CHECK');
+  });
+  it('requires independently established scope and ownership instead of promoting identity',()=>{
+    const owner=records(['coverage','rule','authority','department']);owner.find(r=>r.record_type==='rule')!.ownership_status='NOT_ESTABLISHED';
+    expect(buildRoutingContract('CONFIRMED_AUTHORITY',owner,checkedAnswers([],[])).resolution_type).toBe('NEEDS_MANUAL_CHECK');
+    const intake=records(['intake_scope','rule','authority','channel']);intake.find(r=>r.record_type==='intake_scope')!.intake_scope_status='CONFLICTING';
+    expect(buildRoutingContract('OFFICIAL_INTAKE_CHANNEL',intake,checkedAnswers([],[])).resolution_type).toBe('NEEDS_MANUAL_CHECK');
+    intake.find(r=>r.record_type==='intake_scope')!.intake_scope_status='VERIFIED';intake.find(r=>r.record_type==='channel')!.identity_status='UNVERIFIED';
+    expect(buildRoutingContract('OFFICIAL_INTAKE_CHANNEL',intake,checkedAnswers([],[])).resolution_type).toBe('NEEDS_MANUAL_CHECK');
   });
   it('questions change the result, but a citizen answer never substitutes for verified records', () => {
     const evidence=records(['coverage','rule','authority','department']);
@@ -72,7 +85,7 @@ describe('routing service integration without AI', () => {
     const provenance={verification_status:'VERIFIED',source:'https://official.example.invalid/SAMPLE',verification_date:'2026-10-19',verified_by:'Sample Reviewer'};
     db.count.mockResolvedValue(1);
     db.query.mockResolvedValueOnce([{...provenance,ward_id:'SAMPLE-ward',source_date:'2026-10-19',local_body_id:'SAMPLE-body',local_body_verification_status:'VERIFIED',local_body_source:provenance.source,local_body_verification_date:provenance.verification_date,local_body_verified_by:provenance.verified_by}]).mockResolvedValueOnce([]).mockResolvedValueOnce([{count:1}]);
-    db.rules.mockResolvedValue([{...provenance,rule_id:'SAMPLE-rule',authority_id:'SAMPLE-authority',department_id:'SAMPLE-department',authority:{...provenance,authority_id:'SAMPLE-authority',name:'SAMPLE authority',submission_channels:[]},department:{...provenance,authority_id:'SAMPLE-authority',department_id:'SAMPLE-department',supported_issue_types:['pothole_road_damage']}}]);
+    db.rules.mockResolvedValue([{...provenance,...reviewedEvidence(),rule_id:'SAMPLE-rule',authority_id:'SAMPLE-authority',department_id:'SAMPLE-department',authority:{...provenance,authority_id:'SAMPLE-authority',name:'SAMPLE authority',submission_channels:[]},department:{...provenance,authority_id:'SAMPLE-authority',department_id:'SAMPLE-department',supported_issue_types:['pothole_road_damage']}}]);
     const result=await resolveRoutingData(13.02,77.55,'pothole_road_damage',[{questionId:'premises',value:'public_road'}],true);
     expect(result.body.data.resolution_type).toBe('CONFIRMED_AUTHORITY');
     expect(result.body.data.evidence).toEqual(expect.arrayContaining([expect.objectContaining({record_id:'SAMPLE-rule',record_type:'rule'})]));

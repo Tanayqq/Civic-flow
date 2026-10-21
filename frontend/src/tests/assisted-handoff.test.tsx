@@ -5,13 +5,31 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import i18n from '../i18n';
 import { HandoffView } from '../features/handoff/HandoffView';
 import { api } from '../services/api';
-const samplePackage={channelId:'SAMPLE-channel',channelName:'SAMPLE intake',authorityName:'SAMPLE intake',method:'manual',canOpen:true,channelVerified:true,channelUrl:'https://official.example.invalid/SAMPLE',fullText:'Confirmed facts — ಕನ್ನಡ',resolutionType:'OFFICIAL_INTAKE_CHANNEL',instructions:[]};
+const samplePackage={channelId:'SAMPLE-channel',channelName:'SAMPLE intake',authorityName:'SAMPLE intake',method:'manual',canOpen:true,channelVerified:true,identityStatus:'VERIFIED',intakeScopeStatus:'VERIFIED',ownershipStatus:'NOT_ESTABLISHED',demoData:false,channelUrl:'https://official.example.invalid/SAMPLE',fullText:'Confirmed facts — ಕನ್ನಡ',resolutionType:'OFFICIAL_INTAKE_CHANNEL',instructions:[]};
 const result=(changes:any={})=>({success:true,data:{complaintStatus:'READY_TO_FILE',handoffOpened:false,handoffPackage:{...samplePackage,...changes},channels:[]}});
-const mount=()=>render(<MemoryRouter initialEntries={['/handoff/SAMPLE-complaint']}><Routes><Route path="/handoff/:id" element={<HandoffView/>}/></Routes></MemoryRouter>);
+const mount=(production?:boolean)=>render(<MemoryRouter initialEntries={['/handoff/SAMPLE-complaint']}><Routes><Route path="/handoff/:id" element={<HandoffView isProduction={production}/>}/></Routes></MemoryRouter>);
 const hideShow=()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});fireEvent(document,new Event('visibilitychange'));Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});fireEvent(document,new Event('visibilitychange'));};
 describe('server-backed assisted filing',()=>{
  beforeEach(()=>{vi.restoreAllMocks();sessionStorage.clear();i18n.changeLanguage('en');vi.spyOn(api,'getHandoff').mockResolvedValue(result());vi.spyOn(api,'recordHandoffOpened').mockResolvedValue({success:true,data:{complaint:{status:'READY_TO_FILE'},handoffPackage:samplePackage}});Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:vi.fn().mockResolvedValue(undefined)}});});
- it('loads saved server text and ignores forged session storage links',async()=>{sessionStorage.setItem('current_handoff',JSON.stringify({handoffPackage:{channelVerified:true,channelUrl:'https://forged.example.invalid'}}));mount();const box=await screen.findByRole('textbox',{name:'Complaint text'});expect(box).toHaveValue(samplePackage.fullText);expect(api.getHandoff).toHaveBeenCalledWith('SAMPLE-complaint',undefined,'en',expect.any(AbortSignal));expect(screen.getByTestId('handoff-channel-link')).toHaveAttribute('href',samplePackage.channelUrl);expect(screen.queryByText('Submitted')).not.toBeInTheDocument();});
+ it.each([undefined,'UNVERIFIED','CONFLICTING','NOT_ESTABLISHED'])('legacy verification cannot enable links when identity is %s',async status=>{
+   vi.mocked(api.getHandoff).mockResolvedValue(result({identityStatus:status,channelVerified:true,canOpen:true}));mount();await screen.findByRole('textbox',{name:'Complaint text'});expect(screen.queryByTestId('handoff-channel-link')).not.toBeInTheDocument();expect(screen.queryByRole('button',{name:'Copy and open SAMPLE intake'})).not.toBeInTheDocument();
+ });
+ it.each(['UNVERIFIED','CONFLICTING','NOT_ESTABLISHED'])('verified identity does not claim intake scope when scope is %s',async status=>{
+   vi.mocked(api.getHandoff).mockResolvedValue(result({intakeScopeStatus:status}));mount();expect(await screen.findByTestId('identity-only-handoff-notice')).toHaveTextContent('Only the channel identity is verified');expect(screen.queryByTestId('intake-handoff-notice')).not.toBeInTheDocument();expect(screen.getByTestId('handoff-channel-link')).toBeInTheDocument();
+ });
+ it('requires verified ownership before naming a responsible authority',async()=>{
+   vi.mocked(api.getHandoff).mockResolvedValue(result({resolutionType:'CONFIRMED_AUTHORITY',intakeScopeStatus:'NOT_ESTABLISHED',ownershipStatus:'NOT_ESTABLISHED'}));mount();await screen.findByRole('textbox',{name:'Complaint text'});expect(screen.queryByText('Responsible authority: SAMPLE intake')).not.toBeInTheDocument();
+ });
+ it('shows responsible wording only with explicit verified ownership',async()=>{
+   vi.mocked(api.getHandoff).mockResolvedValue(result({resolutionType:'CONFIRMED_AUTHORITY',ownershipStatus:'VERIFIED'}));mount();expect(await screen.findByText('Responsible authority: SAMPLE intake')).toBeInTheDocument();
+ });
+ it('labels sample packages in development with a safety reminder',async()=>{
+   vi.mocked(api.getHandoff).mockResolvedValue(result({demoData:true}));mount(false);expect(await screen.findByTestId('handoff-demo-banner')).toHaveTextContent('DEMO DATA — not verified');expect(screen.getByText(/Do not approach hazards/)).toHaveTextContent('appropriate official emergency channel');
+ });
+ it('never renders sample text, photos, or channels in production',async()=>{
+   vi.mocked(api.getHandoff).mockResolvedValue({...result({demoData:true,photo:{evidenceId:'SAMPLE-photo'}}),data:{...result({demoData:true}).data,channels:[{channelId:'SAMPLE',name:'SAMPLE demo channel',demoData:true}]}});mount(true);await screen.findByText('No verified filing package is available. Your saved draft is preserved.');expect(screen.queryByTestId('handoff-demo-banner')).not.toBeInTheDocument();expect(screen.queryByRole('textbox',{name:'Complaint text'})).not.toBeInTheDocument();expect(screen.queryByText('SAMPLE demo channel')).not.toBeInTheDocument();expect(screen.queryByTestId('handoff-channel-link')).not.toBeInTheDocument();
+ });
+ it('loads saved server text and ignores forged session storage links',async()=>{sessionStorage.setItem('current_handoff',JSON.stringify({handoffPackage:{channelVerified:true,identityStatus:'VERIFIED',intakeScopeStatus:'VERIFIED',ownershipStatus:'NOT_ESTABLISHED',demoData:false,channelUrl:'https://forged.example.invalid'}}));mount();const box=await screen.findByRole('textbox',{name:'Complaint text'});expect(box).toHaveValue(samplePackage.fullText);expect(api.getHandoff).toHaveBeenCalledWith('SAMPLE-complaint',undefined,'en',expect.any(AbortSignal));expect(screen.getByTestId('handoff-channel-link')).toHaveAttribute('href',samplePackage.channelUrl);expect(screen.queryByText('Submitted')).not.toBeInTheDocument();});
  it('never exposes a link when the server disallows opening or loading fails',async()=>{vi.mocked(api.getHandoff).mockResolvedValue(result({canOpen:false}));mount();await screen.findByRole('textbox',{name:'Complaint text'});expect(screen.queryByTestId('handoff-channel-link')).not.toBeInTheDocument();expect(screen.getByRole('button',{name:"I've filed it"})).toBeDisabled();});
  it('explains the missing channel instead of asking the citizen to open a nonexistent link',async()=>{
    vi.mocked(api.getHandoff).mockResolvedValue(result({canOpen:false,channelId:null,channelUrl:null}));mount();
@@ -65,8 +83,8 @@ describe('server-backed assisted filing',()=>{
    vi.spyOn(api,'markFiled').mockResolvedValue({success:true});vi.mocked(api.getHandoff).mockResolvedValue(result({method:'phone',channelUrl:'tel:12345'}));vi.mocked(api.recordHandoffOpened).mockResolvedValue({success:true,data:{complaint:{status:'READY_TO_FILE'},handoffPackage:{...samplePackage,method:'phone',channelUrl:'tel:12345'}}});vi.spyOn(window,'open').mockReturnValue(null);mount();expect(screen.queryByTestId('handoff-native-link')).not.toBeInTheDocument();fireEvent.click(await screen.findByRole('button',{name:'Copy and open SAMPLE intake'}));expect(await screen.findByTestId('handoff-native-link')).toHaveAttribute('href','tel:12345');expect(window.open).not.toHaveBeenCalled();expect(api.markFiled).not.toHaveBeenCalled();
  });
  it('shows the official-system identity without promising an assigned owner or subtype',async()=>{
-   vi.mocked(api.getHandoff).mockResolvedValue(result({method:'official_intake',instructions:['SAMPLE: Select Station and choose the category there.']}));mount();
-   expect(await screen.findByText(/Indian Railways’ official complaint system/)).toBeInTheDocument();
+   vi.mocked(api.getHandoff).mockResolvedValue(result({method:'official_intake',intakeScopeStatus:'NOT_ESTABLISHED',instructions:['SAMPLE: Select Station and choose the category there.']}));mount();
+   expect(await screen.findByTestId('identity-only-handoff-notice')).toHaveTextContent('Only the channel identity is verified');
    expect(screen.queryByText(/the channel assigns the complaint/)).not.toBeInTheDocument();
    expect(screen.getByTestId('handoff-channel-link')).toHaveAttribute('href',samplePackage.channelUrl);
  });

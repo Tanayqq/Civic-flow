@@ -1,3 +1,4 @@
+import { channelEvidenceGates } from '../../scripts/validate-seed-data';
 import { finalizedEvidence, actionableChannel } from './assisted-handoff';
 import { Response, NextFunction } from 'express';
 import { isDeepStrictEqual } from 'util';
@@ -406,7 +407,7 @@ export async function prepareHandoff(req: AuthenticatedRequest, res: Response, n
       (complaint.station_confirmation as any)?.station_code!==route.station?.station_code))return blocked('STALE_STATION_CONFIRMATION','Station details changed; confirm the station again.');
     const supportsIssue = (value: unknown) => Array.isArray(value) && value.includes(complaint.category.code);
     const channels = (route.channels || []).filter((channel: any) =>
-      actionableChannel(channel) && channel.active && channel.authority_id === target.id && channel.verification_status === 'VERIFIED' &&
+      actionableChannel(channel) && (isIntake?channelEvidenceGates(channel).intakeScope:channelEvidenceGates(channel).ownership) && channel.active && channel.authority_id === target.id && channel.verification_status === 'VERIFIED' &&
       checkRecordErrors('channel',channel,'channel_id',true).length === 0 &&
       ['source', 'verification_date', 'verified_by'].every(key => typeof channel[key] === 'string' && channel[key].trim()) &&
       supportsIssue(channel.supported_issue_types) && channel.method === 'manual' &&

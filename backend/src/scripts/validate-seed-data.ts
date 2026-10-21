@@ -24,40 +24,54 @@ function logError(file: string, id: string, message: string) {
   errorCount++;
 }
 
-const DISALLOWED_VERIFIERS = [
-  'civicflow core team',
-  'civicflow',
-  'system',
-  'ai',
-  'antigravity',
-  'codex',
-  'unknown',
-  'admin',
-  'test',
-  'core team',
-];
+const DISALLOWED_VERIFIERS = new Set(['ai', 'codex', 'antigravity', 'system', 'admin', 'test', 'unknown', 'civicflow']);
 
 export function isPersonalName(name: string): boolean {
-  if (!name || typeof name !== 'string') return false;
-  const trimmed = name.trim();
+  if (typeof name !== 'string') return false;
+  const trimmed = name.trim().normalize('NFC');
+  if (trimmed.length < 2 || !/^[\p{L}\p{M}'’. -]+$/u.test(trimmed) || !/\p{L}/u.test(trimmed)) return false;
   const lower = trimmed.toLowerCase();
-
-  // Reject starting with TODO
   if (lower.startsWith('todo')) return false;
+  const words = lower.match(/[\p{L}\p{M}]+/gu) ?? [];
+  return !words.some(word => DISALLOWED_VERIFIERS.has(word));
+}
 
-  // Reject disallowed organizational, AI, or system identifiers
-  for (const disallowed of DISALLOWED_VERIFIERS) {
-    if (lower === disallowed || lower.includes(disallowed)) {
-      return false;
-    }
+export const evidenceStatuses=['UNVERIFIED','VERIFIED','CONFLICTING','NOT_ESTABLISHED'] as const;
+const evidenceText=(v:unknown):v is string=>typeof v==='string'&&Boolean(v.trim())&&!/^(TODO|TBD|UNKNOWN|PLACEHOLDER)\b/i.test(v.trim());
+export function channelEvidenceErrors(record:any,production=false):string[]{
+  const errors:string[]=[];
+  const statuses=['identity_status','intake_scope_status','ownership_status'];
+  for(const key of statuses)if(!evidenceStatuses.includes(record?.[key]??'UNVERIFIED'))errors.push(`Invalid ${key}`);
+  const reviewed=statuses.some(key=>['VERIFIED','NOT_ESTABLISHED','CONFLICTING'].includes(record?.[key]));
+  if(reviewed){
+    if(!isPersonalName(record?.reviewer))errors.push('Evidence reviewer must be a personal human name');
+    const date=record?.date_checked;
+    if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date||date>reviewToday())errors.push('Evidence date_checked must be a real nonfuture review date');
+    if(!evidenceText(record?.evidence_ref))errors.push('Evidence reference is required after review');
   }
-
-  // Personal name must contain only letters, dots, hyphens, or spaces, and be at least 2 characters
-  if (!/^[a-zA-Z\s.-]{2,}$/.test(trimmed)) {
-    return false;
+  if(record?.identity_status==='VERIFIED'){
+    try{const url=new URL(record.official_url_checked);if(url.protocol!=='https:'||url.username||url.password)throw new Error();}catch{errors.push('Identity requires a checked HTTPS official URL');}
+    if(record.page_loaded_ok!==true)errors.push('Identity requires page_loaded_ok');
   }
+  if(record?.intake_scope_status==='VERIFIED'&&!evidenceText(record.coverage_statement))errors.push('Verified intake scope requires coverage_statement');
+  if(record?.ownership_status==='VERIFIED'&&!evidenceText(record.ownership_statement))errors.push('Verified ownership requires ownership_statement');
+  // Channels/rules use the three evidence statuses plus active; legacy UNVERIFIED is not a gate. SAMPLE is always refused.
+  if(production){
+    if(record?.active!==true)errors.push('Production evidence records must be active');
+    if(record?.verification_status==='SAMPLE')errors.push('Production refuses SAMPLE records');
+    if(statuses.some(key=>(record?.[key]??'UNVERIFIED')==='UNVERIFIED'))errors.push('Production refuses unreviewed evidence statuses');
+  }
+  return errors;
+}
+export function channelEvidenceGates(record:any,production=process.env.NODE_ENV==='production'){
+  const reviewValid=Boolean(record)&&channelEvidenceErrors(record,false).length===0;
+  const usable=reviewValid&&record?.active===true&&!(production&&record?.verification_status==='SAMPLE');
+  const identity=usable&&record.identity_status==='VERIFIED';
+  return {identity,intakeScope:identity&&record.intake_scope_status==='VERIFIED',ownership:identity&&record.ownership_status==='VERIFIED',demoData:!production&&record?.verification_status==='SAMPLE',reviewValid};
+}
 
-  return true;
+export function channelEvidenceSnapshot(record:any){
+  return Object.fromEntries(['active','identity_status','intake_scope_status','ownership_status','official_url_checked','page_loaded_ok','coverage_statement','ownership_statement','helpline_displayed','date_checked','reviewer','evidence_ref','notes'].map(key=>[key,record?.[key]]));
 }
 
 export function checkRecordErrors(
@@ -80,7 +94,7 @@ export function checkRecordErrors(
       errors.push(`Production failure: Record marked as 'SAMPLE' is not permitted in production`);
     }
   } else if (record.verification_status === 'UNVERIFIED') {
-    if (isProduction) {
+    if (isProduction && idField!=='channel_id' && idField!=='rule_id') {
       errors.push(`Production failure: Record marked as 'UNVERIFIED' is not permitted in production`);
     }
   } else if (record.verification_status === 'VERIFIED') {
@@ -130,6 +144,11 @@ export function checkRecordErrors(
         }
       }
     }
+  }
+
+  if(idField==='channel_id'||idField==='rule_id'){
+    errors.push(...channelEvidenceErrors(record,isProduction));
+    if(isProduction&&(!evidenceText(record.source)||!evidenceText(record.verified_by)))errors.push('Production channel/rule requires non-placeholder source and verified_by');
   }
 
   // Common checks for all records (including UNVERIFIED & SAMPLE):

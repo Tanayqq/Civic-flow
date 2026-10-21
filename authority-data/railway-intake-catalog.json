@@ -6,231 +6,51 @@
       "name": "Indian Railways — RailMadad intake",
       "type": "RAILWAY_INTAKE",
       "official_website": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "contact_ref": "Official RailMadad system; Station option observed in human-reviewed recording",
-      "verification_status": "VERIFIED",
+      "contact_ref": "Inactive candidate official system; human evidence review incomplete.",
+      "verification_status": "UNVERIFIED",
       "source": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
       "verification_date": "2026-10-21",
-      "verified_by": "Tanay Kumar"
+      "verified_by": "TODO: pending human evidence review"
     }
   ],
   "channels": [
     {
-      "channel_id": "chan-railmadad-system-garbage_dumping",
+      "channel_id": "chan-railmadad-station-entry",
       "authority_id": "auth-indian-railways-intake",
       "method": "official_intake",
       "endpoint_ref": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
       "supported_issue_types": [
-        "garbage_dumping"
-      ],
-      "active": true,
-      "permission_note": "Verified public system identity and STATION option only. No specific official category or maintenance owner is prescribed. Citizen completes filing.",
-      "exact_category_label": null,
-      "max_chars": null,
-      "evidence_ref": "docs/33_RAILMADAD_INTAKE_REVIEW.md",
-      "link_checked_at": "2026-10-21",
-      "instructions_en": "Open RailMadad and select Station. Choose the Type and Sub Type there yourself. Enter your mobile number and OTP only on RailMadad; CivicFlow never needs them. Review the incident date, identify the station, attach the photo and submit there. Return with the official reference. This does not identify the maintenance owner.",
-      "instructions_kn": "RailMadad ತೆರೆದು Station ಆಯ್ಕೆಮಾಡಿ. Type ಮತ್ತು Sub Type ಅನ್ನು ಅಲ್ಲಿಯೇ ಆಯ್ಕೆಮಾಡಿ. ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು OTP ಅನ್ನು RailMadad ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ; CivicFlow ಗೆ ಅವು ಅಗತ್ಯವಿಲ್ಲ. ಘಟನೆಯ ದಿನಾಂಕ ಪರಿಶೀಲಿಸಿ, ನಿಲ್ದಾಣ ಗುರುತಿಸಿ, ಚಿತ್ರ ಲಗತ್ತಿಸಿ ಅಲ್ಲಿ ಸಲ್ಲಿಸಿ. ಅಧಿಕೃತ ಉಲ್ಲೇಖದೊಂದಿಗೆ ಹಿಂತಿರುಗಿ. ನಿರ್ವಹಣೆಯ ಜವಾಬ್ದಾರಿಯ ಸಂಸ್ಥೆ ಗುರುತಿಸಲ್ಪಟ್ಟಿಲ್ಲ.",
-      "source": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "verification_status": "VERIFIED",
-      "verification_date": "2026-10-21",
-      "verified_by": "Tanay Kumar"
-    },
-    {
-      "channel_id": "chan-railmadad-system-pothole_road_damage",
-      "authority_id": "auth-indian-railways-intake",
-      "method": "official_intake",
-      "endpoint_ref": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "supported_issue_types": [
-        "pothole_road_damage"
-      ],
-      "active": true,
-      "permission_note": "Verified public system identity and STATION option only. No specific official category or maintenance owner is prescribed. Citizen completes filing.",
-      "exact_category_label": null,
-      "max_chars": null,
-      "evidence_ref": "docs/33_RAILMADAD_INTAKE_REVIEW.md",
-      "link_checked_at": "2026-10-21",
-      "instructions_en": "Open RailMadad and select Station. Choose the Type and Sub Type there yourself. Enter your mobile number and OTP only on RailMadad; CivicFlow never needs them. Review the incident date, identify the station, attach the photo and submit there. Return with the official reference. This does not identify the maintenance owner.",
-      "instructions_kn": "RailMadad ತೆರೆದು Station ಆಯ್ಕೆಮಾಡಿ. Type ಮತ್ತು Sub Type ಅನ್ನು ಅಲ್ಲಿಯೇ ಆಯ್ಕೆಮಾಡಿ. ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು OTP ಅನ್ನು RailMadad ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ; CivicFlow ಗೆ ಅವು ಅಗತ್ಯವಿಲ್ಲ. ಘಟನೆಯ ದಿನಾಂಕ ಪರಿಶೀಲಿಸಿ, ನಿಲ್ದಾಣ ಗುರುತಿಸಿ, ಚಿತ್ರ ಲಗತ್ತಿಸಿ ಅಲ್ಲಿ ಸಲ್ಲಿಸಿ. ಅಧಿಕೃತ ಉಲ್ಲೇಖದೊಂದಿಗೆ ಹಿಂತಿರುಗಿ. ನಿರ್ವಹಣೆಯ ಜವಾಬ್ದಾರಿಯ ಸಂಸ್ಥೆ ಗುರುತಿಸಲ್ಪಟ್ಟಿಲ್ಲ.",
-      "source": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "verification_status": "VERIFIED",
-      "verification_date": "2026-10-21",
-      "verified_by": "Tanay Kumar"
-    },
-    {
-      "channel_id": "chan-railmadad-system-water_leakage_sewage",
-      "authority_id": "auth-indian-railways-intake",
-      "method": "official_intake",
-      "endpoint_ref": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "supported_issue_types": [
-        "water_leakage_sewage"
-      ],
-      "active": true,
-      "permission_note": "Verified public system identity and STATION option only. No specific official category or maintenance owner is prescribed. Citizen completes filing.",
-      "exact_category_label": null,
-      "max_chars": null,
-      "evidence_ref": "docs/33_RAILMADAD_INTAKE_REVIEW.md",
-      "link_checked_at": "2026-10-21",
-      "instructions_en": "Open RailMadad and select Station. Choose the Type and Sub Type there yourself. Enter your mobile number and OTP only on RailMadad; CivicFlow never needs them. Review the incident date, identify the station, attach the photo and submit there. Return with the official reference. This does not identify the maintenance owner.",
-      "instructions_kn": "RailMadad ತೆರೆದು Station ಆಯ್ಕೆಮಾಡಿ. Type ಮತ್ತು Sub Type ಅನ್ನು ಅಲ್ಲಿಯೇ ಆಯ್ಕೆಮಾಡಿ. ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು OTP ಅನ್ನು RailMadad ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ; CivicFlow ಗೆ ಅವು ಅಗತ್ಯವಿಲ್ಲ. ಘಟನೆಯ ದಿನಾಂಕ ಪರಿಶೀಲಿಸಿ, ನಿಲ್ದಾಣ ಗುರುತಿಸಿ, ಚಿತ್ರ ಲಗತ್ತಿಸಿ ಅಲ್ಲಿ ಸಲ್ಲಿಸಿ. ಅಧಿಕೃತ ಉಲ್ಲೇಖದೊಂದಿಗೆ ಹಿಂತಿರುಗಿ. ನಿರ್ವಹಣೆಯ ಜವಾಬ್ದಾರಿಯ ಸಂಸ್ಥೆ ಗುರುತಿಸಲ್ಪಟ್ಟಿಲ್ಲ.",
-      "source": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "verification_status": "VERIFIED",
-      "verification_date": "2026-10-21",
-      "verified_by": "Tanay Kumar"
-    },
-    {
-      "channel_id": "chan-railmadad-system-streetlight_fault",
-      "authority_id": "auth-indian-railways-intake",
-      "method": "official_intake",
-      "endpoint_ref": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "supported_issue_types": [
-        "streetlight_fault"
-      ],
-      "active": true,
-      "permission_note": "Verified public system identity and STATION option only. No specific official category or maintenance owner is prescribed. Citizen completes filing.",
-      "exact_category_label": null,
-      "max_chars": null,
-      "evidence_ref": "docs/33_RAILMADAD_INTAKE_REVIEW.md",
-      "link_checked_at": "2026-10-21",
-      "instructions_en": "Open RailMadad and select Station. Choose the Type and Sub Type there yourself. Enter your mobile number and OTP only on RailMadad; CivicFlow never needs them. Review the incident date, identify the station, attach the photo and submit there. Return with the official reference. This does not identify the maintenance owner.",
-      "instructions_kn": "RailMadad ತೆರೆದು Station ಆಯ್ಕೆಮಾಡಿ. Type ಮತ್ತು Sub Type ಅನ್ನು ಅಲ್ಲಿಯೇ ಆಯ್ಕೆಮಾಡಿ. ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು OTP ಅನ್ನು RailMadad ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ; CivicFlow ಗೆ ಅವು ಅಗತ್ಯವಿಲ್ಲ. ಘಟನೆಯ ದಿನಾಂಕ ಪರಿಶೀಲಿಸಿ, ನಿಲ್ದಾಣ ಗುರುತಿಸಿ, ಚಿತ್ರ ಲಗತ್ತಿಸಿ ಅಲ್ಲಿ ಸಲ್ಲಿಸಿ. ಅಧಿಕೃತ ಉಲ್ಲೇಖದೊಂದಿಗೆ ಹಿಂತಿರುಗಿ. ನಿರ್ವಹಣೆಯ ಜವಾಬ್ದಾರಿಯ ಸಂಸ್ಥೆ ಗುರುತಿಸಲ್ಪಟ್ಟಿಲ್ಲ.",
-      "source": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "verification_status": "VERIFIED",
-      "verification_date": "2026-10-21",
-      "verified_by": "Tanay Kumar"
-    },
-    {
-      "channel_id": "chan-railmadad-system-open_manhole",
-      "authority_id": "auth-indian-railways-intake",
-      "method": "official_intake",
-      "endpoint_ref": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "supported_issue_types": [
+        "garbage_dumping",
+        "pothole_road_damage",
+        "water_leakage_sewage",
+        "streetlight_fault",
         "open_manhole"
       ],
-      "active": true,
-      "permission_note": "Verified public system identity and STATION option only. No specific official category or maintenance owner is prescribed. Citizen completes filing.",
+      "active": false,
+      "permission_note": "Inactive candidate Station entry. supported_issue_types describes CivicFlow directory placement only, not official category acceptance. Human evidence review is incomplete.",
       "exact_category_label": null,
       "max_chars": null,
-      "evidence_ref": "docs/33_RAILMADAD_INTAKE_REVIEW.md",
-      "link_checked_at": "2026-10-21",
+      "evidence_ref": "20261020-1949-56.9609086.mp4",
+      "link_checked_at": null,
       "instructions_en": "Open RailMadad and select Station. Choose the Type and Sub Type there yourself. Enter your mobile number and OTP only on RailMadad; CivicFlow never needs them. Review the incident date, identify the station, attach the photo and submit there. Return with the official reference. This does not identify the maintenance owner.",
       "instructions_kn": "RailMadad ತೆರೆದು Station ಆಯ್ಕೆಮಾಡಿ. Type ಮತ್ತು Sub Type ಅನ್ನು ಅಲ್ಲಿಯೇ ಆಯ್ಕೆಮಾಡಿ. ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು OTP ಅನ್ನು RailMadad ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ; CivicFlow ಗೆ ಅವು ಅಗತ್ಯವಿಲ್ಲ. ಘಟನೆಯ ದಿನಾಂಕ ಪರಿಶೀಲಿಸಿ, ನಿಲ್ದಾಣ ಗುರುತಿಸಿ, ಚಿತ್ರ ಲಗತ್ತಿಸಿ ಅಲ್ಲಿ ಸಲ್ಲಿಸಿ. ಅಧಿಕೃತ ಉಲ್ಲೇಖದೊಂದಿಗೆ ಹಿಂತಿರುಗಿ. ನಿರ್ವಹಣೆಯ ಜವಾಬ್ದಾರಿಯ ಸಂಸ್ಥೆ ಗುರುತಿಸಲ್ಪಟ್ಟಿಲ್ಲ.",
       "source": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "verification_status": "VERIFIED",
+      "verification_status": "UNVERIFIED",
       "verification_date": "2026-10-21",
-      "verified_by": "Tanay Kumar"
+      "verified_by": "TODO: pending human evidence review",
+      "identity_status": "UNVERIFIED",
+      "intake_scope_status": "UNVERIFIED",
+      "ownership_status": "UNVERIFIED",
+      "official_url_checked": null,
+      "page_loaded_ok": false,
+      "coverage_statement": null,
+      "ownership_statement": null,
+      "helpline_displayed": null,
+      "date_checked": null,
+      "reviewer": null,
+      "notes": "Citizen confirmed personally opening the Station entry yesterday (2026-10-20) in chat on 2026-10-21. Reading docs/33 and a completed evidence-model review are not confirmed. Recording supplied in chat is supporting material only; no review or category/ownership claim is established."
     }
   ],
   "stations": [],
-  "rules": [
-    {
-      "rule_id": "rule-railmadad-system-garbage_dumping",
-      "authority_id": "auth-indian-railways-intake",
-      "channel_id": "chan-railmadad-system-garbage_dumping",
-      "issue_type": "garbage_dumping",
-      "criteria": {
-        "required_answers": [
-          {
-            "questionId": "premises",
-            "value": "railway_station"
-          }
-        ],
-        "description_disallowed_characters": "{}!@#$^:;&+=₹÷,*%\"",
-        "omit_map_url_from_description": true
-      },
-      "active": true,
-      "valid_until": "2027-01-19",
-      "source": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "verification_status": "VERIFIED",
-      "verification_date": "2026-10-21",
-      "verified_by": "Tanay Kumar"
-    },
-    {
-      "rule_id": "rule-railmadad-system-pothole_road_damage",
-      "authority_id": "auth-indian-railways-intake",
-      "channel_id": "chan-railmadad-system-pothole_road_damage",
-      "issue_type": "pothole_road_damage",
-      "criteria": {
-        "required_answers": [
-          {
-            "questionId": "premises",
-            "value": "railway_station"
-          }
-        ],
-        "description_disallowed_characters": "{}!@#$^:;&+=₹÷,*%\"",
-        "omit_map_url_from_description": true
-      },
-      "active": true,
-      "valid_until": "2027-01-19",
-      "source": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "verification_status": "VERIFIED",
-      "verification_date": "2026-10-21",
-      "verified_by": "Tanay Kumar"
-    },
-    {
-      "rule_id": "rule-railmadad-system-water_leakage_sewage",
-      "authority_id": "auth-indian-railways-intake",
-      "channel_id": "chan-railmadad-system-water_leakage_sewage",
-      "issue_type": "water_leakage_sewage",
-      "criteria": {
-        "required_answers": [
-          {
-            "questionId": "premises",
-            "value": "railway_station"
-          }
-        ],
-        "description_disallowed_characters": "{}!@#$^:;&+=₹÷,*%\"",
-        "omit_map_url_from_description": true
-      },
-      "active": true,
-      "valid_until": "2027-01-19",
-      "source": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "verification_status": "VERIFIED",
-      "verification_date": "2026-10-21",
-      "verified_by": "Tanay Kumar"
-    },
-    {
-      "rule_id": "rule-railmadad-system-streetlight_fault",
-      "authority_id": "auth-indian-railways-intake",
-      "channel_id": "chan-railmadad-system-streetlight_fault",
-      "issue_type": "streetlight_fault",
-      "criteria": {
-        "required_answers": [
-          {
-            "questionId": "premises",
-            "value": "railway_station"
-          }
-        ],
-        "description_disallowed_characters": "{}!@#$^:;&+=₹÷,*%\"",
-        "omit_map_url_from_description": true
-      },
-      "active": true,
-      "valid_until": "2027-01-19",
-      "source": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "verification_status": "VERIFIED",
-      "verification_date": "2026-10-21",
-      "verified_by": "Tanay Kumar"
-    },
-    {
-      "rule_id": "rule-railmadad-system-open_manhole",
-      "authority_id": "auth-indian-railways-intake",
-      "channel_id": "chan-railmadad-system-open_manhole",
-      "issue_type": "open_manhole",
-      "criteria": {
-        "required_answers": [
-          {
-            "questionId": "premises",
-            "value": "railway_station"
-          }
-        ],
-        "description_disallowed_characters": "{}!@#$^:;&+=₹÷,*%\"",
-        "omit_map_url_from_description": true
-      },
-      "active": true,
-      "valid_until": "2027-01-19",
-      "source": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "verification_status": "VERIFIED",
-      "verification_date": "2026-10-21",
-      "verified_by": "Tanay Kumar"
-    }
-  ]
+  "rules": []
 }

@@ -31,8 +31,8 @@ describe('explicit reviewed station selection',()=>{
     await waitFor(()=>expect(screen.queryByRole('button',{name:'Old result (OLD)'})).not.toBeInTheDocument());
   });
   it('labels an intake handoff without claiming a maintenance owner or submission',()=>{
-    render(<BrowserRouter><HandoffView handoffPackage={{resolutionType:'OFFICIAL_INTAKE_CHANNEL',authorityName:'SAMPLE intake',channelVerified:true,channelUrl:'https://official.example.invalid/SAMPLE'}} /></BrowserRouter>);
-    expect(screen.getByTestId('intake-handoff-notice')).toHaveTextContent('specific maintenance owner is not confirmed');
+    render(<BrowserRouter><HandoffView handoffPackage={{resolutionType:'OFFICIAL_INTAKE_CHANNEL',identityStatus:'VERIFIED',intakeScopeStatus:'VERIFIED',ownershipStatus:'NOT_ESTABLISHED',canOpen:true,authorityName:'SAMPLE intake',channelVerified:true,channelUrl:'https://official.example.invalid/SAMPLE'}} /></BrowserRouter>);
+    expect(screen.getByTestId('intake-handoff-notice')).toHaveTextContent('does not confirm the maintenance owner');
     expect(screen.getByTestId('intake-handoff-notice')).toHaveTextContent('Nothing has been filed by CivicFlow');
   });
 });

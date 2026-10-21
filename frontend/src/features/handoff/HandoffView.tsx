@@ -31,7 +31,7 @@ const safeEndpoint = (pkg: any): string => {
         return /^mailto:[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(endpoint) ? endpoint : '';
     return safeHttps(endpoint);
 };
-export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, channel, phoneChannel }) => {
+export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneChannel, isProduction }) => {
     const { id } = useParams<{
         id: string;
     }>();
@@ -84,12 +84,16 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, channe
         return () => abort.abort();
     }, [id, selected, lang, retry]);
     // Actual routes accept only server packages; no session-storage verification flags.
-    const pkg = (loadedContext.current === context ? data?.handoffPackage : null) || (!id ? handoffPackage : null), channels: any[] = loadedContext.current === context ? data?.channels || [] : [];
+    const production = isProduction ?? import.meta.env.PROD;
+    const rawPackage = (loadedContext.current === context ? data?.handoffPackage : null) || (!id ? handoffPackage : null);
+    const pkg = production && rawPackage?.demoData ? null : rawPackage;
+    const channels: any[] = loadedContext.current === context ? (data?.channels || []).filter((item: any) => !production || !item.demoData) : [];
     const text = (!pkg?.formText && short && pkg?.shortText ? pkg.shortText : (pkg?.formText || pkg?.fullText)) || '';
-    const url = safeEndpoint(pkg) || (!id ? safeHttps(channel?.endpoint_ref) : '');
+    const url = safeEndpoint(pkg);
     const exceedsLimit = Boolean(pkg?.channelId && pkg?.maxChars && pkg?.shortTextFitsLimit === false);
-    const canOpen = Boolean(url && !loading && (id ? pkg?.canOpen === true : pkg?.channelVerified === true || channel?.verification_status === 'VERIFIED'));
-    const phone = !id && phoneChannel?.verification_status === 'VERIFIED' ? phoneChannel.endpoint_ref?.replace(/^tel:/, '') : '';
+    const identityVerified = pkg?.identityStatus === 'VERIFIED';
+    const canOpen = Boolean(url && !loading && identityVerified && pkg?.canOpen === true);
+    const phone = !id && phoneChannel?.identityStatus === 'VERIFIED' && phoneChannel?.canOpen === true && (!production || !phoneChannel?.demoData) ? phoneChannel.endpoint_ref?.replace(/^tel:/, '') : '';
     useEffect(() => {
         setPhoto(null);
         setPhotoError(false);
@@ -190,7 +194,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, channe
             const started = context;
             void recordOpen().then(confirmedPackage => {
                 const confirmedUrl = safeEndpoint(confirmedPackage);
-                if (current.current === started && confirmedPackage?.canOpen === true && confirmedUrl) {
+                if (current.current === started && confirmedPackage?.canOpen === true && confirmedPackage.identityStatus === 'VERIFIED' && (!production || !confirmedPackage.demoData) && confirmedUrl) {
                     if (nativeMethod) setNativeUrl(confirmedUrl);
                     else if (sameTab) window.location.assign(confirmedUrl);
                     else reserved?.location.replace(confirmedUrl);
@@ -241,11 +245,14 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, channe
             setBusy(false);
     } };
     return <div className="max-w-2xl mx-auto space-y-6 py-4">
+    <p className="text-sm">{t('handoff.hazardSafety')}</p>
+    {!production && pkg?.demoData && <Card data-testid="handoff-demo-banner">{t('handoff.demoData')}</Card>}
     <div className="flex items-center justify-between"><div><h1 className="text-xl font-bold">{t('handoff.title')}</h1><p className="text-xs">{t(pkg && !canOpen ? (exceedsLimit ? 'handoff.limitSubtitle' : 'handoff.draftSubtitle') : 'handoff.subtitle')}</p></div><Badge status={filed ? 'FILED_BY_CITIZEN' : data?.complaintStatus || 'DRAFT'}/></div>
     {loading && <p role="status">{t('common.loading')}</p>}{error && <Card><p role="alert">{error}</p><Button onClick={() => setRetry(n => n + 1)}>{t('handoff.retry')}</Button></Card>}
     {channels.length > 0 && <Card><label htmlFor="handoff-channel">{t('handoff.chooseChannel')}</label><select id="handoff-channel" value={selected || pkg?.channelId || ''} onChange={e => setSelected(e.target.value)}><option value="">{t('handoff.choosePlaceholder')}</option>{channels.map(c => <option key={c.channelId} value={c.channelId}>{c.name}</option>)}</select></Card>}
-    {pkg?.resolutionType === 'OFFICIAL_INTAKE_CHANNEL' && <Card data-testid="intake-handoff-notice"><h2>{t('routing.intakeTitle')}: {pkg.authorityName}</h2><p>{t(pkg.method === 'official_intake' ? 'handoff.intakeIdentityOnly' : 'station.ownerUnconfirmed')}</p><p>{t('station.manualSteps')}</p></Card>}
-    {pkg?.resolutionType === 'CONFIRMED_AUTHORITY' && <Card><h2>{t('routing.authorityTitle')}: {pkg.authorityName}</h2></Card>}
+    {pkg?.resolutionType === 'OFFICIAL_INTAKE_CHANNEL' && pkg.intakeScopeStatus === 'VERIFIED' && <Card data-testid="intake-handoff-notice"><h2>{t('routing.intakeTitle')}: {pkg.authorityName}</h2><p>{t('handoff.intakeScopeVerified')}</p><p>{t('station.manualSteps')}</p></Card>}
+    {pkg?.resolutionType === 'CONFIRMED_AUTHORITY' && pkg.ownershipStatus === 'VERIFIED' && <Card><h2>{t('routing.authorityTitle')}: {pkg.authorityName}</h2></Card>}
+    {identityVerified && pkg.intakeScopeStatus !== 'VERIFIED' && pkg.ownershipStatus !== 'VERIFIED' && <Card data-testid="identity-only-handoff-notice"><h2>{t('handoff.verifiedChannelIdentity')}: {pkg.channelName || pkg.authorityName}</h2><p>{t('handoff.scopeNotEstablished')}</p></Card>}
     {pkg?.citizenChoice && <Card>{t('handoff.citizenChoice')}</Card>}
     <Card className="space-y-4">{pkg && !canOpen && !exceedsLimit && <div role="status"><h2 className="font-semibold">{t('handoff.noChannelTitle')}</h2><p>{t('handoff.noChannelHelp')}</p></div>}{(canOpen || exceedsLimit) && <><h2 className="font-semibold">{t('handoff.instructionsTitle')}</h2><ol className="list-decimal pl-5 text-sm space-y-2">{[0, 1, 2, 3].map(n => <li key={n}>{t(`handoff.instructions.${n}`)}</li>)}</ol>
       {pkg?.instructions?.map((s: string, n: number) => <p key={n}>{s}</p>)}</>}{!pkg && !loading && <p>{t('handoff.noPackage')}</p>}
@@ -255,7 +262,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, channe
         {fallback && <div><p>{t('handoff.manualCopy')}</p><Button variant="secondary" onClick={() => { textBox.current?.focus(); textBox.current?.select(); }}>{t('handoff.selectAll')}</Button></div>}
         <div className="flex gap-2 flex-wrap"><Button variant="secondary" onClick={() => void copy()}>{t('handoff.copySummary')}</Button>{canOpen && <Button disabled={busy} onClick={open}>{t('handoff.copyAndOpen', { channel: pkg.channelName || pkg.authorityName || '' })}</Button>}</div></>}
       {canOpen && <a href={url} target="_blank" rel="noopener noreferrer" data-testid={pkg?.method === 'phone' ? 'handoff-call-button' : 'handoff-channel-link'} onClick={event => open(event, blocked)} className="underline">{pkg?.method === 'phone' ? t('handoff.callHelpline', { number: url.slice(4) }) : t('handoff.openOfficialChannel')}</a>}
-      {nativeUrl && pkg?.canOpen && <a href={nativeUrl} rel="noopener noreferrer" data-testid="handoff-native-link" onClick={() => setNativeUrl('')} className="underline">{t('handoff.continueNative')}</a>}
+      {nativeUrl && canOpen && <a href={nativeUrl} rel="noopener noreferrer" data-testid="handoff-native-link" onClick={() => setNativeUrl('')} className="underline">{t('handoff.continueNative')}</a>}
       {blocked && <p role="status">{t('handoff.popupBlocked')}</p>}{phone && /^\+?[0-9]{3,15}$/.test(phone) && <a href={`tel:${phone}`} data-testid="handoff-call-button">{t('handoff.callHelpline', { number: phone })}</a>}
       {pkg?.photo && <div className="space-y-2"><p>{t('handoff.attachPhoto')}</p>{photo ? <div className="flex gap-2"><Button variant="secondary" onClick={savePhoto}>{t('handoff.savePhoto')}</Button>{canSharePhoto(photo) && <Button variant="secondary" onClick={() => void sharePhoto()}>{t('handoff.sharePhoto')}</Button>}</div> : <p role="status">{t(photoError ? 'detail.evidenceLoadError' : 'common.loading')}</p>}{photoError && <Button onClick={() => setPhotoRetry(n => n + 1)}>{t('detail.reloadPhoto')}</Button>}</div>}
       {id && pkg?.channelId && <><label className="block text-sm"><input type="checkbox" disabled={busy || opened.current === context} checked={reminder} onChange={e => setReminder(e.target.checked)}/>{t('handoff.reminderOptIn')}</label><Button variant="subtle" disabled={busy} onClick={async () => { const started = context; try {

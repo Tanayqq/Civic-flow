@@ -110,7 +110,7 @@ describe('Authority Seed Data Validation & Modes (Strict Provenance Rules)', () 
   describe('Seed Loader Modes', () => {
     it('seed:prod refuses UNVERIFIED and SAMPLE records', async () => {
       await expect(loadSeedData('prod')).rejects.toThrow(
-        /Production seed guard refuses UNVERIFIED and SAMPLE records/
+        /Production requires active, reviewed channel\/rule evidence, verified other record types, and no SAMPLE data/
       );
     });
 

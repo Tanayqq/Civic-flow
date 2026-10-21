@@ -1,3 +1,4 @@
+import { reviewedEvidence } from './evidence-fixtures';
 import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import crypto from 'crypto';
@@ -15,11 +16,11 @@ describe('reviewed station intake API/database path',()=>{
   const answers=[{questionId:'premises',value:'railway_station'}];
   beforeAll(async()=>{
     await prisma.authority.create({data:{authority_id:authorityId,name:'SAMPLE national intake',type:'SAMPLE_INTAKE',official_website:source.source,contact_ref:'SAMPLE',...source}});
-    await prisma.submissionChannel.create({data:{channel_id:channelId,authority_id:authorityId,method:'manual',endpoint_ref:'https://official.example.invalid/SAMPLE-form',supported_issue_types:[issueType],active:true,link_checked_at:source.verification_date,evidence_ref:'SAMPLE fixture evidence',exact_category_label:'SAMPLE official hazard',...source}});
+    await prisma.submissionChannel.create({data:{...reviewedEvidence('https://official.example.invalid/SAMPLE-form'),channel_id:channelId,authority_id:authorityId,method:'manual',endpoint_ref:'https://official.example.invalid/SAMPLE-form',supported_issue_types:[issueType],active:true,link_checked_at:source.verification_date,evidence_ref:'SAMPLE fixture evidence',exact_category_label:'SAMPLE official hazard',...source}});
     await prisma.railwayStation.create({data:{station_code:stationCode,name:'SAMPLE reviewed station',country_code:'IN',network:'SAMPLE_NETWORK',active:true,valid_until:'2099-01-01',...source}});
     await prisma.issueCategory.create({data:{category_id:categoryId,code:issueType,name_en:'SAMPLE observed hazard',name_kn:'ಮಾದರಿ',description_en:'SAMPLE',description_kn:'ಮಾದರಿ',icon:'test',regional_availability:[],verification_status:'SAMPLE',source:source.source,verification_date:source.verification_date,verified_by:'SAMPLE fixture',
       routing_questions:[{id:'premises',text:{en:'Where is the issue?',kn:'ಎಲ್ಲಿದೆ?'},options:[{value:'railway_station',en:'Inside station',kn:'ನಿಲ್ದಾಣದ ಒಳಗೆ',requires_manual_check:true,requires_station_confirmation:true},{value:'unsure',en:'Unsure',kn:'ಖಚಿತವಿಲ್ಲ',requires_manual_check:true}]}]}});
-    await prisma.intakeRule.create({data:{rule_id:ruleId,authority_id:authorityId,channel_id:channelId,issue_type:issueType,criteria:{country_code:'IN',network:'SAMPLE_NETWORK',required_answers:answers},active:true,valid_until:'2099-01-01',...source}});
+    await prisma.intakeRule.create({data:{...reviewedEvidence(),rule_id:ruleId,authority_id:authorityId,channel_id:channelId,issue_type:issueType,criteria:{country_code:'IN',network:'SAMPLE_NETWORK',required_answers:answers},active:true,valid_until:'2099-01-01',...source}});
     const registration=await request(app).post('/api/auth/register').send({email:`station-${suffix}@example.com`,password:'CivicFlowPass123!',name:'Sample Citizen',consentGiven:true});
     userId=registration.body.data.user.id;cookie=registration.headers['set-cookie'].find((item:string)=>item.startsWith('token=')).split(';')[0];
   });

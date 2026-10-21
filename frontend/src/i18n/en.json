@@ -172,7 +172,12 @@
     "textCopied": "Text copied. Nothing has been sent.",
     "intakeIdentityOnly": "Indian Railways’ official complaint system. Select Station and choose the category there. Your premises answer is citizen-reported; a specific maintenance owner, subtype or platform is not verified.",
     "formAdapted": "Copy text adapted to the official form’s published punctuation restrictions. The map URL is omitted; coordinates remain. Review the wording before submission. The complete original is preserved below.",
-    "originalText": "View complete original text and map link"
+    "originalText": "View complete original text and map link",
+    "demoData": "DEMO DATA — not verified",
+    "hazardSafety": "Do not approach hazards to answer these questions. If there is immediate danger, use the appropriate official emergency channel.",
+    "verifiedChannelIdentity": "Verified official channel identity",
+    "scopeNotEstablished": "Only the channel identity is verified. Acceptance of this issue and responsibility for maintenance have not been established.",
+    "intakeScopeVerified": "The intake scope for this issue is verified. This does not confirm the maintenance owner."
   },
   "detail": {
     "title": "Complaint Details",

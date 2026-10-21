@@ -1,3 +1,4 @@
+import { reviewedEvidence } from './evidence-fixtures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => ({ count: vi.fn(), query: vi.fn(), findMany: vi.fn(), findFirst: vi.fn() }));
 vi.mock('../infrastructure/db', () => ({ prisma: { authority: { count: db.count }, $queryRawUnsafe: db.query,
@@ -6,7 +7,7 @@ import { resolveAuthorityData } from '../modules/authority/authority.controller'
 const verified = { verification_status: 'VERIFIED', source: 'https://official.example/scope', verification_date: '2026-10-19', verified_by: 'test verifier' };
 const ward = { ...verified, source_date: '2026-10-19', ward_id: 'ward', local_body_id: 'body',
   local_body_verification_status: 'VERIFIED', local_body_source: verified.source, local_body_verification_date: verified.verification_date, local_body_verified_by: verified.verified_by };
-const rule = () => ({ ...verified, authority_id:'authority',department_id:'department', authority: { ...verified, authority_id: 'authority', submission_channels: [] },
+const rule = () => ({ ...verified,...reviewedEvidence(), authority_id:'authority',department_id:'department', authority: { ...verified, authority_id: 'authority', submission_channels: [] },
   department: { ...verified, authority_id:'authority', department_id: 'department', supported_issue_types: ['pothole_road_damage'] } });
 describe('Strict handoff responsibility lookup', () => {
   beforeEach(() => { vi.clearAllMocks(); db.count.mockResolvedValue(1); db.query.mockResolvedValueOnce([ward]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ count: 1 }]); db.findMany.mockResolvedValue([rule()]); });

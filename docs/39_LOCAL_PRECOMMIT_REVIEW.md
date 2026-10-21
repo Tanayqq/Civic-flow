@@ -1,0 +1,9 @@
+# Local pre-commit review — 2026-10-21
+
+CodeRabbit CLI review completed successfully against the uncommitted evidence-model, public categories and audit changes, using AGENTS.md. The user explicitly authorized this external code review. Review output reported one minor issue and no critical/major issues.
+
+Issue: channel/rule records with completed evidence could still pass production seed validation with legacy source or verified_by values containing TODO placeholders. Verified the issue against checkRecordErrors and added a production-only non-placeholder guard. Existing development behavior and the independent evidence gates remain unchanged. Added six regression cases covering channels and rules, complete provenance and placeholder source/verified_by. The follow-up fix was verified by the tests; it was not submitted for a second CodeRabbit pass.
+
+Validation after the fix: full backend 308 tests across 25 files passed on localhost/civicflow_dev after both effective URL host/database checks. Backend build passed. Frontend was unchanged by this fix; its latest full run passed 160 tests across 13 files and its build passed. Public category HTTP test asserts the exact eight-field Prisma select and the absence of internal fields/TODO text. Stale seed-rejection assertion changes only the expected message and retains rejects.toThrow.
+
+Privacy: current docs contain no Windows user profile paths or withdrawn personal reviewer names. Superseded snapshot reviewer values are redacted; no history rewrite performed. Real environment files and video recordings are not staged. Required pre-commit secret scan is run by the existing Git hook. No production migration/import, Neon access, push or deployment. RailMadad remains one inactive unreviewed channel and no intake rules. Internal-taxonomy schema remains a proposal.
