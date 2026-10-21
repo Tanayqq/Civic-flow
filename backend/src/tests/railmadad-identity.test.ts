@@ -21,6 +21,15 @@ describe('confirmed RailMadad identity-only directory entry',()=>{
   expect(p.fullText).not.toMatch(/Responsible authority|assigns it|Official category/i);
   expect(p.identityStatus).toBe('VERIFIED');expect(p.intakeScopeStatus).toBe('NOT_ESTABLISHED');expect(p.ownershipStatus).toBe('NOT_ESTABLISHED');
  });
+ it.each(['en','kn'] as const)('includes flooring guidance as a suggestion only (%s)',lang=>{
+  const p=buildAssistedPackage({civicflow_id:'CF-SAMPLE',category:{name_en:'SAMPLE',name_kn:'ಮಾದರಿ'},description:'SAMPLE',evidence:[]},{...channel,authority:catalog.authorities[0]},{resolution_type:'NEEDS_MANUAL_CHECK'},lang,true);
+  expect(p.instructions.join(' ')).toContain('Passenger Amenities');
+  expect(p.instructions.join(' ')).toContain('Others');
+  expect(p.instructions.join(' ')).toContain('Foot over/under Bridge');
+  expect(p.instructions.join(' ')).toContain(lang==='en'?'suggested match, not a Railway-confirmed classification':'ಇದು ಸಲಹೆ ಮಾತ್ರ');
+  expect(channel.exact_category_label).toBeNull();
+  expect(p.intakeScopeStatus).toBe('NOT_ESTABLISHED');
+ });
  it('hides inactive records',()=>expect(actionableChannel({...channel,active:false})).toBe(false));
  it.each(['reviewer','date_checked','evidence_ref'])('fails identity validation without %s',field=>{
   expect(channelEvidenceErrors({...channel,[field]:null},true).length).toBeGreaterThan(0);
