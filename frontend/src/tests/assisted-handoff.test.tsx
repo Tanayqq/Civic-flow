@@ -23,6 +23,22 @@ describe('server-backed assisted filing',()=>{
  it('shows responsible wording only with explicit verified ownership',async()=>{
    vi.mocked(api.getHandoff).mockResolvedValue(result({resolutionType:'CONFIRMED_AUTHORITY',ownershipStatus:'VERIFIED'}));mount();expect(await screen.findByText('Responsible authority: SAMPLE intake')).toBeInTheDocument();
  });
+ it('shows a prominent named identity-only link without intake or ownership claims',async()=>{
+   const name="RailMadad (Indian Railways’ official complaint system)";
+   vi.mocked(api.getHandoff).mockResolvedValue(result({channelName:name,authorityName:'',citizenChoice:true,resolutionType:'NEEDS_MANUAL_CHECK',intakeScopeStatus:'NOT_ESTABLISHED',ownershipStatus:'NOT_ESTABLISHED'}));
+   mount();
+   const link=await screen.findByTestId('identity-only-channel-link');
+   expect(link).toHaveTextContent('Open '+name);expect(link).toHaveAttribute('href',samplePackage.channelUrl);expect(link).toHaveAttribute('rel','noopener noreferrer');
+   expect(screen.queryByTestId('intake-handoff-notice')).not.toBeInTheDocument();
+   expect(screen.getByTestId('identity-only-handoff-notice')).toHaveTextContent('Acceptance of this issue and responsibility for maintenance have not been established');
+ });
+ it('explains that the citizen must choose an available identity link instead of claiming none exists',async()=>{
+   vi.mocked(api.getHandoff).mockResolvedValue({success:true,data:{...result({canOpen:false,channelId:null,identityStatus:null}).data,channels:[{channelId:'SAMPLE-channel',name:'SAMPLE official system',demoData:false}]}});
+   mount();await screen.findByRole('textbox',{name:'Complaint text'});
+   expect(screen.getByText(/Choose a verified official system above/)).toBeInTheDocument();
+   expect(screen.queryByText('No verified filing link is available')).not.toBeInTheDocument();
+   expect(screen.queryByTestId('identity-only-channel-link')).not.toBeInTheDocument();
+ });
  it('labels sample packages in development with a safety reminder',async()=>{
    vi.mocked(api.getHandoff).mockResolvedValue(result({demoData:true}));mount(false);expect(await screen.findByTestId('handoff-demo-banner')).toHaveTextContent('DEMO DATA — not verified');expect(screen.getByText(/Do not approach hazards/)).toHaveTextContent('appropriate official emergency channel');
  });

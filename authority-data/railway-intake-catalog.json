@@ -3,14 +3,14 @@
   "authorities": [
     {
       "authority_id": "auth-indian-railways-intake",
-      "name": "Indian Railways — RailMadad intake",
+      "name": "RailMadad (Indian Railways’ official complaint system)",
       "type": "RAILWAY_INTAKE",
       "official_website": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
-      "contact_ref": "Inactive candidate official system; human evidence review incomplete.",
+      "contact_ref": "Directory grouping for the linked identity-reviewed Station entry only; no verified intake scope or maintenance ownership.",
       "verification_status": "UNVERIFIED",
       "source": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
       "verification_date": "2026-10-21",
-      "verified_by": "TODO: pending human evidence review"
+      "verified_by": "Tanay Kumar"
     }
   ],
   "channels": [
@@ -26,29 +26,29 @@
         "streetlight_fault",
         "open_manhole"
       ],
-      "active": false,
-      "permission_note": "Inactive candidate Station entry. supported_issue_types describes CivicFlow directory placement only, not official category acceptance. Human evidence review is incomplete.",
+      "active": true,
+      "permission_note": "Human-reviewed official system identity and STATION entry only. Citizen chooses the official category and submits there. No accepted category, assigning department or maintenance owner is established.",
       "exact_category_label": null,
       "max_chars": null,
-      "evidence_ref": "20261020-1949-56.9609086.mp4",
-      "link_checked_at": null,
+      "evidence_ref": "codex-clipboard-cb5e57b6-8c91-4f46-b12a-396da8f550e5.png",
+      "link_checked_at": "2026-10-21",
       "instructions_en": "Open RailMadad and select Station. Choose the Type and Sub Type there yourself. Enter your mobile number and OTP only on RailMadad; CivicFlow never needs them. Review the incident date, identify the station, attach the photo and submit there. Return with the official reference. This does not identify the maintenance owner.",
       "instructions_kn": "RailMadad ತೆರೆದು Station ಆಯ್ಕೆಮಾಡಿ. Type ಮತ್ತು Sub Type ಅನ್ನು ಅಲ್ಲಿಯೇ ಆಯ್ಕೆಮಾಡಿ. ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು OTP ಅನ್ನು RailMadad ನಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ; CivicFlow ಗೆ ಅವು ಅಗತ್ಯವಿಲ್ಲ. ಘಟನೆಯ ದಿನಾಂಕ ಪರಿಶೀಲಿಸಿ, ನಿಲ್ದಾಣ ಗುರುತಿಸಿ, ಚಿತ್ರ ಲಗತ್ತಿಸಿ ಅಲ್ಲಿ ಸಲ್ಲಿಸಿ. ಅಧಿಕೃತ ಉಲ್ಲೇಖದೊಂದಿಗೆ ಹಿಂತಿರುಗಿ. ನಿರ್ವಹಣೆಯ ಜವಾಬ್ದಾರಿಯ ಸಂಸ್ಥೆ ಗುರುತಿಸಲ್ಪಟ್ಟಿಲ್ಲ.",
       "source": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
       "verification_status": "UNVERIFIED",
       "verification_date": "2026-10-21",
-      "verified_by": "TODO: pending human evidence review",
-      "identity_status": "UNVERIFIED",
-      "intake_scope_status": "UNVERIFIED",
-      "ownership_status": "UNVERIFIED",
-      "official_url_checked": null,
-      "page_loaded_ok": false,
+      "verified_by": "Tanay Kumar",
+      "identity_status": "VERIFIED",
+      "intake_scope_status": "NOT_ESTABLISHED",
+      "ownership_status": "NOT_ESTABLISHED",
+      "official_url_checked": "https://railmadad.indianrailways.gov.in/madad/final/home.jsp",
+      "page_loaded_ok": true,
       "coverage_statement": null,
       "ownership_statement": null,
-      "helpline_displayed": null,
-      "date_checked": null,
-      "reviewer": null,
-      "notes": "Citizen confirmed personally opening the Station entry yesterday (2026-10-20) in chat on 2026-10-21. Reading docs/33 and a completed evidence-model review are not confirmed. Recording supplied in chat is supporting material only; no review or category/ownership claim is established."
+      "helpline_displayed": "139",
+      "date_checked": "2026-10-21",
+      "reviewer": "Tanay Kumar",
+      "notes": "Human identity-only review explicitly confirmed in chat on 2026-10-21: personally checked the page and supplied screenshots; no complaint submitted. Screenshot shows STATION at the checked RailMadad homepage and 139 labelled for Security/Medical Assistance only. Category acceptance and ownership were not established. Local active flag only; no production import is authorized."
     }
   ],
   "stations": [],

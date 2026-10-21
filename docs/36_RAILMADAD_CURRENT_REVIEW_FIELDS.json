@@ -1,13 +1,13 @@
 [
   {
     "channel_id": "chan-railmadad-station-entry",
-    "reviewer": null,
-    "date_checked": null,
-    "evidence_ref": "20261020-1949-56.9609086.mp4",
-    "identity_status": "UNVERIFIED",
-    "intake_scope_status": "UNVERIFIED",
-    "ownership_status": "UNVERIFIED",
-    "active": false,
+    "reviewer": "Tanay Kumar",
+    "date_checked": "2026-10-21",
+    "evidence_ref": "codex-clipboard-cb5e57b6-8c91-4f46-b12a-396da8f550e5.png",
+    "identity_status": "VERIFIED",
+    "intake_scope_status": "NOT_ESTABLISHED",
+    "ownership_status": "NOT_ESTABLISHED",
+    "active": true,
     "exact_category_label": null
   }
 ]

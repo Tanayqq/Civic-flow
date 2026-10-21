@@ -177,7 +177,9 @@
     "hazardSafety": "Do not approach hazards to answer these questions. If there is immediate danger, use the appropriate official emergency channel.",
     "verifiedChannelIdentity": "Verified official channel identity",
     "scopeNotEstablished": "Only the channel identity is verified. Acceptance of this issue and responsibility for maintenance have not been established.",
-    "intakeScopeVerified": "The intake scope for this issue is verified. This does not confirm the maintenance owner."
+    "intakeScopeVerified": "The intake scope for this issue is verified. This does not confirm the maintenance owner.",
+    "openNamedChannel": "Open {{channel}}",
+    "chooseAvailableChannelHelp": "Choose a verified official system above. Selecting it does not confirm responsibility or submit your complaint."
   },
   "detail": {
     "title": "Complaint Details",

@@ -25,11 +25,26 @@ const catalogSchema=z.object({version:z.literal(1),
 
 export function validateRailwayCatalog(input:unknown,productionApply=false){
   const catalog=catalogSchema.parse(input);
+  // An unverified parent can group identity-only directory links without becoming a verified owner.
+  // This exception is catalog-local: no scope rules, no SAMPLE, and each linked channel must
+  // independently pass the production evidence validator and match the reviewed system URL.
+  const identityDirectoryParent=(authority:any)=>{
+    const linked=catalog.channels.filter(c=>c.authority_id===authority.authority_id);
+    return authority.type==='RAILWAY_INTAKE'&&authority.verification_status==='UNVERIFIED'
+      &&authority.source===authority.official_website&&linked.length>0
+      &&!catalog.rules.some(r=>r.authority_id===authority.authority_id)
+      &&linked.every(c=>c.method==='official_intake'&&channelEvidenceGates(c,true).identity
+        &&checkRecordErrors('railway-intake',c,'channel_id',true).length===0
+        &&c.intake_scope_status==='NOT_ESTABLISHED'&&c.ownership_status==='NOT_ESTABLISHED'
+        &&c.exact_category_label==null&&c.coverage_statement==null&&c.ownership_statement==null
+        &&c.endpoint_ref===authority.official_website&&c.official_url_checked===authority.official_website
+        &&c.reviewer===authority.verified_by&&c.date_checked===authority.verification_date);
+  };
   const groups=[['authority_id',catalog.authorities],['channel_id',catalog.channels],['station_code',catalog.stations],['rule_id',catalog.rules]] as const;
   for(const [idField,rows] of groups){
     if(new Set(rows.map((row:any)=>row[idField])).size!==rows.length)throw new Error('Duplicate catalog record');
     for(const row of rows){
-      if(checkRecordErrors('railway-intake',row,idField,productionApply).length)throw new Error('Invalid catalog provenance');
+      if(checkRecordErrors('railway-intake',row,idField,productionApply&&!(idField==='authority_id'&&identityDirectoryParent(row))).length)throw new Error('Invalid catalog provenance');
       if((idField==='authority_id'||idField==='station_code')&&row.verification_status==='VERIFIED'&&!currentReviewedRecord(row,idField==='station_code'))throw new Error('Invalid or expired verified record');
       if('active' in row&&row.active&&('identity_status' in row?!channelEvidenceGates(row).identity:row.verification_status!=='VERIFIED'))throw new Error('Unverified record cannot be active');
     }

@@ -1,3 +1,5 @@
+> Current channel review state is superseded by docs/40_RAILMADAD_IDENTITY_LOCAL.md. Migration SQL findings below remain unchanged.
+
 # Migration data and RailMadad audit — 2026-10-21
 
 ## Exact requested migration scan output

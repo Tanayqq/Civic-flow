@@ -57,9 +57,9 @@ describe('station intake policy',()=>{
     const catalog=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../../authority-data/railway-intake-catalog.json'),'utf8'));
     expect(validateRailwayCatalog(catalog,false).stations).toHaveLength(0);
     expect(catalog.channels).toHaveLength(1);expect(catalog.rules).toHaveLength(0);
-    expect(catalog.channels[0]).toMatchObject({active:false,identity_status:'UNVERIFIED',intake_scope_status:'UNVERIFIED',ownership_status:'UNVERIFIED',reviewer:null,date_checked:null,exact_category_label:null});
+    expect(catalog.channels[0]).toMatchObject({active:true,identity_status:'VERIFIED',intake_scope_status:'NOT_ESTABLISHED',ownership_status:'NOT_ESTABLISHED',reviewer:'Tanay Kumar',date_checked:'2026-10-21',exact_category_label:null});
     expect(catalog.channels[0].supported_issue_types).toHaveLength(5);
-    expect(()=>validateRailwayCatalog(catalog,true)).toThrow();
+    expect(validateRailwayCatalog(catalog,true).authorities[0].verification_status).toBe('UNVERIFIED');
     expect(catalog.channels.every((c:any)=>c.method==='official_intake' && c.exact_category_label===null)).toBe(true);
     expect(catalog.rules.every((r:any)=>r.criteria.required_answers.length===1)).toBe(true);
   });
