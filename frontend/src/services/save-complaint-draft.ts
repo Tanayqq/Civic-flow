@@ -6,7 +6,7 @@ export async function saveComplaintDraft(payload: Record<string, unknown>, evide
   if (!evidence.image) throw new Error('A captured or selected photo is required.');
   const identity = await api.getMe();
   const userId = identity.data?.user?.id;
-  if (!userId) throw new Error('Please sign in before saving a draft.');
+  if (!userId) throw Object.assign(new Error('Please sign in before saving a draft.'), {status:401});
   const bytes = new TextEncoder().encode(JSON.stringify({ userId, payload, evidence }));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   const key = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');

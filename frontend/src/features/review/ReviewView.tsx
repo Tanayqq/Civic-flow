@@ -140,6 +140,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
   const [savedDraftId, setSavedDraftId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [partialPhotoSave, setPartialPhotoSave] = useState(false);
+  const [signInRequired, setSignInRequired] = useState(false);
   const savingRef = useRef(false);
 
   // Suggested Address & Citizen Edit States (Reverse Geocoding)
@@ -303,14 +304,18 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
   };
 
   const handlePreparePackage = async (saveOnly = false) => {
-    if (!saveOnly && !canPrepare) return;
     if (!categoryCode || categoryCode === 'other') return;
     if (loadingAuthority || savingRef.current) return;
     if (!isLocationConfirmed || locationLat === null || locationLng === null) {
       alert(t('review.locationRequiredBeforePreparation'));
       return;
     }
+    if (description.trim().length < 5) {
+      setSaveError(t('review.descriptionTooShort'));
+      return;
+    }
     savingRef.current = true;
+    setSignInRequired(false);
     setPartialPhotoSave(false);
     setSaveError(null);
     setSavedDraftId(null);
@@ -342,6 +347,11 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
         setSavedDraftId(complaintId);
         return;
       }
+      if (!canPrepare) {
+        // Viewing assisted options does not assert ownership or change filing status.
+        navigate(`/handoff/${complaintId}`);
+        return;
+      }
       try {
         const prepRes = await api.prepareHandoff(complaintId);
         sessionStorage.setItem('current_handoff', JSON.stringify(prepRes.data));
@@ -352,7 +362,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
       }
     } catch (err: any) {
       setPartialPhotoSave(Boolean(err?.complaintId));
-      setSaveError(t(err?.complaintId ? (err?.code === 'EVIDENCE_STORAGE_UNAVAILABLE' ? 'review.photoStorageUnavailable' : 'review.photoSaveIncomplete') : 'review.saveDraftFailed'));
+      setSignInRequired(err?.status === 401);
+      setSaveError(t(err?.status === 401 ? 'review.signInToSave' : err?.complaintId ? (err?.code === 'EVIDENCE_STORAGE_UNAVAILABLE' ? 'review.photoStorageUnavailable' : 'review.photoSaveIncomplete') : 'review.saveDraftFailed'));
     } finally {
       savingRef.current = false;
       setLoading(false);
@@ -689,7 +700,10 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
               </select>
             </label>)}
             {routingQuestions.some((question:any)=>question.options.some((option:any)=>option.requires_station_confirmation&&routingAnswers.some(answer=>answer.questionId===question.id&&answer.value===option.value)))&&
-              <StationPicker key={routingContext} value={stationChoice} onChange={value=>{setStationChoice(value);sessionStorage.setItem('current_station_selection',JSON.stringify({context:routingContext,value}));}}/>}
+              <details><summary className="text-xs cursor-pointer underline">{t('review.optionalStationLookup')}</summary>
+                <p className="text-xs mt-2">{t('review.optionalStationHelp')}</p>
+                <StationPicker key={routingContext} value={stationChoice} onChange={value=>{setStationChoice(value);sessionStorage.setItem('current_station_selection',JSON.stringify({context:routingContext,value}));}}/>
+              </details>}
           </Card>}
           <Card className={noAuthoritiesConfigured || (authorityInfo && !authorityInfo.resolved) ? "border-l-4 border-l-[#D83B01] bg-[#FFFBF8]" : "border-l-4 border-l-[#107C10]"}>
             <div className="flex items-center justify-between mb-2">
@@ -763,6 +777,13 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
       </div>
 
       {saveError && <p role="alert" className="text-sm text-[#A80000]">{saveError}</p>}
+      {signInRequired && <Button variant="outline" onClick={() => {
+        sessionStorage.setItem('current_description', description);
+        sessionStorage.setItem('current_analysis', JSON.stringify({classification:{...analysisResult,category:categoryCode},draft:draftResult}));
+        sessionStorage.setItem('current_evidence', JSON.stringify({...storedEvidence,gpsLat:locationLat,gpsLng:locationLng,locationSource}));
+        sessionStorage.setItem('current_draft_address', addressText);
+        navigate('/login', {state:{resumeReview:true}});
+      }}>{t('auth.submitLogin')}</Button>}
       {savedDraftId && <p role="status" data-testid="saved-draft-notice" className="text-sm">{t('review.draftSavedNeedsVerification')} <button className="underline" onClick={() => navigate(`/handoff/${savedDraftId}`)}>{t('handoff.resumeAssisted')}</button></p>}
       {/* Action Footer */}
       <div className="flex flex-wrap gap-3 justify-between items-center pt-4 border-t border-[#E0E0E0]">
@@ -778,7 +799,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
         <Button
           data-testid="prepare-package-button"
           onClick={() => handlePreparePackage()}
-          disabled={loading || loadingAuthority || !hasCategory || noAuthoritiesConfigured || !isLocationConfirmed || !canPrepare}
+          disabled={loading || loadingAuthority || !hasCategory || !isLocationConfirmed}
         >
           <span>{loading || loadingAuthority ? t('common.loading') : t('review.proceedHandoff')}</span>
           <ArrowRight className="w-4 h-4 ml-1.5" />

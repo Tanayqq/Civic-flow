@@ -427,15 +427,16 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
         expect(screen.getByTestId('routing-explanation')).toHaveTextContent(/outside verified coverage boundaries/i);
       });
 
-      // A confirmed location permits draft saving, never unverified filing preparation.
+      // A confirmed location permits draft saving and viewing options, without confirming ownership.
       const prepBtn = screen.getByTestId('prepare-package-button');
-      expect(prepBtn).toBeDisabled();
+      expect(prepBtn).not.toBeDisabled();
+      fireEvent.change(screen.getByTestId('description-input'), {target:{value:'A sample road defect'}});
       fireEvent.click(screen.getByTestId('save-draft-button'));
 
       await waitFor(() => {
         expect(createSpy).toHaveBeenCalledWith({
           categoryId: 'cat-pothole',
-          description: '',
+          description: 'A sample road defect',
           locationLat: 13.3400,
           locationLng: 77.1000,
           locationAddress: '13.34000, 77.10000',
@@ -1145,6 +1146,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
       await waitFor(() => {
         expect(prepBtn).not.toBeDisabled();
       });
+      fireEvent.change(screen.getByTestId('description-input'), {target:{value:'A sample road defect'}});
       fireEvent.click(prepBtn);
 
       await waitFor(() => {
@@ -1231,6 +1233,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
       await waitFor(() => {
         expect(prepBtn).not.toBeDisabled();
       });
+      fireEvent.change(screen.getByTestId('description-input'), {target:{value:'A sample road defect'}});
       fireEvent.click(prepBtn);
 
       await waitFor(() => {

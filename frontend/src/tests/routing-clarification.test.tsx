@@ -21,12 +21,12 @@ describe('routing clarification and honest result labels',()=>{
     vi.spyOn(api,'getCategories').mockResolvedValue({data:{categories:[{category_id:'cat-pothole',code:'pothole_road_damage',name_en:'Road damage'}]}});
     vi.spyOn(api,'resolveAuthority').mockResolvedValue({data:manual});
   });
-  it('saves observable answers with a draft, re-resolves on changes, and keeps manual filing blocked',async()=>{
+  it('saves observable answers with a draft, re-resolves on changes, and allows assisted options without asserting ownership',async()=>{
     render(<BrowserRouter><ReviewView initialAnalysis={{category:'pothole_road_damage',source:'fallback'}} /></BrowserRouter>);
     const question=await screen.findByTestId('routing-question-premises');
     fireEvent.change(question,{target:{value:'public_road'}});
     await waitFor(()=>expect(api.resolveAuthority).toHaveBeenLastCalledWith(13.02,77.55,'pothole_road_damage',[{questionId:'premises',value:'public_road'}]));
-    expect(screen.getByTestId('prepare-package-button')).toBeDisabled();
+    await waitFor(()=>expect(screen.getByTestId('prepare-package-button')).not.toBeDisabled());
     await waitFor(()=>expect(screen.getByTestId('save-draft-button')).not.toBeDisabled());
     fireEvent.click(screen.getByTestId('save-draft-button'));
     await waitFor(()=>expect(saveComplaintDraft).toHaveBeenCalledWith(expect.objectContaining({routingAnswers:[{questionId:'premises',value:'public_road'}]}),expect.any(Object)));

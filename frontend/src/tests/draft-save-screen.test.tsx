@@ -20,13 +20,51 @@ describe('Save draft with unavailable verified authority data', () => {
   const prepare=vi.spyOn(api,'prepareHandoff');
   render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);
   await waitFor(()=>expect(screen.getByTestId('save-draft-button')).not.toBeDisabled());
-  expect(screen.getByTestId('prepare-package-button')).toBeDisabled();
+  expect(screen.getByTestId('prepare-package-button')).not.toBeDisabled();
   fireEvent.click(screen.getByTestId('save-draft-button'));
   await screen.findByTestId('saved-draft-notice');
   expect(saveComplaintDraft).toHaveBeenCalledWith(expect.objectContaining({locationLat:13.34,locationLng:77.1,wardSource:'unknown'}),expect.objectContaining({image:'data:image/jpeg;base64,/9j/AA==',locationSource:'map_pin'}));
   expect(prepare).not.toHaveBeenCalled();
  });
- it('does not claim draft/photo saved after upload failure', async () => {
+ it('opens assisted options for a manual-check draft only after its photo is saved', async () => {
+  vi.mocked(saveComplaintDraft).mockResolvedValue({id:'manual-draft',status:'DRAFT'});
+  const prepare=vi.spyOn(api,'prepareHandoff');
+  render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);
+  await waitFor(()=>expect(screen.getByTestId('prepare-package-button')).not.toBeDisabled());
+  fireEvent.click(screen.getByTestId('prepare-package-button'));
+  await waitFor(()=>expect(window.location.pathname).toBe('/handoff/manual-draft'));
+  expect(prepare).not.toHaveBeenCalled();
+ });
+ it('identifies an expired session without claiming the draft was saved', async () => {
+  vi.mocked(saveComplaintDraft).mockRejectedValue(Object.assign(new Error('private details'),{status:401}));
+  render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);
+  await waitFor(()=>expect(screen.getByTestId('save-draft-button')).not.toBeDisabled());
+  fireEvent.click(screen.getByTestId('save-draft-button'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Your sign-in has expired or is unavailable');
+  expect(screen.queryByTestId('saved-draft-notice')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Sign In'}));
+  expect(window.location.pathname).toBe('/login');
+  expect(sessionStorage.getItem('current_description')).toBe('A test issue description');
+  expect(JSON.parse(sessionStorage.getItem('current_analysis')!).classification.category).toBe('garbage_dumping');
+ });
+ it('rejects a too-short description before attempting persistence', async () => {
+  render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);
+  await waitFor(()=>expect(screen.getByTestId('save-draft-button')).not.toBeDisabled());
+  fireEvent.change(screen.getByTestId('description-input'), {target:{value:'abc'}});
+  fireEvent.click(screen.getByTestId('save-draft-button'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('at least 5 characters');
+  expect(saveComplaintDraft).not.toHaveBeenCalled();
+ });
+ it('keeps station lookup optional while allowing the national handoff', async () => {
+  vi.mocked(api.resolveAuthority).mockResolvedValue({data:{resolved:false,resolution_type:'NEEDS_MANUAL_CHECK',questions:[{id:'premises',text:{en:'Where is the issue?',kn:'Where?'},options:[{value:'railway_station',en:'Inside an Indian Railways station',kn:'Station',requires_station_confirmation:true}]}]}});
+  render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);
+  fireEvent.change(await screen.findByTestId('routing-question-premises'),{target:{value:'railway_station'}});
+  expect(await screen.findByText('Optional: look up a reviewed station')).toBeInTheDocument();
+  const optional=screen.getByText('Optional: look up a reviewed station').closest('details');
+  expect(optional).not.toHaveAttribute('open');
+  await waitFor(()=>expect(screen.getByTestId('prepare-package-button')).not.toBeDisabled());
+ });
+ it('does not claim draft/photo saved after upload failure'  , async () => {
   vi.mocked(saveComplaintDraft).mockRejectedValue(new Error('upload failed'));
   render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);
   await waitFor(()=>expect(screen.getByTestId('save-draft-button')).not.toBeDisabled());
