@@ -23,6 +23,24 @@ describe('server-backed assisted filing',()=>{
  it('shows responsible wording only with explicit verified ownership',async()=>{
    vi.mocked(api.getHandoff).mockResolvedValue(result({resolutionType:'CONFIRMED_AUTHORITY',ownershipStatus:'VERIFIED'}));mount();expect(await screen.findByText('Responsible authority: SAMPLE intake')).toBeInTheDocument();
  });
+ it('requires an explicit citizen-reported region before fetching local filing choices',async()=>{
+   vi.mocked(api.getHandoff).mockResolvedValue({success:true,data:{...result({channelId:null,canOpen:false}).data,channels:[],directoryRegions:['Bengaluru']}});
+   mount();
+   const choice=await screen.findByRole('checkbox',{name:'My issue is in Bengaluru (reported by me).'});
+   expect(choice).not.toBeChecked();
+   expect(screen.queryByTestId('identity-only-channel-link')).not.toBeInTheDocument();
+   fireEvent.click(choice);
+   await waitFor(()=>expect(api.getHandoff).toHaveBeenLastCalledWith('SAMPLE-complaint',undefined,'en',expect.any(AbortSignal),'Bengaluru'));
+ });
+ it('offers the selected Bengaluru citizen system without claiming ownership or category acceptance',async()=>{
+   const name='Bengaluru — Namma Bengaluru (Sahaaya 2.0)';
+   vi.mocked(api.getHandoff).mockResolvedValue(result({channelName:name,authorityName:'',channelUrl:'https://nammabengaluru.org.in/login',citizenChoice:true,resolutionType:'NEEDS_MANUAL_CHECK',intakeScopeStatus:'NOT_ESTABLISHED',ownershipStatus:'NOT_ESTABLISHED',instructions:['Check the official system accepts your location and issue before filing.']}));
+   mount();
+   expect(await screen.findByTestId('identity-only-channel-link')).toHaveAttribute('href','https://nammabengaluru.org.in/login');
+   expect(screen.getByTestId('identity-only-channel-link')).toHaveTextContent('Open '+name);
+   expect(screen.getByText('Check the official system accepts your location and issue before filing.')).toBeInTheDocument();
+   expect(screen.queryByTestId('intake-handoff-notice')).not.toBeInTheDocument();
+ });
  it('shows a prominent named identity-only link without intake or ownership claims',async()=>{
    const name="RailMadad (Indian Railways’ official complaint system)";
    vi.mocked(api.getHandoff).mockResolvedValue(result({channelName:name,authorityName:'',citizenChoice:true,resolutionType:'NEEDS_MANUAL_CHECK',intakeScopeStatus:'NOT_ESTABLISHED',ownershipStatus:'NOT_ESTABLISHED'}));

@@ -1,0 +1,13 @@
+# Sahaaya citizen-choice implementation — 24 October 2026
+
+The human explicitly confirmed in chat on 24 October 2026 (Asia/Kolkata) that the Namma Bengaluru login page was personally checked and permitted recording Tanay Kumar as identity-only reviewer. Evidence filename: sahaaya-identity-review-20261024.png, stored outside the repository. A remote review dated the record against 23 October UTC; the client and application use the India calendar day. Do not backdate a completed review to satisfy a UTC-only reviewer.
+
+Initial placement is the CivicFlow garbage category only. This is not verification that the official form accepts that category. No exact official category, jurisdiction polygon, maintenance owner, scope rule or station is imported.
+
+The channel has a data-defined directory_region of Bengaluru. GET handoff exposes region confirmation labels but withholds the regional filing channel until the citizen explicitly confirms that region. POST handoff-opened repeats the check. A wrong or missing region cannot open it; a previous saved channel selection cannot bypass the check. Confirmation is recorded as citizen_reported, with scope_confirmed=false. This is not point-in-polygon verification or proof of service-area acceptance. Civic directories without a configured region fail closed. National railway links retain their existing semantics.
+
+The new migration adds only a nullable directory_region column to SubmissionChannel. Apply it before deploying the new Prisma client/backend. Existing applied migrations are unchanged. Rehearse on a database branch or locally before production. Import only the reviewed authority grouping (UNVERIFIED) and the identity-VERIFIED channel; intake scope and ownership remain NOT_ESTABLISHED. No complaint submission, API integration or bulk authority seeding is involved.
+
+Local command for the reviewed directory: from backend, set appropriate session-only database URLs, then run `npx tsx src/scripts/load-railway-intake.ts --civic-directory` for a dry run or add `--apply` for the explicitly authorized import. NODE_ENV=production uses production validation on apply. Dry run still reads categories but does not write rows. All production validation gates are exercised by municipal-intake.test.ts.
+
+The frontend labels the choice as an official system whose coverage must be checked, then opens the official login only after explicit citizen selection. Login, exact accepted category, attachments, official submission and reference remain on the official site. The instructions make these limits explicit in English and Kannada. BESCOM's observed expired destination and BWSSB's unrelated Lodge Complaint page are not activated.

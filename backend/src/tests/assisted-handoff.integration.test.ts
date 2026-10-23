@@ -93,4 +93,37 @@ describe('assisted handoff authenticated HTTP/database integration',()=>{
     await prisma.issueCategory.update({where:{category_id:categoryId},data:{routing_questions:[]}});
   });
 
+  it('offers a civic directory only by explicit choice and hides inactive or unsupported records',async()=>{
+    const civicId=channelId+'-civic';
+    await prisma.authority.update({where:{authority_id:authorityId},data:{type:'CIVIC_INTAKE_DIRECTORY',name:'SAMPLE Bengaluru official system',verification_status:'UNVERIFIED'}});
+    await prisma.submissionChannel.create({data:{...reviewedEvidence('https://sample.example.invalid/citizen-login'),...source,channel_id:civicId,authority_id:authorityId,method:'official_intake',endpoint_ref:'https://sample.example.invalid/citizen-login',supported_issue_types:[code],directory_region:'Bengaluru',intake_scope_status:'NOT_ESTABLISHED',ownership_status:'NOT_ESTABLISHED',exact_category_label:null}});
+    await prisma.complaint.update({where:{id:complaintId},data:{status:'DRAFT',routing_evidence:Prisma.DbNull,routing_answers:[]}});
+    const unselected=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie);
+    expect(unselected.body.data.channels.some((c:any)=>c.channelId===civicId)).toBe(false);
+    expect(unselected.body.data.directoryRegions).toContain('Bengaluru');
+    for(const region of [undefined,'SAMPLE other city']) {
+      const q:any={channelId:civicId};if(region)q.directoryRegion=region;
+      const blocked=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie).query(q);
+      expect(blocked.body.data.handoffPackage.canOpen).toBe(false);
+      const open=await request(app).post(`/api/complaints/${complaintId}/handoff-opened`).set('Cookie',cookie).set('X-Requested-With','XMLHttpRequest').set('Idempotency-Key','SAMPLE-wrong-region-'+String(region)).send({...q,lang:'en',consent:true});
+      expect(open.status).toBe(409);
+    }
+    expect(unselected.body.data.handoffPackage.channelId).toBeNull();
+    const selected=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie).query({channelId:civicId,directoryRegion:'Bengaluru'});
+    expect(selected.body.data.handoffPackage).toMatchObject({canOpen:true,citizenChoice:true,resolutionType:'NEEDS_MANUAL_CHECK',ownershipStatus:'NOT_ESTABLISHED',authorityName:''});
+    expect((await prisma.complaint.findUnique({where:{id:complaintId}}))?.status).toBe('DRAFT');
+    const opened=await request(app).post(`/api/complaints/${complaintId}/handoff-opened`).set('Cookie',cookie).set('X-Requested-With','XMLHttpRequest').set('Idempotency-Key','SAMPLE-civic-open').send({channelId:civicId,lang:'en',consent:true,directoryRegion:'Bengaluru'});
+    expect(opened.status).toBe(200);expect(opened.body.data.complaint.status).toBe('READY_TO_FILE');
+    expect(opened.body.data.complaint.routing_evidence.citizen_choice).toMatchObject({directory_region:'Bengaluru',geography_source:'citizen_reported',scope_confirmed:false});
+    const stale=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie);
+    expect(stale.body.data.handoffPackage.canOpen).toBe(false);
+    await prisma.submissionChannel.update({where:{channel_id:civicId},data:{active:false}});
+    const inactive=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie).query({channelId:civicId,directoryRegion:'Bengaluru'});
+    expect(inactive.body.data.handoffPackage.canOpen).toBe(false);
+    await prisma.submissionChannel.update({where:{channel_id:civicId},data:{active:true,supported_issue_types:['SAMPLE_different_category']}});
+    const unsupported=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie).query({channelId:civicId,directoryRegion:'Bengaluru'});
+    expect(unsupported.body.data.channels.some((c:any)=>c.channelId===civicId)).toBe(false);
+    expect(unsupported.body.data.handoffPackage.canOpen).toBe(false);
+  });
+
 });

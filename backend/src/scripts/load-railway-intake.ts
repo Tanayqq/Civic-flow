@@ -16,21 +16,22 @@ const catalogSchema=z.object({version:z.literal(1),
   channels:z.array(z.object({channel_id:text,authority_id:text,method:z.enum(['manual','official_intake']),endpoint_ref:text,supported_issue_types:z.array(text),
     active:z.boolean(),permission_note:text,max_chars:z.number().int().positive().max(2147483647).nullable().optional(),
     instructions_en:text.nullable().optional(),instructions_kn:text.nullable().optional(),
-    exact_category_label:text.nullable().optional(),evidence_ref:text.nullable().optional(),link_checked_at:text.nullable().optional(),...evidence,...provenance}).strict()),
+    directory_region:text.max(100).nullable().optional(),exact_category_label:text.nullable().optional(),evidence_ref:text.nullable().optional(),link_checked_at:text.nullable().optional(),...evidence,...provenance}).strict()),
   stations:z.array(z.object({station_code:stationCodeSchema,name:text.max(200),country_code:z.literal('IN'),network:text.max(80),active:z.boolean(),
     valid_until:text.nullable(),...provenance}).strict()),
   rules:z.array(z.object({rule_id:text,authority_id:text,channel_id:text,issue_type:text,criteria:z.union([intakeCriteriaSchema,publicIntakeCriteriaSchema]),
     active:z.boolean(),valid_until:text.nullable(),evidence_ref:text.nullable().optional(),...evidence,...provenance}).strict()),
 }).strict();
 
-export function validateRailwayCatalog(input:unknown,productionApply=false){
+export function validateRailwayCatalog(input:unknown,productionApply=false,directoryType: 'RAILWAY_INTAKE' | 'CIVIC_INTAKE_DIRECTORY' = 'RAILWAY_INTAKE'){
   const catalog=catalogSchema.parse(input);
+  if(directoryType==='CIVIC_INTAKE_DIRECTORY'&&(catalog.stations.length||catalog.rules.length||catalog.channels.some(c=>!c.directory_region)))throw new Error('Civic directory cannot import station or scope rules');
   // An unverified parent can group identity-only directory links without becoming a verified owner.
   // This exception is catalog-local: no scope rules, no SAMPLE, and each linked channel must
   // independently pass the production evidence validator and match the reviewed system URL.
   const identityDirectoryParent=(authority:any)=>{
     const linked=catalog.channels.filter(c=>c.authority_id===authority.authority_id);
-    return authority.type==='RAILWAY_INTAKE'&&authority.verification_status==='UNVERIFIED'
+    return authority.type===directoryType&&authority.verification_status==='UNVERIFIED'
       &&authority.source===authority.official_website&&linked.length>0
       &&!catalog.rules.some(r=>r.authority_id===authority.authority_id)
       &&linked.every(c=>c.method==='official_intake'&&channelEvidenceGates(c,true).identity
@@ -59,11 +60,11 @@ export function validateRailwayCatalog(input:unknown,productionApply=false){
   }
   return catalog;
 }
-export async function loadRailwayIntake(apply=false){
-  const file=path.resolve(__dirname,'../../../authority-data/railway-intake-catalog.json');
-  const data=validateRailwayCatalog(JSON.parse(fs.readFileSync(file,'utf8')),apply&&process.env.NODE_ENV==='production');
+export async function loadRailwayIntake(apply=false,civicDirectory=false){
+  const file=path.resolve(__dirname,'../../../authority-data',civicDirectory?'municipal-intake-catalog.json':'railway-intake-catalog.json');
+  const data=validateRailwayCatalog(JSON.parse(fs.readFileSync(file,'utf8')),apply&&process.env.NODE_ENV==='production',civicDirectory?'CIVIC_INTAKE_DIRECTORY':'RAILWAY_INTAKE');
   const categories=await prisma.issueCategory.findMany({select:{code:true}});
-  if(data.rules.some(rule=>!categories.some(category=>category.code===rule.issue_type)))throw new Error('Unknown issue category');
+  if(data.channels.some(channel=>channel.supported_issue_types.some(code=>!categories.some(category=>category.code===code)))||data.rules.some(rule=>!categories.some(category=>category.code===rule.issue_type)))throw new Error('Unknown issue category');
   if(apply)await prisma.$transaction([
     ...data.authorities.map(row=>prisma.authority.upsert({where:{authority_id:row.authority_id},create:row,update:row})),
     ...data.channels.map(row=>prisma.submissionChannel.upsert({where:{channel_id:row.channel_id},create:row,update:row})),
@@ -72,6 +73,6 @@ export async function loadRailwayIntake(apply=false){
   ]);
   return {applied:apply,authorities:data.authorities.length,channels:data.channels.length,stations:data.stations.length,rules:data.rules.length};
 }
-if(require.main===module)loadRailwayIntake(process.argv.includes('--apply')).then(result=>console.log(result))
-  .catch(()=>{console.error('Railway intake import rejected; review provenance, scope, links and expiry dates.');process.exitCode=1;})
+if(require.main===module)loadRailwayIntake(process.argv.includes('--apply'),process.argv.includes('--civic-directory')).then(result=>console.log(result))
+  .catch(()=>{console.error('Official intake import rejected; review provenance, scope, links and expiry dates.');process.exitCode=1;})
   .finally(()=>prisma.$disconnect());

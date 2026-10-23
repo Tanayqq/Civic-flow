@@ -43,11 +43,12 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
     const [returnPrompt, setReturnPrompt] = useState(false), [filed, setFiled] = useState(false), [reference, setReference] = useState('');
     const [nativeUrl, setNativeUrl] = useState('');
     const [photo, setPhoto] = useState<File | null>(null), [photoError, setPhotoError] = useState(false), [photoRetry, setPhotoRetry] = useState(0);
-    const context = `${id || ''}:${lang}:${selected}`, current = useRef(context);
+    const [directoryRegion,setDirectoryRegion]=useState('');
+    const context = `${id || ''}:${lang}:${selected}:${directoryRegion}`, current = useRef(context);
     current.current = context;
     const opened = useRef(''), left = useRef(false), eventKey = useRef(''), linkProblemKey = useRef(''), loadedContext = useRef(''), textBox = useRef<HTMLTextAreaElement>(null);
     useEffect(() => { eventKey.current = ''; }, [reminder]);
-    useEffect(() => { setSelected(''); }, [id]);
+    useEffect(() => { setSelected(''); setDirectoryRegion(''); }, [id]);
     useEffect(() => {
         if (!id)
             return;
@@ -68,7 +69,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
         eventKey.current = '';
         linkProblemKey.current = '';
         left.current = false;
-        api.getHandoff(id, selected || undefined, lang, abort.signal).then(res => { if (!abort.signal.aborted && current.current === context) {
+        (directoryRegion ? api.getHandoff(id, selected || undefined, lang, abort.signal, directoryRegion) : api.getHandoff(id, selected || undefined, lang, abort.signal)).then(res => { if (!abort.signal.aborted && current.current === context) {
             loadedContext.current = context;
             opened.current = res.data?.handoffOpened ? context : '';
             setData(res.data);
@@ -82,7 +83,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
             setError(t('handoff.loadFailed')); }).finally(() => { if (!abort.signal.aborted)
             setLoading(false); });
         return () => abort.abort();
-    }, [id, selected, lang, retry]);
+    }, [id, selected, lang, retry, directoryRegion]);
     // Actual routes accept only server packages; no session-storage verification flags.
     const production = isProduction ?? import.meta.env.PROD;
     const rawPackage = (loadedContext.current === context ? data?.handoffPackage : null) || (!id ? handoffPackage : null);
@@ -143,7 +144,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
         setError('');
         eventKey.current ||= crypto.randomUUID();
         try {
-            const res = await api.recordHandoffOpened(id, { channelId: pkg.channelId, lang, consent: true, reminderOptIn: reminder }, eventKey.current);
+            const res = await api.recordHandoffOpened(id, { channelId: pkg.channelId, lang, consent: true, reminderOptIn: reminder, ...(directoryRegion?{directoryRegion}:{}) }, eventKey.current);
             if (current.current === started) {
                 setData((previous: any) => ({ ...previous, ...res.data, complaintStatus: res.data?.complaint?.status || res.data?.complaintStatus || 'READY_TO_FILE' }));
                 opened.current = started;
@@ -249,6 +250,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
     {!production && pkg?.demoData && <Card data-testid="handoff-demo-banner">{t('handoff.demoData')}</Card>}
     <div className="flex items-center justify-between"><div><h1 className="text-xl font-bold">{t('handoff.title')}</h1><p className="text-xs">{t(pkg && !canOpen ? (exceedsLimit ? 'handoff.limitSubtitle' : 'handoff.draftSubtitle') : 'handoff.subtitle')}</p></div><Badge status={filed ? 'FILED_BY_CITIZEN' : data?.complaintStatus || 'DRAFT'}/></div>
     {loading && <p role="status">{t('common.loading')}</p>}{error && <Card><p role="alert">{error}</p><Button onClick={() => setRetry(n => n + 1)}>{t('handoff.retry')}</Button></Card>}
+    {data?.directoryRegions?.length>0 && <Card><p>{t('handoff.regionHelp')}</p>{data.directoryRegions.map((region:string)=><label key={region} className="block mt-2"><input type="checkbox" checked={directoryRegion===region} disabled={busy || loading} onChange={event=>{setSelected('');setDirectoryRegion(event.target.checked?region:'');}}/>{t('handoff.confirmRegion',{region})}</label>)}</Card>}
     {channels.length > 0 && <Card><label htmlFor="handoff-channel">{t('handoff.chooseChannel')}</label><select id="handoff-channel" value={selected || pkg?.channelId || ''} onChange={e => setSelected(e.target.value)}><option value="">{t('handoff.choosePlaceholder')}</option>{channels.map(c => <option key={c.channelId} value={c.channelId}>{c.name}</option>)}</select></Card>}
     {pkg?.resolutionType === 'OFFICIAL_INTAKE_CHANNEL' && pkg.intakeScopeStatus === 'VERIFIED' && <Card data-testid="intake-handoff-notice"><h2>{t('routing.intakeTitle')}: {pkg.authorityName}</h2><p>{t('handoff.intakeScopeVerified')}</p><p>{t('station.manualSteps')}</p></Card>}
     {pkg?.resolutionType === 'CONFIRMED_AUTHORITY' && pkg.ownershipStatus === 'VERIFIED' && <Card><h2>{t('routing.authorityTitle')}: {pkg.authorityName}</h2></Card>}

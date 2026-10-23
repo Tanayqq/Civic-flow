@@ -2,7 +2,7 @@
   "version": 1,
   "phase": "SOURCE_AUDIT",
   "runtime_enabled": false,
-  "checked_on": "2026-10-19",
+  "checked_on": "2026-10-22",
   "sources": [
     {
       "id": "src-railmadad-form",
@@ -61,6 +61,46 @@
       "access": "INDEX_ONLY",
       "supports": "Indexed supply conditions distinguish supply arrangements for public lighting and the bodies owning public places.",
       "does_not_establish": "A universal streetlight maintenance obligation for BESCOM; current conditions and asset-specific maintenance need review."
+    },
+    {
+      "id": "src-gba-live-citizen-entry",
+      "url": "https://bbmp.gov.in/home",
+      "publisher": "Greater Bengaluru Authority",
+      "access": "READ",
+      "supports": "Browser check 2026-10-22: GBA page displays 1533, Namma Bengaluru (Sahaaya 2.O), its official app-store listing, and opens https://nammabengaluru.org.in/login from the citizen e-Service.",
+      "does_not_establish": "Categories behind login, accepted geographic coverage, ownership, successful filing or automatic assignment. Staff Sahaaya login is a separate entry."
+    },
+    {
+      "id": "src-sahaaya-live-login",
+      "url": "https://nammabengaluru.org.in/login",
+      "publisher": "Namma Bengaluru, linked by Greater Bengaluru Authority",
+      "access": "READ",
+      "supports": "Browser check 2026-10-22: citizen login loads with Namma Bengaluru heading, an input, Log in and Register now. No personal details were entered and no complaint was submitted.",
+      "does_not_establish": "Authenticated category/subcategory labels, input limits, uploads, mobile/OTP flow, ticket/account prerequisites, coverage or acknowledgement behaviour. Login has not been completed."
+    },
+    {
+      "id": "src-bwssb-live-services",
+      "url": "https://bwssb.karnataka.gov.in/en",
+      "publisher": "Bengaluru Water Supply and Sewerage Board",
+      "access": "READ",
+      "supports": "Browser check 2026-10-22: Services lists Lodge Complaint linking to https://bwssb.karnataka.gov.in/258/lodge-complaint/en. Announcements display Call center-1916 and Safa Mitra-14420.",
+      "does_not_establish": "The Lodge Complaint destination displayed Central Stores and an EE(Central Stores) document, not a complaint form. Do not activate that destination. The older https://bwssb.gov.in/complaint timed out during this check; CMS staff login is not a citizen filing link."
+    },
+    {
+      "id": "src-bescom-live-services",
+      "url": "https://bescom.karnataka.gov.in/en",
+      "publisher": "Bengaluru Electricity Supply Company Limited",
+      "access": "READ",
+      "supports": "Browser check 2026-10-22: Online Services publishes Register Online Complaint pointing to http://bescompgrs.com/front/chats/onlineRegister. Following it displayed This domain has expired and a domain-renewal advertisement.",
+      "does_not_establish": "A safe, usable filing destination or current BESCOM helpline. Reject this destination despite its official backlink. Do not enter citizen data, invent an HTTPS variant, or infer streetlight maintenance ownership."
+    },
+    {
+      "id": "src-bwssb-public-cms-form",
+      "url": "https://cms.bwssb.gov.in/module/complain/new_complaint",
+      "publisher": "BWSSB complaint management system",
+      "access": "READ",
+      "supports": "Browser check 2026-10-22: public Add New Complaint form loads without sign-in. Category labels: Billing, Borewell, Sewerage, Water, Others, Waste Water Management (WWM). Consumer Name, Contact Number, Address, Category, Sub Category and complaint description are marked required. RR Number and Email have no required marker. Latitude and Longitude fields are present. Address and description show special-character restrictions. View Complaint asks for complaint number and CAPTCHA. No personal details entered and no submission attempted. After selecting Sewerage through the visible picker, subcategories loaded: Sanitary Pipe Damage; Sanitary blockage; Manhole cover damage/missing; Manhole damage; Sanitary overflow; Manhole Overflow; illegal sanitary connection. Under Water the live form loaded: Contaminated water; Water Leakage; Low water pressure; No water Supply; Water pipe Damage; Water Tanker Requirement; Wastage of water; illegal Water Connection; Irregular Water Supply.",
+      "does_not_establish": "Observed labels do not establish asset ownership or service-area acceptance. Category-dependent requirements, subcategories outside the inspected Water and Sewerage lists, attachment support, acknowledgement and actual submission success remain unverified. Official homepage lists CMS under Staff login, while this is a separately observed public form."
     }
   ],
   "claims": [
@@ -72,10 +112,18 @@
       "verification_date": "2026-10-19",
       "verified_by": "TODO: named human review before runtime activation",
       "source": "https://railmadad.indianrailways.gov.in/madad/final/ComplaintOnStation.jsp",
-      "source_ids": ["src-railmadad-form", "src-railway-assignment"],
+      "source_ids": [
+        "src-railmadad-form",
+        "src-railway-assignment"
+      ],
       "scope": "Indian Railways station complaints nationwide; excludes metro and unconfirmed surrounding land ownership.",
       "enabled": false,
-      "blockers": ["Named human verification", "Station identity confirmation and directory provenance", "Issue scope mapping", "New typed routing and persistence implementation"]
+      "blockers": [
+        "Named human verification",
+        "Station identity confirmation and directory provenance",
+        "Issue scope mapping",
+        "New typed routing and persistence implementation"
+      ]
     },
     {
       "id": "claim-sahaaya-bengaluru-intake",
@@ -85,25 +133,271 @@
       "verification_date": "2026-10-19",
       "verified_by": "TODO: named human review before runtime activation",
       "source": "https://play.google.com/store/apps/details?id=com.nammabengaluruNew.org",
-      "source_ids": ["src-sahaaya-publisher", "src-gba-current", "src-bbmp-staff-mapping"],
+      "source_ids": [
+        "src-sahaaya-publisher",
+        "src-gba-current",
+        "src-bbmp-staff-mapping",
+        "src-gba-live-citizen-entry",
+        "src-sahaaya-live-login"
+      ],
       "scope": "Bengaluru multi-department intake existence; category and geographic acceptance unresolved.",
       "enabled": false,
-      "blockers": ["Current accepted categories and exclusions", "Assignment behaviour", "Current geographic acceptance", "Named human verification"]
+      "blockers": [
+        "Citizen login and authenticated form review",
+        "Exact accepted category/subcategory labels, attachment and text limits",
+        "Accepted geography and special-premises exclusions",
+        "Acknowledgement/reference behaviour without submitting a test complaint",
+        "Named human review; do not attribute the automated check to the user"
+      ]
+    },
+    {
+      "id": "claim-bwssb-public-cms",
+      "kind": "OFFICIAL_INTAKE_CHANNEL",
+      "verification_status": "UNVERIFIED",
+      "source_review_status": "PARTIAL",
+      "verification_date": "2026-10-22",
+      "verified_by": "TODO: named human review before runtime activation",
+      "source": "https://cms.bwssb.gov.in/module/complain/new_complaint",
+      "source_ids": [
+        "src-bwssb-public-cms-form",
+        "src-bwssb-live-services"
+      ],
+      "scope": "Candidate public BWSSB Water and Sewerage complaint form; specific geographic acceptance and asset ownership remain unconfirmed.",
+      "enabled": false,
+      "blockers": [
+        "Named human review of the exact public form and observed labels",
+        "Geographic acceptance and asset-specific routing evidence",
+        "No photo-upload control observed; do not promise attachments",
+        "Category-dependent requirements and post-submission reference behaviour not established"
+      ]
     }
   ],
   "category_audits": [
-    {"code":"garbage_dumping","candidate_claim_ids":["claim-sahaaya-bengaluru-intake"],"owner_status":"UNVERIFIED","blockers":["Public road versus private or special premises","Current waste-service and intake scope"],"question_ids":["premises","waste_place"]},
-    {"code":"pothole_road_damage","candidate_claim_ids":["claim-sahaaya-bengaluru-intake"],"owner_status":"UNVERIFIED","blockers":["Road owner and segment responsibility","Station floor damage is not necessarily road damage"],"question_ids":["premises","surface"]},
-    {"code":"water_leakage_sewage","candidate_claim_ids":[],"owner_status":"UNVERIFIED","blockers":["Utility network versus private plumbing","Current BWSSB scope and complaint category"],"question_ids":["premises","water_observation"]},
-    {"code":"streetlight_fault","candidate_claim_ids":["claim-sahaaya-bengaluru-intake"],"owner_status":"UNVERIFIED","blockers":["Lighting maintenance versus electricity supply","Asset owner and public versus compound lighting"],"question_ids":["premises","electrical_observation"]},
-    {"code":"open_manhole","candidate_claim_ids":[],"owner_status":"UNVERIFIED","blockers":["Sewer chamber versus drain, cable chamber or floor excavation","Identified asset owner and accepted intake scope"],"question_ids":["premises","opening_observation"]}
+    {
+      "code": "garbage_dumping",
+      "candidate_claim_ids": [
+        "claim-sahaaya-bengaluru-intake"
+      ],
+      "owner_status": "UNVERIFIED",
+      "blockers": [
+        "Public road versus private or special premises",
+        "Current waste-service and intake scope"
+      ],
+      "question_ids": [
+        "premises",
+        "waste_place"
+      ]
+    },
+    {
+      "code": "pothole_road_damage",
+      "candidate_claim_ids": [
+        "claim-sahaaya-bengaluru-intake"
+      ],
+      "owner_status": "UNVERIFIED",
+      "blockers": [
+        "Road owner and segment responsibility",
+        "Station floor damage is not necessarily road damage"
+      ],
+      "question_ids": [
+        "premises",
+        "surface"
+      ]
+    },
+    {
+      "code": "water_leakage_sewage",
+      "candidate_claim_ids": [
+        "claim-bwssb-public-cms"
+      ],
+      "owner_status": "UNVERIFIED",
+      "blockers": [
+        "Utility network versus private plumbing",
+        "Current BWSSB scope and complaint category"
+      ],
+      "question_ids": [
+        "premises",
+        "water_observation"
+      ]
+    },
+    {
+      "code": "streetlight_fault",
+      "candidate_claim_ids": [
+        "claim-sahaaya-bengaluru-intake"
+      ],
+      "owner_status": "UNVERIFIED",
+      "blockers": [
+        "Lighting maintenance versus electricity supply",
+        "Asset owner and public versus compound lighting"
+      ],
+      "question_ids": [
+        "premises",
+        "electrical_observation"
+      ]
+    },
+    {
+      "code": "open_manhole",
+      "candidate_claim_ids": [
+        "claim-bwssb-public-cms"
+      ],
+      "owner_status": "UNVERIFIED",
+      "blockers": [
+        "Sewer chamber versus drain, cable chamber or floor excavation",
+        "Identified asset owner and accepted intake scope"
+      ],
+      "question_ids": [
+        "premises",
+        "opening_observation"
+      ]
+    }
   ],
   "questions": [
-    {"id":"premises","text":{"en":"Where is the issue?","kn":"ಸಮಸ್ಯೆ ಎಲ್ಲಿದೆ?"},"options":[{"value":"railway_station","en":"Inside an Indian Railways station","kn":"ಭಾರತೀಯ ರೈಲ್ವೆ ನಿಲ್ದಾಣದ ಒಳಗೆ"},{"value":"public_road","en":"On a public road or footpath","kn":"ಸಾರ್ವಜನಿಕ ರಸ್ತೆ ಅಥವಾ ಪಾದಚಾರಿ ಮಾರ್ಗದಲ್ಲಿ"},{"value":"other_compound","en":"Inside another compound or facility","kn":"ಬೇರೆ ಆವರಣ ಅಥವಾ ಸೌಲಭ್ಯದ ಒಳಗೆ"},{"value":"unsure","en":"Not sure","kn":"ಖಚಿತವಿಲ್ಲ"}]},
-    {"id":"waste_place","text":{"en":"Where is the waste visible?","kn":"ಕಸ ಎಲ್ಲಿ ಕಾಣುತ್ತಿದೆ?"},"options":[{"value":"roadside","en":"Roadside or public bin","kn":"ರಸ್ತೆ ಬದಿ ಅಥವಾ ಸಾರ್ವಜನಿಕ ಕಸದ ಬುಟ್ಟಿ"},{"value":"compound","en":"Inside a compound","kn":"ಆವರಣದ ಒಳಗೆ"},{"value":"unsure","en":"Not sure","kn":"ಖಚಿತವಿಲ್ಲ"}]},
-    {"id":"surface","text":{"en":"Which surface is damaged?","kn":"ಯಾವ ಮೇಲ್ಮೈ ಹಾನಿಯಾಗಿದೆ?"},"options":[{"value":"road","en":"Vehicle road","kn":"ವಾಹನ ರಸ್ತೆ"},{"value":"walkway","en":"Footpath or platform floor","kn":"ಪಾದಚಾರಿ ಮಾರ್ಗ ಅಥವಾ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ನೆಲ"},{"value":"unsure","en":"Not sure","kn":"ಖಚಿತವಿಲ್ಲ"}]},
-    {"id":"water_observation","text":{"en":"What can you see?","kn":"ನಿಮಗೆ ಏನು ಕಾಣುತ್ತಿದೆ?"},"options":[{"value":"pipe_leak","en":"Water coming from a pipe","kn":"ಪೈಪ್‌ನಿಂದ ನೀರು ಬರುತ್ತಿದೆ"},{"value":"overflow","en":"Overflow from a drain or chamber","kn":"ಚರಂಡಿ ಅಥವಾ ಗುಂಡಿಯಿಂದ ಉಕ್ಕಿ ಹರಿಯುತ್ತಿದೆ"},{"value":"unsure","en":"Source is unclear","kn":"ಮೂಲ ಸ್ಪಷ್ಟವಾಗಿಲ್ಲ"}]},
-    {"id":"electrical_observation","text":{"en":"What is visibly affected?","kn":"ಯಾವುದರಲ್ಲಿ ಸಮಸ್ಯೆ ಕಾಣುತ್ತಿದೆ?"},"options":[{"value":"lamp","en":"A light is not working","kn":"ದೀಪ ಕೆಲಸ ಮಾಡುತ್ತಿಲ್ಲ"},{"value":"wire_box","en":"A wire, pole or electrical box","kn":"ತಂತಿ, ಕಂಬ ಅಥವಾ ವಿದ್ಯುತ್ ಪೆಟ್ಟಿಗೆ"},{"value":"unsure","en":"Not sure","kn":"ಖಚಿತವಿಲ್ಲ"}]},
-    {"id":"opening_observation","text":{"en":"What is visible around the opening? Do not approach it.","kn":"ತೆರೆದ ಗುಂಡಿಯ ಸುತ್ತ ಏನು ಕಾಣುತ್ತಿದೆ? ಅದರ ಹತ್ತಿರ ಹೋಗಬೇಡಿ."},"options":[{"value":"missing_cover","en":"Missing or broken cover","kn":"ಮುಚ್ಚಳ ಇಲ್ಲ ಅಥವಾ ಮುರಿದಿದೆ"},{"value":"floor_excavation","en":"Dug-up or broken flooring","kn":"ಅಗೆದ ಅಥವಾ ಮುರಿದ ನೆಲ"},{"value":"unsure","en":"Not sure","kn":"ಖಚಿತವಿಲ್ಲ"}]}
+    {
+      "id": "premises",
+      "text": {
+        "en": "Where is the issue?",
+        "kn": "ಸಮಸ್ಯೆ ಎಲ್ಲಿದೆ?"
+      },
+      "options": [
+        {
+          "value": "railway_station",
+          "en": "Inside an Indian Railways station",
+          "kn": "ಭಾರತೀಯ ರೈಲ್ವೆ ನಿಲ್ದಾಣದ ಒಳಗೆ"
+        },
+        {
+          "value": "public_road",
+          "en": "On a public road or footpath",
+          "kn": "ಸಾರ್ವಜನಿಕ ರಸ್ತೆ ಅಥವಾ ಪಾದಚಾರಿ ಮಾರ್ಗದಲ್ಲಿ"
+        },
+        {
+          "value": "other_compound",
+          "en": "Inside another compound or facility",
+          "kn": "ಬೇರೆ ಆವರಣ ಅಥವಾ ಸೌಲಭ್ಯದ ಒಳಗೆ"
+        },
+        {
+          "value": "unsure",
+          "en": "Not sure",
+          "kn": "ಖಚಿತವಿಲ್ಲ"
+        }
+      ]
+    },
+    {
+      "id": "waste_place",
+      "text": {
+        "en": "Where is the waste visible?",
+        "kn": "ಕಸ ಎಲ್ಲಿ ಕಾಣುತ್ತಿದೆ?"
+      },
+      "options": [
+        {
+          "value": "roadside",
+          "en": "Roadside or public bin",
+          "kn": "ರಸ್ತೆ ಬದಿ ಅಥವಾ ಸಾರ್ವಜನಿಕ ಕಸದ ಬುಟ್ಟಿ"
+        },
+        {
+          "value": "compound",
+          "en": "Inside a compound",
+          "kn": "ಆವರಣದ ಒಳಗೆ"
+        },
+        {
+          "value": "unsure",
+          "en": "Not sure",
+          "kn": "ಖಚಿತವಿಲ್ಲ"
+        }
+      ]
+    },
+    {
+      "id": "surface",
+      "text": {
+        "en": "Which surface is damaged?",
+        "kn": "ಯಾವ ಮೇಲ್ಮೈ ಹಾನಿಯಾಗಿದೆ?"
+      },
+      "options": [
+        {
+          "value": "road",
+          "en": "Vehicle road",
+          "kn": "ವಾಹನ ರಸ್ತೆ"
+        },
+        {
+          "value": "walkway",
+          "en": "Footpath or platform floor",
+          "kn": "ಪಾದಚಾರಿ ಮಾರ್ಗ ಅಥವಾ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ನೆಲ"
+        },
+        {
+          "value": "unsure",
+          "en": "Not sure",
+          "kn": "ಖಚಿತವಿಲ್ಲ"
+        }
+      ]
+    },
+    {
+      "id": "water_observation",
+      "text": {
+        "en": "What can you see?",
+        "kn": "ನಿಮಗೆ ಏನು ಕಾಣುತ್ತಿದೆ?"
+      },
+      "options": [
+        {
+          "value": "pipe_leak",
+          "en": "Water coming from a pipe",
+          "kn": "ಪೈಪ್‌ನಿಂದ ನೀರು ಬರುತ್ತಿದೆ"
+        },
+        {
+          "value": "overflow",
+          "en": "Overflow from a drain or chamber",
+          "kn": "ಚರಂಡಿ ಅಥವಾ ಗುಂಡಿಯಿಂದ ಉಕ್ಕಿ ಹರಿಯುತ್ತಿದೆ"
+        },
+        {
+          "value": "unsure",
+          "en": "Source is unclear",
+          "kn": "ಮೂಲ ಸ್ಪಷ್ಟವಾಗಿಲ್ಲ"
+        }
+      ]
+    },
+    {
+      "id": "electrical_observation",
+      "text": {
+        "en": "What is visibly affected?",
+        "kn": "ಯಾವುದರಲ್ಲಿ ಸಮಸ್ಯೆ ಕಾಣುತ್ತಿದೆ?"
+      },
+      "options": [
+        {
+          "value": "lamp",
+          "en": "A light is not working",
+          "kn": "ದೀಪ ಕೆಲಸ ಮಾಡುತ್ತಿಲ್ಲ"
+        },
+        {
+          "value": "wire_box",
+          "en": "A wire, pole or electrical box",
+          "kn": "ತಂತಿ, ಕಂಬ ಅಥವಾ ವಿದ್ಯುತ್ ಪೆಟ್ಟಿಗೆ"
+        },
+        {
+          "value": "unsure",
+          "en": "Not sure",
+          "kn": "ಖಚಿತವಿಲ್ಲ"
+        }
+      ]
+    },
+    {
+      "id": "opening_observation",
+      "text": {
+        "en": "What is visible around the opening? Do not approach it.",
+        "kn": "ತೆರೆದ ಗುಂಡಿಯ ಸುತ್ತ ಏನು ಕಾಣುತ್ತಿದೆ? ಅದರ ಹತ್ತಿರ ಹೋಗಬೇಡಿ."
+      },
+      "options": [
+        {
+          "value": "missing_cover",
+          "en": "Missing or broken cover",
+          "kn": "ಮುಚ್ಚಳ ಇಲ್ಲ ಅಥವಾ ಮುರಿದಿದೆ"
+        },
+        {
+          "value": "floor_excavation",
+          "en": "Dug-up or broken flooring",
+          "kn": "ಅಗೆದ ಅಥವಾ ಮುರಿದ ನೆಲ"
+        },
+        {
+          "value": "unsure",
+          "en": "Not sure",
+          "kn": "ಖಚಿತವಿಲ್ಲ"
+        }
+      ]
+    }
   ]
 }

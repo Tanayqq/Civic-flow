@@ -165,6 +165,7 @@ model SubmissionChannel {
   max_chars             Int?
   instructions_en       String?
   instructions_kn       String?
+  directory_region      String?
   exact_category_label  String?
   evidence_ref          String?
   link_checked_at       String?

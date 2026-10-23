@@ -41,7 +41,7 @@ const registrySchema = z.object({
   }).strict()),
 }).strict();
 
-export function validateRoutingSources(input: unknown, categoryCodes: string[], today = new Date().toISOString().slice(0, 10)): string[] {
+export function validateRoutingSources(input: unknown, categoryCodes: string[], today = new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Kolkata'})): string[] {
   const parsed = registrySchema.safeParse(input);
   if (!parsed.success) return parsed.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`);
   const registry = parsed.data;

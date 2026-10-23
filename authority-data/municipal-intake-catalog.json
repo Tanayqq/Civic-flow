@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "authorities": [
+    {
+      "authority_id": "auth-gba-citizen-directory",
+      "name": "Bengaluru — Namma Bengaluru (Sahaaya 2.0)",
+      "type": "CIVIC_INTAKE_DIRECTORY",
+      "official_website": "https://nammabengaluru.org.in/login",
+      "contact_ref": "Official-system directory grouping only; maintenance owner and category acceptance unconfirmed.",
+      "verification_status": "UNVERIFIED",
+      "source": "https://nammabengaluru.org.in/login",
+      "verification_date": "2026-10-24",
+      "verified_by": "Tanay Kumar"
+    }
+  ],
+  "channels": [
+    {
+      "channel_id": "chan-sahaaya-citizen-entry",
+      "authority_id": "auth-gba-citizen-directory",
+      "method": "official_intake",
+      "endpoint_ref": "https://nammabengaluru.org.in/login",
+      "supported_issue_types": [
+        "garbage_dumping"
+      ],
+      "active": true,
+      "permission_note": "Explicit citizen choice of the identity-reviewed Bengaluru system. No automatic routing, category acceptance, ownership or submission claim.",
+      "exact_category_label": null,
+      "max_chars": null,
+      "evidence_ref": "sahaaya-identity-review-20261024.png",
+      "link_checked_at": "2026-10-24",
+      "instructions_en": "For a Bengaluru issue, open Namma Bengaluru (Sahaaya 2.0). Check that the official system accepts your location and issue before filing. Sign in or register there yourself; enter any mobile number, password or OTP only on the official site. Review its available complaint categories; CivicFlow has not verified an exact garbage category or subtype. Paste your complaint text, review the required fields and attach your photo only if the official form supports it. Submit there yourself and return with the reference number. Opening this link does not submit a complaint or confirm the maintenance owner.",
+      "instructions_kn": "ಬೆಂಗಳೂರು ಸಮಸ್ಯೆಗೆ Namma Bengaluru (Sahaaya 2.0) ತೆರೆಯಿರಿ. ಸಲ್ಲಿಸುವ ಮೊದಲು ಅಧಿಕೃತ ವ್ಯವಸ್ಥೆ ನಿಮ್ಮ ಸ್ಥಳ ಮತ್ತು ಸಮಸ್ಯೆಯನ್ನು ಸ್ವೀಕರಿಸುತ್ತದೆಯೇ ಎಂದು ಪರಿಶೀಲಿಸಿ. ಅಲ್ಲಿಯೇ ಲಾಗಿನ್ ಅಥವಾ ನೋಂದಣಿ ಮಾಡಿ; ಮೊಬೈಲ್ ಸಂಖ್ಯೆ, ಪಾಸ್‌ವರ್ಡ್ ಅಥವಾ OTP ಅನ್ನು ಅಧಿಕೃತ ತಾಣದಲ್ಲಿ ಮಾತ್ರ ನಮೂದಿಸಿ. ಲಭ್ಯವಿರುವ ದೂರು ವರ್ಗಗಳನ್ನು ಪರಿಶೀಲಿಸಿ; CivicFlow ನಿಖರ ಕಸದ ವರ್ಗ ಅಥವಾ ಉಪವರ್ಗವನ್ನು ಪರಿಶೀಲಿಸಿಲ್ಲ. ದೂರು ಪಠ್ಯ ಅಂಟಿಸಿ, ಅಗತ್ಯ ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಅಧಿಕೃತ ಫಾರ್ಮ್ ಬೆಂಬಲಿಸಿದರೆ ಮಾತ್ರ ಫೋಟೋ ಲಗತ್ತಿಸಿ. ಅಲ್ಲಿಯೇ ಸಲ್ಲಿಸಿ, ಉಲ್ಲೇಖ ಸಂಖ್ಯೆಯೊಂದಿಗೆ ಹಿಂತಿರುಗಿ. ಈ ಲಿಂಕ್ ತೆರೆಯುವುದು ದೂರನ್ನು ಸಲ್ಲಿಸುವುದಿಲ್ಲ ಅಥವಾ ನಿರ್ವಹಣೆಯ ಜವಾಬ್ದಾರಿಯನ್ನು ದೃಢಪಡಿಸುವುದಿಲ್ಲ.",
+      "verification_status": "UNVERIFIED",
+      "source": "https://nammabengaluru.org.in/login",
+      "verification_date": "2026-10-24",
+      "verified_by": "Tanay Kumar",
+      "identity_status": "VERIFIED",
+      "intake_scope_status": "NOT_ESTABLISHED",
+      "ownership_status": "NOT_ESTABLISHED",
+      "official_url_checked": "https://nammabengaluru.org.in/login",
+      "page_loaded_ok": true,
+      "coverage_statement": null,
+      "ownership_statement": null,
+      "helpline_displayed": null,
+      "date_checked": "2026-10-24",
+      "reviewer": "Tanay Kumar",
+      "notes": "Human explicitly confirmed in chat on 2026-10-24 that the Namma Bengaluru login page was personally checked and authorized recording this identity-only review. GBA citizen e-Service was observed linking this destination on 2026-10-22. No authenticated form category, geographic intake scope or maintenance owner is verified. supported_issue_types controls the initial CivicFlow screen placement only; it is not an official acceptance claim.",
+      "directory_region": "Bengaluru"
+    }
+  ],
+  "stations": [],
+  "rules": []
+}
