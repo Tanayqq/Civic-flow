@@ -132,3 +132,11 @@ describe('server-backed assisted filing',()=>{
  });
 
 });
+
+it('copies an individual official field rather than the whole package',async()=>{
+ vi.spyOn(api,'getHandoff').mockResolvedValue(result({filingFields:[{label:'Grievance address',value:'Sample road'}],filingGuidance:'Check the official map'}));
+ Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:vi.fn().mockResolvedValue(undefined)}});
+ mount();fireEvent.click(await screen.findByRole('button',{name:'Copy Grievance address'}));
+ await waitFor(()=>expect(navigator.clipboard.writeText).toHaveBeenCalledWith('Sample road'));
+ expect(screen.getByRole('textbox',{name:'Grievance address'})).toHaveValue('Sample road');
+});

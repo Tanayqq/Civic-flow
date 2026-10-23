@@ -185,7 +185,10 @@
     "scopeNotEstablished": "Only the channel identity is verified. Acceptance of this issue and responsibility for maintenance have not been established.",
     "intakeScopeVerified": "The intake scope for this issue is verified. This does not confirm the maintenance owner.",
     "openNamedChannel": "Open {{channel}}",
-    "chooseAvailableChannelHelp": "Choose a verified official system above. Selecting it does not confirm responsibility or submit your complaint."
+    "chooseAvailableChannelHelp": "Choose a verified official system above. Selecting it does not confirm responsibility or submit your complaint.",
+    "filingKit": "Your official filing kit",
+    "fieldCopied": "Field copied. Paste it into the matching official field.",
+    "copyField": "Copy {{field}}"
   },
   "detail": {
     "title": "Complaint Details",

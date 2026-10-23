@@ -35,3 +35,16 @@ describe('Bengaluru citizen-choice directory',()=>{
  });
  it('cannot use the railway directory exception for civic records',()=>expect(()=>validateRailwayCatalog(catalog,true)).toThrow());
 });
+
+it('prepares separate official form fields without inventing owner, identity or address',()=>{
+ const c={civicflow_id:'CF-SAMPLE',category:{name_en:'Waste'},description:'Rubbish beside the bus stop',location_address:'Sample road',location_lat:12.9,location_lng:77.6,evidence:[]};
+ const channel={...catalog.channels[0],authority:catalog.authorities[0]};
+ const p=buildAssistedPackage(c,channel,{},'en',true);
+ expect(p.filingFields.map(f=>f.value)).toEqual([c.description,'Sample road','12.9','77.6']);
+ expect(p.filingGuidance).toContain('Sub category: Garbage dump');
+ expect(buildAssistedPackage(c,channel,{},'en',false).filingFields).toEqual([]);
+ expect(p.ownershipStatus).toBe('NOT_ESTABLISHED');
+ expect(buildAssistedPackage({...c,location_address:'null, null'},channel,{},'en',true).filingFields).toHaveLength(3);
+ expect(buildAssistedPackage(c,{...channel,active:false},{}).filingFields).toEqual([]);
+ expect(buildAssistedPackage(c,null,{}).filingFields).toEqual([]);
+});

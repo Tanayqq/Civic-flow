@@ -59,10 +59,19 @@ export function buildAssistedPackage(c:any,channel:any|null,route:any,lang:'en'|
   const formText=typeof restrictions==='string' ? [...facts.filter((_,index)=>!route.omit_map_url_from_description || index!==5).join('\n\n')].map(char=>restrictions.includes(char)?' ':char).join('') : null;
   const resolutionType=gates.ownership&&route?.resolution_type==='CONFIRMED_AUTHORITY'?'CONFIRMED_AUTHORITY':gates.intakeScope&&route?.resolution_type==='OFFICIAL_INTAKE_CHANNEL'?'OFFICIAL_INTAKE_CHANNEL':'NEEDS_MANUAL_CHECK';
   const canOpen=Boolean(channel&&actionableChannel(channel)&&shortText!==null);
+  // Observed form labels guide preparation, never authority decisions.
+  const useGuide=canOpen && citizenChoice && channel.authority?.type==='CIVIC_INTAKE_DIRECTORY';
+  const filingFields=useGuide ? [
+    {label:t('Description','ವಿವರಣೆ'),value:String(c.description||'')},
+    {label:t('Grievance address','ಸಮಸ್ಯೆಯ ವಿಳಾಸ'),value:typeof c.location_address==='string'&&!/\bnull\b/i.test(c.location_address)?c.location_address:''},
+    {label:t('Latitude','ಅಕ್ಷಾಂಶ'),value:Number.isFinite(c.location_lat)?String(c.location_lat):''},
+    {label:t('Longitude','ರೇಖಾಂಶ'),value:Number.isFinite(c.location_lng)?String(c.location_lng):''}
+  ].filter(field=>field.value.trim()) : [];
   return {complaintId:c.id,civicflowId:c.civicflow_id,category,description:c.description,locationAddress:c.location_address,
     authorityName:resolutionType==='NEEDS_MANUAL_CHECK'?'':route?.authority?.name||route?.intake_organisation?.name||'',channelName:channel?.authority?.name||'',
     channelId:channel?.channel_id??null,method:channel?.method??null,channelVerified:canOpen,canOpen,citizenChoice,
     identityStatus:channel?.identity_status||'UNVERIFIED',intakeScopeStatus:channel?.intake_scope_status||'UNVERIFIED',ownershipStatus:channel?.ownership_status||'UNVERIFIED',demoData:gates.demoData||c.category?.verification_status==='SAMPLE',resolutionType:citizenChoice?'NEEDS_MANUAL_CHECK':resolutionType,channelUrl:canOpen?channel.endpoint_ref:null,channelEndpoint:canOpen?channel.endpoint_ref:'',
+    filingFields,filingGuidance:useGuide?channel[lang==='kn'?'instructions_kn':'instructions_en']:null,
     fullText,formText,preparedTextToCopy:formText||fullText,shortText,shortTextFitsLimit:shortText!==null,maxChars,
     instructions:[channel?.[lang==='kn'?'instructions_kn':'instructions_en']||t('Copy the text, open the official channel, review its requirements, attach the photo and submit there. Nothing has been filed by CivicFlow.','ಪಠ್ಯ ನಕಲಿಸಿ, ಅಧಿಕೃತ ಮಾರ್ಗ ತೆರೆದು, ಅದರ ಅವಶ್ಯಕತೆ ಪರಿಶೀಲಿಸಿ, ಚಿತ್ರ ಲಗತ್ತಿಸಿ ಅಲ್ಲಿ ಸಲ್ಲಿಸಿ. CivicFlow ಮೂಲಕ ಏನನ್ನೂ ಸಲ್ಲಿಸಿಲ್ಲ.')],
     photo:photo&&c.evidence_finalized!==false?{evidenceId:photo.id,mimeType:photo.mime_type,filename:`${c.civicflow_id}.${photo.mime_type==='image/png'?'png':photo.mime_type==='image/webp'?'webp':'jpg'}`}:null};
