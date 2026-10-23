@@ -1,3 +1,4 @@
+import {FollowUp} from './FollowUp';
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -187,7 +188,7 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
       </Card>}
       <Card className="space-y-3">
         <h2 className="font-semibold text-sm">{t('detail.evidenceTitle')}</h2>
-        {complaint.evidence?.length ? complaint.evidence.map((item: any) => <SavedPhoto key={item.id} evidenceId={item.id} />) :
+        {complaint.evidence?.length ? complaint.evidence.map((item: any) => <div key={item.id}><p className="text-xs">{t(complaint.follow_ups?.some((f:any)=>f.metadata?.evidenceId===item.id)?'followup.photo':'followup.unlinkedPhoto')} — {new Date(item.server_received_at || item.created_at).toLocaleString()} ({t('detail.statusCitizen')})</p><SavedPhoto evidenceId={item.id} /></div>) :
           <p className="text-xs text-[#616161]">{t('detail.evidenceMissing')}</p>}
         {!complaint.evidence?.length && <p className="text-xs text-[#616161]">{t('detail.evidenceHelp')}</p>}
         {canResume && <Link to="/review" onClick={resumeDraft} className="inline-flex text-sm text-[#0078D4] underline">{t('detail.resumeDraft')}</Link>}
@@ -219,6 +220,8 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
         </div>
         {referenceError && <p role="alert" className="text-xs text-[#A4262C] mt-2">{t('detail.referenceError')}</p>}
       </Card>}
+
+      {filedByCitizen && <FollowUp key={complaint.id} complaint={complaint} onSaved={async()=>{const res=await api.getComplaint(complaint.id);setComplaint(res.data.complaint);}}/>}
 
       {/* Honest Timeline (Non-negotiable rule) */}
       <Card className="space-y-4">

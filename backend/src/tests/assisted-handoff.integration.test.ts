@@ -126,4 +126,22 @@ describe('assisted handoff authenticated HTTP/database integration',()=>{
     expect(unsupported.body.data.handoffPackage.canOpen).toBe(false);
   });
 
+
+ it('saves private citizen follow-ups idempotently without changing official status',async()=>{
+  const url=`/api/complaints/${complaintId}/follow-ups`,body={outcome:'STILL_THERE',notes:'SAMPLE observation',reminderOptIn:true};
+  const send=(b:any=body,k='SAMPLE-follow-up',c=cookie)=>request(app).post(url).set('Cookie',c).set('X-Requested-With','XMLHttpRequest').set('Idempotency-Key',k).send(b);
+  expect((await request(app).post(url).send(body)).status).toBe(401);
+  expect((await send(body,'other',otherCookie)).status).toBe(404);
+  await prisma.complaint.update({where:{id:complaintId},data:{status:'DRAFT'}});
+  await prisma.statusHistory.deleteMany({where:{complaint_id:complaintId,status:'FILED_BY_CITIZEN'}});
+  expect((await send()).status).toBe(409);
+  await prisma.complaint.update({where:{id:complaintId},data:{status:'FILED_BY_CITIZEN'}});
+  expect((await send({...body,evidenceId:'foreign-photo'},'invalid-photo')).status).toBe(409);
+  expect((await send()).status).toBe(201);expect((await send()).body.data.idempotent_replay).toBe(true);
+  expect((await send({...body,outcome:'FIXED'})).status).toBe(409);
+  const c=await prisma.complaint.findUniqueOrThrow({where:{id:complaintId}});expect(c.status).toBe('FILED_BY_CITIZEN');expect(c.followup_due_at).not.toBeNull();
+  const detail=await request(app).get(`/api/complaints/${complaintId}`).set('Cookie',cookie);expect(detail.body.data.complaint.follow_ups).toHaveLength(1);
+  expect((await send({...body,outcome:'FIXED'},'fixed')).status).toBe(201);
+  expect((await prisma.complaint.findUniqueOrThrow({where:{id:complaintId}})).followup_due_at).toBeNull();
+ });
 });

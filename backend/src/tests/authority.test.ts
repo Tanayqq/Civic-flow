@@ -19,8 +19,9 @@ describe('Authority Configuration & Verification Modes', () => {
       expect(res.body.success).toBe(true);
       expect(Array.isArray(res.body.data)).toBe(true);
       expect(res.body.data.length).toBeGreaterThan(0);
-      // All seeded records are UNVERIFIED
-      expect(res.body.data[0].is_unverified).toBe(true);
+      // The local database may also contain reviewed fixtures; verify every row, not unspecified ordering.
+      expect(res.body.data.some((row:any)=>row.verification_status==='UNVERIFIED')).toBe(true);
+      for(const row of res.body.data)expect(row.is_unverified).toBe(row.verification_status!=='VERIFIED');
     });
 
     it('GET /api/authorities/resolve never presents sample geometry as confirmed responsibility', async () => {

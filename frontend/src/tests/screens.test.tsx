@@ -215,7 +215,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
     );
 
     expect(screen.getByText(/Honest Status Timeline/i)).toBeInTheDocument();
-    expect(screen.getByText(/Official Grievance Reference/i)).toBeInTheDocument();
+    expect(screen.getByRole('textbox',{name:'Official Grievance Reference'})).toBeInTheDocument();
   });
 
   it('toggles language between English and Kannada cleanly', () => {

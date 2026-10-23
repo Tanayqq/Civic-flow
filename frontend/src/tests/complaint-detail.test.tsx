@@ -18,7 +18,7 @@ describe('Complaint detail evidence and truthful filing controls', () => {
   });
   it('allows reference entry after citizen filing', () => {
     show({ status: 'FILED_BY_CITIZEN' });
-    expect(screen.getByRole('textbox')).toBeInTheDocument();
+    expect(screen.getByRole('textbox',{name:'Official Grievance Reference'})).toBeInTheDocument();
   });
   it('does not load arbitrary stored evidence URLs', async () => {
     const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ data: { status: 'pending' } }) } as Response);

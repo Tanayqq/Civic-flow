@@ -362,7 +362,7 @@ export async function getComplaint(req: AuthenticatedRequest, res: Response, nex
 
     return res.json({
       success: true,
-      data: { complaint },
+      data: { complaint: {...complaint,follow_ups:await prisma.auditLog.findMany({where:{entity:'complaint',entity_id:complaint.id,user_id:req.user!.userId,action:'citizen_follow_up'},orderBy:{created_at:'asc'}})} },
     });
   } catch (err) {
     return next(err);

@@ -1,3 +1,4 @@
+import {saveFollowUp} from './follow-up';
 import { getAssistedHandoff, recordHandoffOpened, reportHandoffLinkProblem } from './assisted-handoff';
 import { Router } from 'express';
 import {
@@ -34,3 +35,5 @@ complaintRouter.post('/:id/handoff-link-problem', reportHandoffLinkProblem as an
 complaintRouter.post('/:id/prepare', prepareHandoff as any);
 complaintRouter.post('/:id/mark-filed', markFiled as any);
 complaintRouter.post('/:id/reference', addReference as any);
+
+complaintRouter.post('/:id/follow-ups',saveFollowUp as any);

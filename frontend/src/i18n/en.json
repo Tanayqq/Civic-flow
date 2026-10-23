@@ -303,5 +303,27 @@
     "confirm": "I confirm the issue is at {{name}} ({{code}}).",
     "ownerUnconfirmed": "Official intake channel verified. The specific maintenance owner is not confirmed; the channel assigns the complaint.",
     "manualSteps": "You must complete the official form, its verification steps, category and incident date yourself. Review the text and attach your photo there. Nothing has been filed by CivicFlow."
+  },
+  "followup": {
+    "title": "What happened since you filed?",
+    "help": "Your observation is reported by you. It does not change an official status.",
+    "outcome": "What do you see?",
+    "STILL_THERE": "Still there",
+    "PARTLY_FIXED": "Partly fixed",
+    "FIXED": "Fixed",
+    "notes": "Your update",
+    "photo": "Add a follow-up photo (optional)",
+    "photoHelp": "Stay away from hazards. Imported photos have no verified capture time or location.",
+    "remind": "Remind me in this app after 7 days if not fixed. No email or SMS.",
+    "save": "Save my update",
+    "error": "Could not finish saving. Keep this page open and retry.",
+    "history": "Your follow-up record",
+    "packTitle": "Follow-up summary — reported by you",
+    "civicRef": "CivicFlow reference",
+    "noReference": "Not recorded",
+    "photoRecorded": "Follow-up photo saved in CivicFlow; attach it separately.",
+    "request": "Please review the original complaint and the citizen-reported follow-up. This summary has not been submitted by CivicFlow.",
+    "download": "Download follow-up text",
+    "unlinkedPhoto": "Saved photo — not linked to a saved follow-up"
   }
 }
