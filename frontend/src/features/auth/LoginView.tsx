@@ -28,7 +28,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
     try {
       const res = await api.login({ email, password });
       onLoginSuccess(res.data.user);
-      navigate(location.state?.resumeReview === true ? '/review' : '/');
+      navigate(/^\/shared\/[a-f0-9]{64}$/.test(location.state?.resumeShare||'')?location.state.resumeShare:location.state?.resumeReview === true ? '/review' : '/');
     } catch (err: any) {
       setError(err.message || 'Login failed. Please check your credentials.');
     } finally {

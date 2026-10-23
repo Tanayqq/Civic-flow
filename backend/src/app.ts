@@ -1,3 +1,4 @@
+import {communityRouter} from './modules/complaint/community-share';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -82,6 +83,7 @@ app.use('/api/auth', authRouter);
 app.use('/api', issueRouter);
 app.use('/api/authorities', authorityRouter);
 app.use('/api/evidence', evidenceRouter);
+app.use('/api',communityRouter);
 app.use('/api/complaints', complaintRouter);
 app.use('/api/location', locationRouter);
 

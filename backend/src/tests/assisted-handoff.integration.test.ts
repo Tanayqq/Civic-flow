@@ -144,4 +144,28 @@ describe('assisted handoff authenticated HTTP/database integration',()=>{
   expect((await send({...body,outcome:'FIXED'},'fixed')).status).toBe(201);
   expect((await prisma.complaint.findUniqueOrThrow({where:{id:complaintId}})).followup_due_at).toBeNull();
  });
+
+ it('publishes only consented coarse text, counts one observation per other account, and supports revocation',async()=>{
+ const base=`/api/complaints/${complaintId}/share`,body={summary:'Litter beside a public bin',area:'Sample neighbourhood',consent:true};
+ const post=(url:string,b:any,k:string,c=cookie)=>request(app).post(url).set('Cookie',c).set('X-Requested-With','XMLHttpRequest').set('Idempotency-Key',k).send(b);
+ expect((await post(base,body,'not-owner',otherCookie)).status).toBe(404);
+ expect((await post(base,{...body,consent:false},'no-consent')).status).toBe(400);
+ expect((await post(base,{...body,summary:'Contact 9876543210'},'private')).status).toBe(400);
+ const made=await post(base,body,'share-one');expect(made.status).toBe(200);const token=made.body.data.token;expect(token).toMatch(/^[a-f0-9]{64}$/);
+ expect((await post(base,body,'share-one')).body.data.token).toBe(token);
+ const url=`/api/shared/${token}`;
+ const page=await request(app).get(url);expect(page.headers['cache-control']).toBe('no-store');expect(Object.keys(page.body.data).sort()).toEqual(['area','counts','expiresAt','publishedAt','summary']);
+ expect(JSON.stringify(page.body)).not.toContain(complaintId);expect(JSON.stringify(page.body)).not.toContain(userId);
+ expect((await request(app).post(url+'/observe').send({answer:'OBSERVED'})).status).toBe(401);
+ expect((await post(url+'/observe',{answer:'OBSERVED'},'owner')).status).toBe(409);
+ expect((await post(url+'/observe',{answer:'OBSERVED'},'once',otherCookie)).status).toBe(200);
+ expect((await post(url+'/observe',{answer:'OBSERVED'},'once',otherCookie)).status).toBe(200);
+ expect((await post(url+'/observe',{answer:'APPEARS_FIXED'},'change',otherCookie)).status).toBe(200);
+ // Replaying an old request cannot overwrite the newer observation.
+ await post(url+'/observe',{answer:'OBSERVED'},'once',otherCookie);
+ expect((await request(app).get(url)).body.data.counts).toEqual({OBSERVED:0,APPEARS_FIXED:1,CANNOT_CONFIRM:0});
+ expect((await post(base+'/revoke',{},'revoke')).status).toBe(200);expect((await request(app).get(url)).status).toBe(404);
+ expect((await post(url+'/observe',{answer:'OBSERVED'},'late',otherCookie)).status).toBe(404);
+ const expired=await post(base,body,'share-expiry');await prisma.auditLog.update({where:{id:expired.body.data.token},data:{created_at:new Date(Date.now()-31*86400000)}});expect((await request(app).get(`/api/shared/${expired.body.data.token}`)).status).toBe(404);
+ });
 });

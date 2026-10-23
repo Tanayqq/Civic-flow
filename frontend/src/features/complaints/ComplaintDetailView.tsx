@@ -1,3 +1,4 @@
+import {ShareControls} from './CommunityShare';
 import {FollowUp} from './FollowUp';
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
@@ -221,6 +222,7 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
         {referenceError && <p role="alert" className="text-xs text-[#A4262C] mt-2">{t('detail.referenceError')}</p>}
       </Card>}
 
+      {filedByCitizen && <ShareControls key={`share-${complaint.id}`} id={complaint.id}/>}
       {filedByCitizen && <FollowUp key={complaint.id} complaint={complaint} onSaved={async()=>{const res=await api.getComplaint(complaint.id);setComplaint(res.data.complaint);}}/>}
 
       {/* Honest Timeline (Non-negotiable rule) */}
