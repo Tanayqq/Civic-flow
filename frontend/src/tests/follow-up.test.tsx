@@ -1,3 +1,4 @@
+import {MemoryRouter} from 'react-router-dom';
 import React from 'react';
 import {describe,it,expect,vi} from 'vitest';
 import {render,screen,fireEvent,waitFor} from '@testing-library/react';
@@ -5,8 +6,8 @@ import '../i18n';
 import {FollowUp} from '../features/complaints/FollowUp';
 import * as service from '../services/api';
 describe('citizen follow-up',()=>{it('saves citizen observations with idempotency and keeps the pack separate from unsaved edits',async()=>{
- const post=vi.spyOn(service,'apiRequest').mockResolvedValue({success:true});const refreshed=vi.fn().mockResolvedValue(undefined);
- render(<FollowUp complaint={{id:'sample',civicflow_id:'CF-SAMPLE',description:'Original observation',official_reference:'sample-ref',follow_ups:[]}} onSaved={refreshed}/>);
+ const post=vi.spyOn(service,'apiRequest').mockImplementation(async()=>({success:true,data:{text:'Saved reference sample-ref'}}));const refreshed=vi.fn().mockResolvedValue(undefined);
+ render(<MemoryRouter><FollowUp complaint={{id:'sample',civicflow_id:'CF-SAMPLE',description:'Original observation',official_reference:'sample-ref',follow_ups:[]}} onSaved={refreshed}/></MemoryRouter>);
  fireEvent.change(screen.getByRole('textbox',{name:'Your update'}),{target:{value:'Still blocked'}});
  fireEvent.click(screen.getByRole('button',{name:'Save my update'}));
  await waitFor(()=>expect(refreshed).toHaveBeenCalled());

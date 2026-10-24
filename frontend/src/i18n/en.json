@@ -324,7 +324,11 @@
     "photoRecorded": "Follow-up photo saved in CivicFlow; attach it separately.",
     "request": "Please review the original complaint and the citizen-reported follow-up. This summary has not been submitted by CivicFlow.",
     "download": "Download follow-up text",
-    "unlinkedPhoto": "Saved photo — not linked to a saved follow-up"
+    "unlinkedPhoto": "Saved photo — not linked to a saved follow-up",
+    "NOT_OURS": "Office said it is not theirs",
+    "CHECKED": "Checked / reply recorded",
+    "CLOSED": "Personal case closed (reported by you)",
+    "FOLLOW_UP_SENT": "I sent a follow-up (reported by me)"
   },
   "community": {
     "invite": "Invite local observations",
@@ -357,5 +361,27 @@
     "reported": "Report recorded. Three distinct account reports disable the link. The owner can also turn it off.",
     "unavailable": "This link is unavailable, turned off or expired.",
     "owner": "This is your own issue. Share the link with neighbours; you cannot count yourself as another observer."
+  },
+  "caseNext": {
+    "title": "What to do next",
+    "addReference": "Add the reference number you received after filing.",
+    "checkReference": "Check the official system with your reference, then record what you find.",
+    "stillThere": "Add a dated photo if safe, then prepare a follow-up quoting your reference.",
+    "notOurs": "Keep the office reply. You may choose another identity-verified channel yourself; CivicFlow does not confirm responsibility.",
+    "looksFixed": "Add an after photo if safe, then close your personal case record.",
+    "closed": "You closed your personal case record. This is not an official resolved status.",
+    "limits": "These are CivicFlow check-in suggestions, not authority deadlines. CivicFlow cannot make an authority act or decide responsibility.",
+    "addReferenceButton": "Add reference",
+    "chooseChannel": "Choose an official channel — your choice, not confirmed by CivicFlow",
+    "recordReply": "Record what you found",
+    "closeButton": "Record personal case closure",
+    "office": "Office that replied (reported by you)",
+    "replyDate": "Date of the reply (reported by you)",
+    "includeSupport": "Include supporting neighbour observation counts in this pack",
+    "supportHelp": "Counts and latest date only, reported by other CivicFlow users, not verified. No names or neighbours’ photos.",
+    "copyOpen": "Review pack and choose a verified channel",
+    "followUpTitle": "Review your follow-up pack",
+    "followUpHelp": "Opening an official system does not send this follow-up. Return to your case and record what you actually did.",
+    "returnToCase": "Return to my case"
   }
 }

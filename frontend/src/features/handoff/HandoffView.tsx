@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams,useLocation,Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -36,6 +36,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
         id: string;
     }>();
     const { t, i18n } = useTranslation();
+    const search=new URLSearchParams(useLocation().search),followUp=search.get('purpose')==='follow_up',includeSupport=search.get('includeSupport')==='true';
     const lang = i18n.language.startsWith('kn') ? 'kn' : 'en';
     const [data, setData] = useState<any>(null), [selected, setSelected] = useState(''), [retry, setRetry] = useState(0);
     const [loading, setLoading] = useState(Boolean(id)), [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
@@ -44,7 +45,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
     const [nativeUrl, setNativeUrl] = useState('');
     const [photo, setPhoto] = useState<File | null>(null), [photoError, setPhotoError] = useState(false), [photoRetry, setPhotoRetry] = useState(0);
     const [directoryRegion,setDirectoryRegion]=useState('');
-    const context = `${id || ''}:${lang}:${selected}:${directoryRegion}`, current = useRef(context);
+    const context = `${id || ''}:${lang}:${selected}:${directoryRegion}:${followUp}:${includeSupport}`, current = useRef(context);
     current.current = context;
     const opened = useRef(''), left = useRef(false), eventKey = useRef(''), linkProblemKey = useRef(''), loadedContext = useRef(''), textBox = useRef<HTMLTextAreaElement>(null);
     useEffect(() => { eventKey.current = ''; }, [reminder]);
@@ -69,7 +70,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
         eventKey.current = '';
         linkProblemKey.current = '';
         left.current = false;
-        (directoryRegion ? api.getHandoff(id, selected || undefined, lang, abort.signal, directoryRegion) : api.getHandoff(id, selected || undefined, lang, abort.signal)).then(res => { if (!abort.signal.aborted && current.current === context) {
+        (followUp ? api.getHandoff(id,selected||undefined,lang,abort.signal,directoryRegion||undefined,'follow_up',includeSupport) : directoryRegion ? api.getHandoff(id, selected || undefined, lang, abort.signal, directoryRegion) : api.getHandoff(id, selected || undefined, lang, abort.signal)).then(res => { if (!abort.signal.aborted && current.current === context) {
             loadedContext.current = context;
             opened.current = res.data?.handoffOpened ? context : '';
             setData(res.data);
@@ -83,7 +84,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
             setError(t('handoff.loadFailed')); }).finally(() => { if (!abort.signal.aborted)
             setLoading(false); });
         return () => abort.abort();
-    }, [id, selected, lang, retry, directoryRegion]);
+    }, [id, selected, lang, retry, directoryRegion,followUp,includeSupport]);
     // Actual routes accept only server packages; no session-storage verification flags.
     const production = isProduction ?? import.meta.env.PROD;
     const rawPackage = (loadedContext.current === context ? data?.handoffPackage : null) || (!id ? handoffPackage : null);
@@ -144,7 +145,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
         setError('');
         eventKey.current ||= crypto.randomUUID();
         try {
-            const res = await api.recordHandoffOpened(id, { channelId: pkg.channelId, lang, consent: true, reminderOptIn: reminder, ...(directoryRegion?{directoryRegion}:{}) }, eventKey.current);
+            const res = await api.recordHandoffOpened(id, { channelId: pkg.channelId, lang, consent: true, reminderOptIn: reminder, ...(directoryRegion?{directoryRegion}:{}),...(followUp?{purpose:'follow_up',includeSupport:String(includeSupport)}:{}) }, eventKey.current);
             if (current.current === started) {
                 setData((previous: any) => ({ ...previous, ...res.data, complaintStatus: res.data?.complaint?.status || res.data?.complaintStatus || 'READY_TO_FILE' }));
                 opened.current = started;
@@ -248,7 +249,8 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
     return <div className="max-w-2xl mx-auto space-y-6 py-4">
     <p className="text-sm">{t('handoff.hazardSafety')}</p>
     {!production && pkg?.demoData && <Card data-testid="handoff-demo-banner">{t('handoff.demoData')}</Card>}
-    <div className="flex items-center justify-between"><div><h1 className="text-xl font-bold">{t('handoff.title')}</h1><p className="text-xs">{t(pkg && !canOpen ? (exceedsLimit ? 'handoff.limitSubtitle' : 'handoff.draftSubtitle') : 'handoff.subtitle')}</p></div><Badge status={filed ? 'FILED_BY_CITIZEN' : data?.complaintStatus || 'DRAFT'}/></div>
+    <div className="flex items-center justify-between"><div><h1 className="text-xl font-bold">{t(followUp?'caseNext.followUpTitle':'handoff.title')}</h1><p className="text-xs">{t(pkg && !canOpen ? (exceedsLimit ? 'handoff.limitSubtitle' : 'handoff.draftSubtitle') : 'handoff.subtitle')}</p></div><Badge status={filed ? 'FILED_BY_CITIZEN' : data?.complaintStatus || 'DRAFT'}/></div>
+    {followUp && <Card><p>{t('caseNext.followUpHelp')}</p><Link className="underline" to={`/complaints/${id}`}>{t('caseNext.returnToCase')}</Link></Card>}
     {loading && <p role="status">{t('common.loading')}</p>}{error && <Card><p role="alert">{error}</p><Button onClick={() => setRetry(n => n + 1)}>{t('handoff.retry')}</Button></Card>}
     {data?.directoryRegions?.length>0 && <Card><p>{t('handoff.regionHelp')}</p>{data.directoryRegions.map((region:string)=><label key={region} className="block mt-2"><input type="checkbox" checked={directoryRegion===region} disabled={busy || loading} onChange={event=>{setSelected('');setDirectoryRegion(event.target.checked?region:'');}}/>{t('handoff.confirmRegion',{region})}</label>)}</Card>}
     {channels.length > 0 && <Card><label htmlFor="handoff-channel">{t('handoff.chooseChannel')}</label><select id="handoff-channel" value={selected || pkg?.channelId || ''} onChange={e => setSelected(e.target.value)}><option value="">{t('handoff.choosePlaceholder')}</option>{channels.map(c => <option key={c.channelId} value={c.channelId}>{c.name}</option>)}</select></Card>}
@@ -257,7 +259,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
     {identityVerified && pkg.intakeScopeStatus !== 'VERIFIED' && pkg.ownershipStatus !== 'VERIFIED' && <Card data-testid="identity-only-handoff-notice"><h2>{t('handoff.verifiedChannelIdentity')}: {pkg.channelName || pkg.authorityName}</h2><p>{t('handoff.scopeNotEstablished')}</p>{canOpen && <a href={url} target="_blank" rel="noopener noreferrer" onClick={event => open(event, blocked)} data-testid="identity-only-channel-link" className="inline-block mt-3 px-4 py-2 rounded bg-primary text-white">{t('handoff.openNamedChannel', { channel: pkg.channelName || pkg.authorityName || '' })}</a>}</Card>}
     {canOpen && pkg?.filingFields?.length>0 && <Card className="space-y-4"><h2>{t('handoff.filingKit')}</h2><p>{pkg.filingGuidance}</p>{pkg.filingFields.map((field:{label:string,value:string},index:number)=><div key={field.label}><label htmlFor={`filing-field-${index}`}>{field.label}</label><textarea id={`filing-field-${index}`} readOnly value={field.value} rows={index===0?4:2} className="w-full p-3 border rounded"/><Button variant="secondary" onClick={async()=>{const started=context;try{await navigator.clipboard.writeText(field.value);if(current.current===started)setCopyMessage(t('handoff.fieldCopied'));}catch{if(current.current!==started)return;const input=document.getElementById(`filing-field-${index}`) as HTMLTextAreaElement|null;input?.focus();input?.select();setCopyMessage(t('handoff.manualCopy'));}}}>{t('handoff.copyField',{field:field.label})}</Button></div>)}</Card>}
     {pkg?.citizenChoice && <Card>{t('handoff.citizenChoice')}</Card>}
-    <Card className="space-y-4">{pkg && !canOpen && !exceedsLimit && <div role="status"><h2 className="font-semibold">{t(channels.length ? 'handoff.chooseChannel' : 'handoff.noChannelTitle')}</h2><p>{t(channels.length ? 'handoff.chooseAvailableChannelHelp' : 'handoff.noChannelHelp')}</p></div>}{(canOpen || exceedsLimit) && <><h2 className="font-semibold">{t('handoff.instructionsTitle')}</h2><ol className="list-decimal pl-5 text-sm space-y-2">{[0, 1, 2, 3].map(n => <li key={n}>{t(`handoff.instructions.${n}`)}</li>)}</ol>
+    <Card className="space-y-4">{pkg && !canOpen && !exceedsLimit && <div role="status"><h2 className="font-semibold">{t(channels.length ? 'handoff.chooseChannel' : 'handoff.noChannelTitle')}</h2><p>{t(channels.length ? 'handoff.chooseAvailableChannelHelp' : 'handoff.noChannelHelp')}</p></div>}{(canOpen || exceedsLimit) && <><h2 className="font-semibold">{t('handoff.instructionsTitle')}</h2>{!followUp && <ol className="list-decimal pl-5 text-sm space-y-2">{[0, 1, 2, 3].map(n => <li key={n}>{t(`handoff.instructions.${n}`)}</li>)}</ol>}
       {pkg?.instructions?.map((s: string, n: number) => <p key={n}>{s}</p>)}</>}{!pkg && !loading && <p>{t('handoff.noPackage')}</p>}
       {text && <>{pkg.formText && <div><p>{t('handoff.formAdapted')}</p><details><summary>{t('handoff.originalText')}</summary><pre className="whitespace-pre-wrap text-sm">{pkg.fullText}</pre></details></div>}<label htmlFor="handoff-text">{t('handoff.complaintText')}</label><textarea id="handoff-text" ref={textBox} value={text} readOnly rows={10} className="w-full p-3 border rounded text-sm"/>
         {!pkg.formText && pkg.shortText && pkg.shortText !== pkg.fullText && <label className="block"><input type="checkbox" checked={short} onChange={e => setShort(e.target.checked)}/>{t('handoff.useShort')}</label>}
@@ -268,7 +270,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
       {nativeUrl && canOpen && <a href={nativeUrl} rel="noopener noreferrer" data-testid="handoff-native-link" onClick={() => setNativeUrl('')} className="underline">{t('handoff.continueNative')}</a>}
       {blocked && <p role="status">{t('handoff.popupBlocked')}</p>}{phone && /^\+?[0-9]{3,15}$/.test(phone) && <a href={`tel:${phone}`} data-testid="handoff-call-button">{t('handoff.callHelpline', { number: phone })}</a>}
       {pkg?.photo && <div className="space-y-2"><p>{t('handoff.attachPhoto')}</p>{photo ? <div className="flex gap-2"><Button variant="secondary" onClick={savePhoto}>{t('handoff.savePhoto')}</Button>{canSharePhoto(photo) && <Button variant="secondary" onClick={() => void sharePhoto()}>{t('handoff.sharePhoto')}</Button>}</div> : <p role="status">{t(photoError ? 'detail.evidenceLoadError' : 'common.loading')}</p>}{photoError && <Button onClick={() => setPhotoRetry(n => n + 1)}>{t('detail.reloadPhoto')}</Button>}</div>}
-      {id && pkg?.channelId && <><label className="block text-sm"><input type="checkbox" disabled={busy || opened.current === context} checked={reminder} onChange={e => setReminder(e.target.checked)}/>{t('handoff.reminderOptIn')}</label><Button variant="subtle" disabled={busy} onClick={async () => { const started = context; try {
+      {id && pkg?.channelId && <>{!followUp && <label className="block text-sm"><input type="checkbox" disabled={busy || opened.current === context} checked={reminder} onChange={e => setReminder(e.target.checked)}/>{t('handoff.reminderOptIn')}</label>}<Button variant="subtle" disabled={busy} onClick={async () => { const started = context; try {
         linkProblemKey.current ||= crypto.randomUUID();
         await api.reportHandoffLink(id, pkg.channelId, linkProblemKey.current);
         if (current.current === started) setMessage(t('handoff.linkReported'));
@@ -277,6 +279,6 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
         if (current.current === started) setError(t('handoff.linkReportFailed'));
     } }}>{t('handoff.reportLink')}</Button></>}
     </Card>{copyMessage && <p role="status">{copyMessage}</p>}{message && <p role="status">{message}</p>}
-    <Card className="space-y-3"><p>{t('handoff.filingWarning')}</p>{returnPrompt && !filed && <p>{t('handoff.didFile')}</p>}{!filed && <div className="flex gap-2"><Button disabled={busy || !opened.current || loading} onClick={() => void confirmFiled()}>{t('handoff.confirmFiling')}</Button>{returnPrompt && <Button variant="secondary" onClick={() => setReturnPrompt(false)}>{t('handoff.notYet')}</Button>}</div>}{filed && <><p>{t('handoff.filedByYou')}</p><label htmlFor="handoff-reference">{t('handoff.referenceLabel')}</label><input id="handoff-reference" value={reference} maxLength={120} onChange={e => setReference(e.target.value)} className="w-full border rounded p-2"/><Button disabled={busy || !reference.trim()} onClick={() => void saveReference()}>{t('detail.saveRef')}</Button></>}</Card>
+    {!followUp && <Card className="space-y-3"><p>{t('handoff.filingWarning')}</p>{returnPrompt && !filed && <p>{t('handoff.didFile')}</p>}{!filed && <div className="flex gap-2"><Button disabled={busy || !opened.current || loading} onClick={() => void confirmFiled()}>{t('handoff.confirmFiling')}</Button>{returnPrompt && <Button variant="secondary" onClick={() => setReturnPrompt(false)}>{t('handoff.notYet')}</Button>}</div>}{filed && <><p>{t('handoff.filedByYou')}</p><label htmlFor="handoff-reference">{t('handoff.referenceLabel')}</label><input id="handoff-reference" value={reference} maxLength={120} onChange={e => setReference(e.target.value)} className="w-full border rounded p-2"/><Button disabled={busy || !reference.trim()} onClick={() => void saveReference()}>{t('detail.saveRef')}</Button></>}</Card>}
   </div>;
 };

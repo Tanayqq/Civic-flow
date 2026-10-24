@@ -9,16 +9,18 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { api, API_BASE, apiRequest } from '../../services/api';
 
+const shareablePhoto=(file:File)=>{try{return typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]});}catch{return false;}};
 const SavedPhoto: React.FC<{ evidenceId: string }> = ({ evidenceId }) => {
   const { t } = useTranslation();
   const [status, setStatus] = useState('loading');
   const [image, setImage] = useState('');
+  const [photoFile,setPhotoFile]=useState<File|null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     let objectUrl = '';
     setStatus('loading');
-    setImage('');
+    setImage('');setPhotoFile(null);
     const load = async () => {
       try {
         const response = await apiRequest(`/evidence/${encodeURIComponent(evidenceId)}/status`, { signal: controller.signal });
@@ -35,7 +37,7 @@ const SavedPhoto: React.FC<{ evidenceId: string }> = ({ evidenceId }) => {
         const blob = await photo.blob();
         if (controller.signal.aborted) return;
         objectUrl = URL.createObjectURL(blob);
-        setImage(objectUrl);
+        setImage(objectUrl);setPhotoFile(new File([blob],`CivicFlow-photo.${blob.type.includes('png')?'png':blob.type.includes('webp')?'webp':'jpg'}`,{type:blob.type}));
         setStatus('verified');
       } catch {
         if (!controller.signal.aborted) setStatus('error');
@@ -49,7 +51,8 @@ const SavedPhoto: React.FC<{ evidenceId: string }> = ({ evidenceId }) => {
       status === 'pending' ? 'detail.evidencePending' : status === 'loading' ? 'common.loading' :
       status === 'error' ? 'detail.evidenceLoadError' : 'detail.evidenceMissing')}</p>
     {image && <img src={image} alt={t('detail.photoAlt')} className="max-h-72 rounded object-contain" />}
-    {(status === 'pending' || status === 'unavailable') && <p className="text-xs text-[#616161]">{t('detail.evidenceHelp')}</p>}
+    {photoFile&&<div className="flex gap-2"><Button size="sm" onClick={()=>{const a=document.createElement('a');a.href=image;a.download=photoFile.name;a.click();}}>{t('handoff.savePhoto')}</Button>{shareablePhoto(photoFile)&&<Button size="sm" onClick={async()=>{try{await navigator.share({files:[photoFile]});}catch{}}}>{t('handoff.sharePhoto')}</Button>}</div>}
+    {(status === 'pending'  || status === 'unavailable') && <p className="text-xs text-[#616161]">{t('detail.evidenceHelp')}</p>}
     {status === 'error' && <Button size="sm" onClick={() => setAttempt(value => value + 1)}>{t('detail.reloadPhoto')}</Button>}
   </div>;
 };
@@ -208,6 +211,7 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
         </p>
         <div className="flex items-center space-x-2">
           <input
+            id="official-reference"
             type="text"
             value={reference}
             onChange={(e) => setReference(e.target.value)}

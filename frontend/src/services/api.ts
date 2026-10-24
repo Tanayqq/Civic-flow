@@ -76,9 +76,9 @@ export const api = {
   listComplaints: () => apiRequest('/complaints'),
   getComplaint: (id: string) => apiRequest(`/complaints/${id}`),
   prepareHandoff: (id: string) => apiRequest(`/complaints/${id}/prepare`, { method: 'POST' }),
-  getHandoff: (id: string, channelId?: string, lang = 'en', signal?: AbortSignal, directoryRegion?: string) =>
-    apiRequest(`/complaints/${encodeURIComponent(id)}/handoff?lang=${encodeURIComponent(lang)}${channelId ? `&channelId=${encodeURIComponent(channelId)}` : ''}${directoryRegion ? `&directoryRegion=${encodeURIComponent(directoryRegion)}` : ''}`, { signal }),
-  recordHandoffOpened: (id: string, payload: { channelId: string; lang: string; consent: true; reminderOptIn: boolean; directoryRegion?: string }, key: string) =>
+  getHandoff: (id: string, channelId?: string, lang = 'en', signal?: AbortSignal, directoryRegion?: string, purpose?:'follow_up', includeSupport?:boolean) =>
+    apiRequest(`/complaints/${encodeURIComponent(id)}/handoff?lang=${encodeURIComponent(lang)}${channelId ? `&channelId=${encodeURIComponent(channelId)}` : ''}${directoryRegion ? `&directoryRegion=${encodeURIComponent(directoryRegion)}` : ''}${purpose?`&purpose=follow_up&includeSupport=${includeSupport===true}`:''}`, { signal }),
+  recordHandoffOpened: (id: string, payload: { channelId: string; lang: string; consent: true; reminderOptIn: boolean; directoryRegion?: string; purpose?:string; includeSupport?:string }, key: string) =>
     apiRequest(`/complaints/${encodeURIComponent(id)}/handoff-opened`, { method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify(payload) }),
   reportHandoffLink: (id: string, channelId: string, key: string) =>
     apiRequest(`/complaints/${encodeURIComponent(id)}/handoff-link-problem`, { method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify({ channelId }) }),

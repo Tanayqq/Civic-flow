@@ -168,4 +168,35 @@ describe('assisted handoff authenticated HTTP/database integration',()=>{
  expect((await post(url+'/observe',{answer:'OBSERVED'},'late',otherCookie)).status).toBe(404);
  const expired=await post(base,body,'share-expiry');await prisma.auditLog.update({where:{id:expired.body.data.token},data:{created_at:new Date(Date.now()-31*86400000)}});expect((await request(app).get(`/api/shared/${expired.body.data.token}`)).status).toBe(404);
  });
+
+ it('opens a factual follow-up through verified gates without changing filing state or implying it was sent',async()=>{
+  // Restore this SAMPLE fixture after the preceding directory-type test.
+  await prisma.authority.update({where:{authority_id:authorityId},data:{type:'SAMPLE',verification_status:'VERIFIED'}});
+  await prisma.complaint.update({where:{id:complaintId},data:{status:'FILED_BY_CITIZEN',official_reference:'SAMPLE-follow-up-ref'}});
+  const send=(body:any,key:string)=>request(app).post(`/api/complaints/${complaintId}/follow-ups`).set('Cookie',cookie).set('X-Requested-With','XMLHttpRequest').set('Idempotency-Key',key).send(body);
+  expect((await send({outcome:'NOT_OURS',notes:'Office declined',office:'Sample office',replyDate:'2026-10-20',reminderOptIn:false},'not-ours')).status).toBe(201);
+  expect((await send({outcome:'CLOSED',notes:'',reminderOptIn:false},'bad-close')).status).toBe(409);
+  const detail=await request(app).get(`/api/complaints/${complaintId}`).set('Cookie',cookie);expect(detail.body.data.complaint.case_next_step).toBe('notOurs');
+  const packUrl=`/api/complaints/${complaintId}/follow-up-pack`;
+  expect((await request(app).get(packUrl).set('Cookie',otherCookie)).status).toBe(404);
+  const pack=await request(app).get(packUrl).set('Cookie',cookie);expect(pack.status).toBe(200);expect(pack.body.data.text).toContain('SAMPLE-follow-up-ref');expect(pack.body.data.text).toContain('Sample office');
+  await prisma.complaint.update({where:{id:complaintId},data:{official_reference:null}});
+  const query={channelId,purpose:'follow_up'};
+  expect((await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie).query(query)).body.data.handoffPackage.canOpen).toBe(false);
+  await prisma.complaint.update({where:{id:complaintId},data:{official_reference:'SAMPLE-follow-up-ref'}});
+  await prisma.submissionChannel.update({where:{channel_id:channelId},data:{max_chars:40}});
+  try{const limited=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie).query(query);expect(limited.body.data.handoffPackage.canOpen).toBe(false);expect(limited.body.data.handoffPackage.maxChars,JSON.stringify(limited.body.data)).toBe(40);expect(limited.body.data.handoffPackage.shortText).toBeNull();expect(limited.body.data.handoffPackage.fullText).toContain('SAMPLE-follow-up-ref');}finally{await prisma.submissionChannel.update({where:{channel_id:channelId},data:{max_chars:null}});}
+  const body={channelId,purpose:'follow_up',includeSupport:'false',lang:'en',consent:true};
+  const opened=await request(app).post(`/api/complaints/${complaintId}/handoff-opened`).set('Cookie',cookie).set('X-Requested-With','XMLHttpRequest').set('Idempotency-Key','sample-follow-up-open').send(body);
+  expect(opened.status,JSON.stringify(opened.body)).toBe(200);expect(opened.body.data.complaint.status).toBe('FILED_BY_CITIZEN');expect(opened.body.data.handoffPackage.fullText).toContain('Sample office');
+  // An unrelated pending upload is omitted; it must not block following up on a filed case.
+  const pending=await prisma.evidence.create({data:{complaint_id:complaintId,file_path:'SAMPLE-pending',file_size:1,mime_type:'image/jpeg',server_sha256:'pending'}});
+  try{const valid=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie).query(query);expect(valid.body.data.handoffPackage.canOpen).toBe(true);expect(valid.body.data.handoffPackage.fullText).not.toContain('pending');}finally{await prisma.evidence.delete({where:{id:pending.id}});}
+
+  expect(await prisma.auditLog.count({where:{entity_id:complaintId,action:'follow_up_opened'}})).toBe(1);
+  expect(await prisma.auditLog.count({where:{entity_id:complaintId,action:'citizen_follow_up',metadata:{path:['outcome'],equals:'FOLLOW_UP_SENT'}}})).toBe(0);
+  await send({outcome:'FIXED',notes:'Looks fixed to me',reminderOptIn:false},'looks-fixed');
+  expect((await send({outcome:'CLOSED',notes:'Closing my own record',reminderOptIn:false},'close-own')).status).toBe(201);
+  expect((await prisma.complaint.findUniqueOrThrow({where:{id:complaintId}})).status).toBe('FILED_BY_CITIZEN');
+ });
 });

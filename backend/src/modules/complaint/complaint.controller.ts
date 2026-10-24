@@ -1,3 +1,4 @@
+import {caseSupport} from './case-guidance';
 import { channelEvidenceGates } from '../../scripts/validate-seed-data';
 import { finalizedEvidence, actionableChannel } from './assisted-handoff';
 import { Response, NextFunction } from 'express';
@@ -362,7 +363,7 @@ export async function getComplaint(req: AuthenticatedRequest, res: Response, nex
 
     return res.json({
       success: true,
-      data: { complaint: {...complaint,follow_ups:await prisma.auditLog.findMany({where:{entity:'complaint',entity_id:complaint.id,user_id:req.user!.userId,action:'citizen_follow_up'},orderBy:{created_at:'asc'}})} },
+      data: { complaint: {...complaint,...(await caseSupport(complaint))} },
     });
   } catch (err) {
     return next(err);
