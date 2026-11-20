@@ -19,6 +19,12 @@ describe('assisted handoff verified channels and honest delivery',()=>{
     expect(actionableChannel({...channel(),method:'email',endpoint_ref:'mailto:sample@example.invalid'})).toBe(true);
     expect(actionableChannel({...channel(),method:'email',endpoint_ref:'mailto:sample@example.invalid?body=autofill'})).toBe(false);
   });
+  it('accepts a WhatsApp number only when it matches the number shown on the checked official page',()=>{
+    const wa=(patch:any={})=>({...channel(),method:'whatsapp',endpoint_ref:'https://wa.me/919800000000',helpline_displayed:'+91 98000 00000',...patch});
+    expect(actionableChannel(wa())).toBe(true);
+    for(const patch of [{helpline_displayed:'+91 98000 00001'},{helpline_displayed:null},{endpoint_ref:'https://wa.me/919800000000?text=prefilled'},{endpoint_ref:'https://evil.invalid/919800000000'},{endpoint_ref:'https://wa.me/12'},{identity_status:'UNVERIFIED'},{active:false}])
+      expect(actionableChannel(wa(patch)),JSON.stringify(patch)).toBe(false);
+  });
   it('does not elevate legacy verification or URL identity into scope or ownership',()=>{
     expect(actionableChannel({...channel(),identity_status:'UNVERIFIED'})).toBe(false);
     const identityOnly={...channel(),intake_scope_status:'NOT_ESTABLISHED',ownership_status:'NOT_ESTABLISHED'};

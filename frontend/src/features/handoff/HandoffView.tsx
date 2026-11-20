@@ -23,8 +23,11 @@ catch {
 const canSharePhoto = (photo: File) => {
     try { return typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [photo] }); } catch { return false; }
 };
-const safeEndpoint = (pkg: any): string => {
+const safeEndpoint = (pkg: any, text = ''): string => {
     const endpoint = pkg?.channelUrl || pkg?.channelEndpoint || '';
+    // One-tap WhatsApp filing: open the official number with the complaint typed in; the citizen presses Send.
+    if (pkg?.method === 'whatsapp')
+        return /^https:\/\/wa\.me\/[0-9]{10,15}$/.test(endpoint) ? `${endpoint}?text=${encodeURIComponent(text)}` : '';
     if (pkg?.method === 'phone')
         return /^tel:\+?[0-9]{3,15}$/.test(endpoint) ? endpoint : '';
     if (pkg?.method === 'email')
@@ -103,7 +106,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
     const pkg = production && rawPackage?.demoData ? null : rawPackage;
     const channels: any[] = loadedContext.current === context ? (data?.channels || []).filter((item: any) => !production || !item.demoData) : [];
     const text = (!pkg?.formText && short && pkg?.shortText ? pkg.shortText : (pkg?.formText || pkg?.fullText)) || '';
-    const url = safeEndpoint(pkg);
+    const url = safeEndpoint(pkg, text);
     const exceedsLimit = Boolean(pkg?.channelId && pkg?.maxChars && pkg?.shortTextFitsLimit === false);
     const identityVerified = pkg?.identityStatus === 'VERIFIED';
     const canOpen = Boolean(url && !loading && identityVerified && pkg?.canOpen === true);
@@ -207,7 +210,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
             const reserved = tab;
             const started = context;
             void recordOpen().then(confirmedPackage => {
-                const confirmedUrl = safeEndpoint(confirmedPackage);
+                const confirmedUrl = safeEndpoint(confirmedPackage, text);
                 if (current.current === started && confirmedPackage?.canOpen === true && confirmedPackage.identityStatus === 'VERIFIED' && (!production || !confirmedPackage.demoData) && confirmedUrl) {
                     if (nativeMethod) setNativeUrl(confirmedUrl);
                     else if (sameTab) window.location.assign(confirmedUrl);

@@ -80,3 +80,21 @@ describe('guest navbar', () => {
     expect(onLogout).toHaveBeenCalled();
   });
 });
+
+describe('one-tap WhatsApp filing to a verified official number', () => {
+  it('opens the official number with the complaint text typed in', async () => {
+    vi.restoreAllMocks(); sessionStorage.clear(); i18n.changeLanguage('en');
+    const waPkg = { channelId: 'wa', channelName: 'SAMPLE water board', authorityName: 'SAMPLE water board', method: 'whatsapp', canOpen: true, channelVerified: true, identityStatus: 'VERIFIED', intakeScopeStatus: 'VERIFIED', ownershipStatus: 'NOT_ESTABLISHED', demoData: false, channelUrl: 'https://wa.me/919800000000', fullText: 'Water leak near 5th Cross', resolutionType: 'OFFICIAL_INTAKE_CHANNEL', instructions: [] };
+    vi.spyOn(api, 'getHandoff').mockResolvedValue({ success: true, data: { complaintStatus: 'READY_TO_FILE', handoffOpened: false, handoffPackage: waPkg, channels: [] } });
+    render(<MemoryRouter initialEntries={['/handoff/SAMPLE']}><Routes><Route path="/handoff/:id" element={<HandoffView isProduction />} /></Routes></MemoryRouter>);
+    expect(await screen.findByTestId('handoff-channel-link')).toHaveAttribute('href', `https://wa.me/919800000000?text=${encodeURIComponent('Water leak near 5th Cross')}`);
+  });
+
+  it('refuses anything that is not a bare wa.me number', async () => {
+    vi.restoreAllMocks(); sessionStorage.clear();
+    vi.spyOn(api, 'getHandoff').mockResolvedValue({ success: true, data: { complaintStatus: 'READY_TO_FILE', handoffOpened: false, handoffPackage: { channelId: 'wa', method: 'whatsapp', canOpen: true, identityStatus: 'VERIFIED', intakeScopeStatus: 'VERIFIED', demoData: false, channelUrl: 'https://evil.invalid/919800000000', fullText: 'x', resolutionType: 'OFFICIAL_INTAKE_CHANNEL', instructions: [] }, channels: [] } });
+    render(<MemoryRouter initialEntries={['/handoff/SAMPLE']}><Routes><Route path="/handoff/:id" element={<HandoffView isProduction />} /></Routes></MemoryRouter>);
+    await screen.findByRole('textbox', { name: 'Complaint text' });
+    expect(screen.queryByTestId('handoff-channel-link')).not.toBeInTheDocument();
+  });
+});

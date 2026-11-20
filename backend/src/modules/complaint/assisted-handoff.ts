@@ -16,7 +16,9 @@ export function actionableChannel(c:any):boolean {
   if(!channelEvidenceGates(c).identity)return false;
   try {
     const u=new URL(c.endpoint_ref);if(u.username||u.password)return false;
-    if(['official_intake','manual','web','portal','web_form','mobile_app','whatsapp'].includes(c.method))return u.protocol==='https:'&&!u.search&&!u.hash&&u.href===new URL(c.official_url_checked).href;
+    // WhatsApp is a chat number, not a web page: the wa.me number must equal the number shown on the checked official page.
+    if(c.method==='whatsapp')return /^https:\/\/wa\.me\/[0-9]{10,15}$/.test(c.endpoint_ref)&&String(c.helpline_displayed??'').replace(/\D/g,'')===c.endpoint_ref.slice(14);
+    if(['official_intake','manual','web','portal','web_form','mobile_app'].includes(c.method))return u.protocol==='https:'&&!u.search&&!u.hash&&u.href===new URL(c.official_url_checked).href;
     if(c.method==='phone')return /^tel:\+?[0-9]{3,15}$/.test(c.endpoint_ref)&&c.helpline_displayed?.replace(/[\s()-]/g,'')===c.endpoint_ref.slice(4);
     if(c.method==='email')return /^mailto:[^\s?&#]+@[^\s?&#]+$/.test(c.endpoint_ref);
   }catch{}return false;

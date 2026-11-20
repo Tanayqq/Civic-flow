@@ -1,4 +1,5 @@
 import fs from 'fs';
+import {actionableChannel} from '../modules/complaint/assisted-handoff';
 import path from 'path';
 import { z } from 'zod';
 import { prisma } from '../infrastructure/db';
@@ -13,7 +14,7 @@ const evidence={identity_status:status,intake_scope_status:status,ownership_stat
   helpline_displayed:text.nullable().optional(),date_checked:text.nullable().optional(),reviewer:text.nullable().optional(),notes:text.nullable().optional()};
 const catalogSchema=z.object({version:z.literal(1),
   authorities:z.array(z.object({authority_id:text,name:text,type:text,official_website:text,contact_ref:text,...provenance}).strict()),
-  channels:z.array(z.object({channel_id:text,authority_id:text,method:z.enum(['manual','official_intake']),endpoint_ref:text,supported_issue_types:z.array(text),
+  channels:z.array(z.object({channel_id:text,authority_id:text,method:z.enum(['manual','official_intake','whatsapp']),endpoint_ref:text,supported_issue_types:z.array(text),
     active:z.boolean(),permission_note:text,max_chars:z.number().int().positive().max(2147483647).nullable().optional(),
     instructions_en:text.nullable().optional(),instructions_kn:text.nullable().optional(),
     directory_region:text.max(100).nullable().optional(),exact_category_label:text.nullable().optional(),evidence_ref:text.nullable().optional(),link_checked_at:text.nullable().optional(),...evidence,...provenance}).strict()),
@@ -34,11 +35,11 @@ export function validateRailwayCatalog(input:unknown,productionApply=false,direc
     return authority.type===directoryType&&authority.verification_status==='UNVERIFIED'
       &&authority.source===authority.official_website&&linked.length>0
       &&!catalog.rules.some(r=>r.authority_id===authority.authority_id)
-      &&linked.every(c=>c.method==='official_intake'&&channelEvidenceGates(c,true).identity
+      &&linked.every(c=>['official_intake','whatsapp'].includes(c.method)&&channelEvidenceGates(c,true).identity
         &&checkRecordErrors('railway-intake',c,'channel_id',true).length===0
         &&c.intake_scope_status==='NOT_ESTABLISHED'&&c.ownership_status==='NOT_ESTABLISHED'
         &&c.exact_category_label==null&&c.coverage_statement==null&&c.ownership_statement==null
-        &&c.endpoint_ref===authority.official_website&&c.official_url_checked===authority.official_website
+        &&(c.method==='whatsapp'?actionableChannel(c):c.endpoint_ref===authority.official_website)&&c.official_url_checked===authority.official_website
         &&c.reviewer===authority.verified_by&&c.date_checked===authority.verification_date);
   };
   const groups=[['authority_id',catalog.authorities],['channel_id',catalog.channels],['station_code',catalog.stations],['rule_id',catalog.rules]] as const;

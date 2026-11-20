@@ -48,3 +48,12 @@ it('prepares separate official form fields without inventing owner, identity or 
  expect(buildAssistedPackage(c,{...channel,active:false},{}).filingFields).toEqual([]);
  expect(buildAssistedPackage(c,null,{}).filingFields).toEqual([]);
 });
+
+describe('WhatsApp one-tap channels anywhere in India',()=>{
+  const sample=()=>{const base=JSON.parse(JSON.stringify(catalog));const a=base.authorities[0];const date=a.verification_date,who=a.verified_by;
+    a.authority_id='auth-sample-wa';a.name='SAMPLE City Corporation';a.official_website='https://sample.gov.in/contact';a.source=a.official_website;
+    base.channels=[{...base.channels[0],channel_id:'chan-sample-wa',authority_id:'auth-sample-wa',method:'whatsapp',endpoint_ref:'https://wa.me/919800000000',helpline_displayed:'+91 98000 00000',official_url_checked:a.official_website,directory_region:'Sample City',reviewer:who,date_checked:date,evidence_ref:'sample-wa.png',exact_category_label:null,coverage_statement:null,ownership_statement:null}];
+    base.authorities=[a];return base;};
+  it('loads a verified WhatsApp number for any region',()=>expect(validateRailwayCatalog(sample(),true,'CIVIC_INTAKE_DIRECTORY').channels[0].directory_region).toBe('Sample City'));
+  it('rejects a number that differs from the one on the checked official page',()=>{const c=sample();c.channels[0].helpline_displayed='+91 98000 00001';expect(()=>validateRailwayCatalog(c,true,'CIVIC_INTAKE_DIRECTORY')).toThrow();});
+});
