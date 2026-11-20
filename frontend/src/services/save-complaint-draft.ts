@@ -15,7 +15,7 @@ export async function saveComplaintDraft(payload: Record<string, unknown>, evide
   let pending;
   try { pending = JSON.parse(sessionStorage.getItem('pending_draft') || 'null'); } catch { /* No recovery context. */ }
   const sameContent = pending?.userId === userId && pending?.photoHash === photoHash &&
-    ['categoryId', 'description', 'locationLat', 'locationLng', 'locationAddress','stationCode','stationName','stationConfirmed'].every(field =>
+    ['categoryId', 'description', 'locationLat', 'locationLng', 'locationAddress','landmark','stationCode','stationName','stationConfirmed'].every(field =>
       (pending.payload?.[field] ?? '') === (payload[field] ?? '')) &&
     JSON.stringify(pending.payload?.routingAnswers ?? []) === JSON.stringify(payload.routingAnswers ?? []) &&
     ['isLiveCaptured', 'locationSource', 'gpsLat', 'gpsLng', 'gpsAccuracy'].every(field =>

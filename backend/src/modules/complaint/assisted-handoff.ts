@@ -39,6 +39,7 @@ export function buildAssistedPackage(c:any,channel:any|null,route:any,lang:'en'|
     `${t('Location (confirmed by citizen)','ಸ್ಥಳ (ನಾಗರಿಕರು ದೃಢಪಡಿಸಿದ್ದು)')}: ${c.location_address||coords}`,
     `${t('Coordinates','ನಿರ್ದೇಶಾಂಕಗಳು')}: ${coords}`,
     `${t('Map','ನಕ್ಷೆ')}: https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coords)}`];
+  if(c.landmark)facts.push(`${t('Landmark (citizen-written)','ಗುರುತು ಸ್ಥಳ (ನಾಗರಿಕರು ಬರೆದದ್ದು)')}${c.landmark_added_later?t(' — added later',' — ನಂತರ ಸೇರಿಸಿದ್ದು'):''}: ${c.landmark}`);
   const photo=c.evidence?.[0];
   if(photo?.is_live_captured&&photo.captured_at)facts.push(`${t('In-app capture time','ಅಪ್ಲಿಕೇಶನ್‌ನಲ್ಲಿ ತೆಗೆದ ಸಮಯ')}: ${new Date(photo.captured_at).toISOString()}`);
   else facts.push(t('Imported photo; original capture time is not verified.','ಆಮದು ಮಾಡಿದ ಚಿತ್ರ; ಮೂಲ ಚಿತ್ರ ತೆಗೆದ ಸಮಯ ಪರಿಶೀಲಿಸಿಲ್ಲ.'));
@@ -104,7 +105,8 @@ async function context(id:string,userId:string,channelId?:string,lang:'en'|'kn'=
   const channel=channels.find(c=>c.channel_id===selectedId)||(!selectedId&&route.resolution_type!=='NEEDS_MANUAL_CHECK'?channels.find(c=>route.channels?.some((r:any)=>r.channel_id===c.channel_id)):null)||null;
   const citizenChoice=Boolean(channel&&(route.resolution_type==='NEEDS_MANUAL_CHECK'||!route.channels?.some((c:any)=>c.channel_id===channel.channel_id)));
   const photoFinalized=await finalizedEvidence(complaint.evidence);
-  const handoffPackage=buildAssistedPackage({...complaint,evidence_finalized:photoFinalized},channel,route,lang,citizenChoice);
+  const landmarkEvent=await prisma.auditLog.findFirst({where:{entity:'complaint',entity_id:complaint.id,user_id:userId,action:'landmark_changed'},orderBy:{created_at:'desc'}});
+  const handoffPackage=buildAssistedPackage({...complaint,landmark_added_later:Boolean((landmarkEvent?.metadata as any)?.addedLater),evidence_finalized:photoFinalized},channel,route,lang,citizenChoice);
   if(!complaint.category.active || !Number.isFinite(complaint.location_lat) || Math.abs(complaint.location_lat)>90 ||
       !Number.isFinite(complaint.location_lng) || Math.abs(complaint.location_lng)>180 || !photoFinalized) {
     handoffPackage.canOpen=false; handoffPackage.channelUrl=null; handoffPackage.channelEndpoint='';

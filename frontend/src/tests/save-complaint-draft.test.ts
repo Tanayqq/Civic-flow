@@ -27,6 +27,19 @@ describe('Draft persistence and actual evidence orchestration', () => {
   expect(api.getComplaint).toHaveBeenCalledWith('complaint-1');
   expect(vi.mocked(uploadComplaintEvidence).mock.calls[1][2]?.checkpoint).toEqual({marker:'pending'});
  });
+ it.each([['Gate 2'], ['']])('resumes the original draft and checkpoint after the saved landmark changes to %j', async (saved) => {
+  vi.mocked(uploadComplaintEvidence).mockImplementationOnce(async (_id,_e,options) => {
+   options?.onCheckpoint?.({ marker: 'pending' } as never); throw new Error('network');
+  });
+  await expect(saveComplaintDraft({...payload,landmark:'Gate 1'},evidence)).rejects.toMatchObject({code:'PHOTO_SAVE_INCOMPLETE'});
+  // Resume (ComplaintDetailView) puts the saved landmark into both the review and the recovery snapshot.
+  const pending = JSON.parse(sessionStorage.getItem('pending_draft')!);
+  sessionStorage.setItem('pending_draft', JSON.stringify({ ...pending, payload: { ...pending.payload, landmark: saved } }));
+  await saveComplaintDraft({...payload,landmark:saved},evidence);
+  expect(api.createComplaint).toHaveBeenCalledTimes(1);
+  expect(api.getComplaint).toHaveBeenCalledWith('complaint-1');
+  expect(vi.mocked(uploadComplaintEvidence).mock.calls[1][2]?.checkpoint).toEqual({marker:'pending'});
+ });
  it('does not create a complaint when the photo is missing', async () => {
   await expect(saveComplaintDraft(payload,{...evidence,image:''})).rejects.toThrow();
   expect(api.createComplaint).not.toHaveBeenCalled();

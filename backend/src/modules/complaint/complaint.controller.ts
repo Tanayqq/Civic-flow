@@ -1,3 +1,5 @@
+import {landmarkSchema} from './landmark';
+import {nearbyCases} from './nearby';
 import {caseSupport} from './case-guidance';
 import { channelEvidenceGates } from '../../scripts/validate-seed-data';
 import { finalizedEvidence, actionableChannel } from './assisted-handoff';
@@ -158,40 +160,7 @@ export async function draftComplaintController(req: AuthenticatedRequest, res: R
   }
 }
 
-export async function getDuplicates(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-  try {
-    const lat = parseFloat(req.query.lat as string);
-    const lng = parseFloat(req.query.lng as string);
-    const issueType = req.query.issueType as string;
-
-    if (isNaN(lat) || isNaN(lng)) {
-      return res.status(400).json({
-        success: false,
-        error: { code: 'INVALID_QUERY', message: 'lat and lng parameters are required' },
-      });
-    }
-
-    const nearby = await prisma.complaint.findMany({
-      where: {
-        status: { in: ['DRAFT', 'READY_TO_FILE', 'FILED_BY_CITIZEN', 'SUBMITTED'] },
-        ...(issueType ? { category: { code: issueType } } : {}),
-      },
-      take: 5,
-      include: { category: true },
-      orderBy: { created_at: 'desc' },
-    });
-
-    return res.json({
-      success: true,
-      data: {
-        duplicates: nearby,
-        count: nearby.length,
-      },
-    });
-  } catch (err) {
-    return next(err);
-  }
-}
+export const getDuplicates=nearbyCases;
 
 const createComplaintSchema = z.object({
   categoryId: z.string(),
@@ -199,6 +168,7 @@ const createComplaintSchema = z.object({
   locationLat: z.number().finite().min(-90).max(90),
   locationLng: z.number().finite().min(-180).max(180),
   locationAddress: z.string().optional(),
+  landmark:landmarkSchema,
   routingAnswers: answerSchema.default([]),
   stationCode:stationCodeSchema.optional(),
   stationName:z.string().trim().min(1).max(200).optional(),
@@ -255,6 +225,7 @@ export async function createComplaint(req: AuthenticatedRequest, res: Response, 
         if (existing.category_id !== validated.categoryId || existing.description !== validated.description ||
             existing.location_lat !== validated.locationLat || existing.location_lng !== validated.locationLng ||
             (existing.location_address ?? '') !== (validated.locationAddress ?? '') ||
+            (existing.landmark??null)!==validated.landmark ||
             !isDeepStrictEqual(existing.routing_answers, clarification.snapshots) ||
             (existing.station_code ?? '') !== (station?.station_code ?? '') ||
             (station && (existing.station_confirmation as any)?.name!==station.name)) {
@@ -280,6 +251,7 @@ export async function createComplaint(req: AuthenticatedRequest, res: Response, 
         location_lat: validated.locationLat,
         location_lng: validated.locationLng,
         location_address: validated.locationAddress,
+        landmark:validated.landmark,
         routing_answers: clarification.snapshots,
         station_code:station?.station_code,
         station_confirmation:station ? {station_code:station.station_code,name:station.name,

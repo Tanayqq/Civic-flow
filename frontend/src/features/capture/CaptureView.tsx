@@ -417,7 +417,10 @@ export const CaptureView: React.FC = () => {
       gpsAccuracy: locationSource === 'live_gps' ? gpsAccuracy : null,
       timestamp: new Date().toISOString(),
     };
+    const previousImage = (() => { try { return JSON.parse(sessionStorage.getItem('current_evidence') || 'null')?.image; } catch { return null; } })();
     sessionStorage.setItem('current_evidence', JSON.stringify(evidencePayload));
+    // A landmark describes this photo's place: keep it when the same photo returns via Back, clear it for a new photo.
+    if (previousImage !== evidencePayload.image) sessionStorage.removeItem('current_landmark');
     sessionStorage.removeItem('current_routing_answers');
     sessionStorage.removeItem('current_station_selection');
     navigate('/review');

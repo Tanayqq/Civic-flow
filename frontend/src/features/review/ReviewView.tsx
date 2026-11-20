@@ -1,3 +1,4 @@
+import {NearbyCases} from './NearbyCases';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -149,6 +150,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
     sessionStorage.removeItem('current_draft_address');
     return address;
   });
+  const [landmark,setLandmark]=useState(()=>sessionStorage.getItem('current_landmark')||'');
+  useEffect(()=>{sessionStorage.setItem('current_landmark',landmark);},[landmark]);
   const [hasCitizenEdited, setHasCitizenEdited] = useState<boolean>(false);
   const hasCitizenEditedRef = useRef<boolean>(Boolean(addressText));
   const editVersionRef = useRef<number>(0);
@@ -330,7 +333,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
         : `${locationLat.toFixed(5)}, ${locationLng.toFixed(5)}`;
 
       const complaint = await saveComplaintDraft({
-        categoryId, description, locationLat, locationLng, locationAddress, routingAnswers,
+        categoryId, description, landmark:landmark.trim()||null, locationLat, locationLng, locationAddress, routingAnswers,
         ...(stationChoice?{stationCode:stationChoice.stationCode,stationName:stationChoice.stationName,stationConfirmed:true}:{}),
         localBodyId: authorityInfo?.local_body?.id || undefined,
         wardId: authorityInfo?.ward?.id || undefined,
@@ -374,7 +377,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
     setSavedDraftId(null);
     setSaveError(null);
     setPartialPhotoSave(false);
-  }, [categoryCode, description, locationLat, locationLng, addressText, JSON.stringify(routingAnswers),JSON.stringify(stationChoice)]);
+  }, [categoryCode, description, landmark, locationLat, locationLng, addressText, JSON.stringify(routingAnswers),JSON.stringify(stationChoice)]);
 
   const isFallbackOrNull = !analysisResult?.category || analysisResult?.source === 'fallback';
   const hasCategory = Boolean(categoryCode && categoryCode !== 'other');
@@ -488,6 +491,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
             />
           </Card>
 
+          <Card><label htmlFor="complaint-landmark">{t('landmark.label')}</label><input id="complaint-landmark" value={landmark} maxLength={200} disabled={loading} onChange={e=>setLandmark(e.target.value)} className="w-full border p-2"/><p>{t('landmark.hint')}</p><p>{t('landmark.fact')}</p></Card>
+          {isLocationConfirmed&&<NearbyCases lat={locationLat} lng={locationLng} accuracy={storedEvidence?.gpsAccuracy} excludeId={savedDraftId||undefined}/>}
           {/* Generated Draft Section - ONLY displayed when category exists */}
           {hasCategory && draftResult && (
             <Card data-testid="draft-card" className="border-l-4 border-l-[#0078D4]">

@@ -82,6 +82,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onRegisterSuccess })
           </div>
         )}
 
+        <Link to="/trust?from=signup" className="underline">{t('trust.title')}</Link>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-[#242424] mb-1">

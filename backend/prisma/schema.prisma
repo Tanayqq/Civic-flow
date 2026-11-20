@@ -296,6 +296,7 @@ model Complaint {
   location_lat       Float
   location_lng       Float
   location_address   String?
+  landmark           String?         @db.VarChar(200)
   local_body_id      String?
   ward_id            String?
   ward_source        String          @default("citizen_selected")
@@ -387,4 +388,12 @@ model AuditLog {
   metadata   Json?
   created_at DateTime @default(now())
   user       User?    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+// Anonymous totals only; no account, report, IP or device identifiers.
+model ProductMetric {
+  day String
+  event String
+  count Int @default(0)
+  @@id([day,event])
 }

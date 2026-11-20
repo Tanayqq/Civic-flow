@@ -437,6 +437,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
         expect(createSpy).toHaveBeenCalledWith({
           categoryId: 'cat-pothole',
           description: 'A sample road defect',
+          landmark: null,
           locationLat: 13.3400,
           locationLng: 77.1000,
           locationAddress: '13.34000, 77.10000',

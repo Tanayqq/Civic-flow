@@ -11,3 +11,5 @@ describe('saved case rules and factual packs',()=>{
 });
 
 it('measures citizen reports without substituting creation time for an unknown filing date',()=>{const rows=[{id:'a',status_history:[{status:'FILED_BY_CITIZEN',timestamp:'2026-10-20T00:00:00Z'}]},{id:'b',status_history:[]}];const events=[{entity_id:'a',metadata:{outcome:'FIXED'},created_at:'2026-10-22T00:00:00Z'},{entity_id:'b',metadata:{outcome:'FIXED'},created_at:'2026-10-23T00:00:00Z'},{entity_id:'a',metadata:{outcome:'FOLLOW_UP_SENT'}}];expect(citizenCaseMetrics(rows,events)).toMatchObject({filedCases:2,casesWithCitizenOutcome:2,casesEverReportedFixed:2,followUpsReportedSent:1,medianDaysToFirstCitizenReportedFix:2,datedCasesInMedian:1});});
+
+it('includes a citizen landmark in both packages without inventing or rewriting the original',()=>{const support={follow_ups:[],community_support:{counts:{}},landmark_added_later:true} as any;const text=followUpText({...c,landmark:'Opposite bakery'},support,'en',false);expect(text).toContain('Original complaint: Original observation');expect(text).toContain('Landmark (citizen-written) — added later: Opposite bakery');});

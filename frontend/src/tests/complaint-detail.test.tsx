@@ -13,7 +13,7 @@ describe('Complaint detail evidence and truthful filing controls', () => {
   beforeEach(() => { vi.restoreAllMocks(); sessionStorage.clear(); vi.stubGlobal('crypto', { subtle: { digest: vi.fn().mockResolvedValue(new Uint8Array([1, 2]).buffer) } }); });
   it.each(['DRAFT', 'READY_TO_FILE'])('does not invite reference entry or invent repair promises for %s', status => {
     show({ status });
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox',{name:'Official Grievance Reference'})).not.toBeInTheDocument();
     expect(screen.queryByText(/7 business days|Sahaaya|BBMP\/GBA/i)).not.toBeInTheDocument();
   });
   it('allows reference entry after citizen filing', () => {
@@ -86,5 +86,14 @@ describe('Complaint detail evidence and truthful filing controls', () => {
     expect(JSON.parse(sessionStorage.getItem('current_evidence')!)).toMatchObject(metadata);
     expect(JSON.parse(sessionStorage.getItem('current_analysis')!)).toEqual({classification:{category:'cat-manhole',source:'fallback'}});
     expect(sessionStorage.getItem('current_draft_address')).toBe('Citizen landmark');
+  });
+  it.each([['Gate 2', 'Gate 2'], [null, '']])('restores the saved landmark %s on resume, not the older pending one', async (saved, expected) => {
+    sessionStorage.setItem('pending_draft', JSON.stringify({ complaintId: 'draft-1', userId: 'citizen-1', photoHash: '0102', payload: { description: 'd', landmark: 'Gate 1' } }));
+    sessionStorage.setItem('current_evidence', JSON.stringify({ image: 'data:image/jpeg;base64,AAAA' }));
+    vi.spyOn(api, 'getMe').mockResolvedValue({ data: { user: { id: 'citizen-1' } } });
+    show({ landmark: saved });
+    fireEvent.click(await screen.findByRole('link', { name: /Return to review|detail.resumeDraft/ }));
+    await waitFor(() => expect(sessionStorage.getItem('current_landmark')).toBe(expected));
+    expect(JSON.parse(sessionStorage.getItem('pending_draft')!)).toMatchObject({ complaintId: 'draft-1', photoHash: '0102', payload: { description: 'd', landmark: expected } });
   });
 });

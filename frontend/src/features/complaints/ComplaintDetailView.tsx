@@ -10,7 +10,7 @@ import { Badge } from '../../components/ui/Badge';
 import { api, API_BASE, apiRequest } from '../../services/api';
 
 const shareablePhoto=(file:File)=>{try{return typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]});}catch{return false;}};
-const SavedPhoto: React.FC<{ evidenceId: string }> = ({ evidenceId }) => {
+export const SavedPhoto: React.FC<{ evidenceId: string }> = ({ evidenceId }) => {
   const { t } = useTranslation();
   const [status, setStatus] = useState('loading');
   const [image, setImage] = useState('');
@@ -67,6 +67,8 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
   const { t, i18n } = useTranslation();
 
   const [complaint, setComplaint] = useState<any>(initialComplaint || null);
+  const [landmark,setLandmark]=useState(initialComplaint?.landmark||''),[landmarkError,setLandmarkError]=useState(false),[savingLandmark,setSavingLandmark]=useState(false);
+  const landmarkKey=React.useRef('');
   const [reference, setReference] = useState(initialComplaint?.official_reference || '');
   const [savingRef, setSavingRef] = useState(false);
   const [referenceError, setReferenceError] = useState(false);
@@ -104,6 +106,11 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
       const category = complaint.category?.code || pending.payload?.categoryId;
       sessionStorage.setItem('current_analysis', JSON.stringify({classification:{category, source:'fallback'}}));
       sessionStorage.setItem('current_draft_address', pending.payload?.locationAddress || '');
+      // The saved complaint holds the latest landmark (including a deliberate clear); the pending payload may be older.
+      const landmark = ('landmark' in complaint ? complaint.landmark : pending.payload?.landmark) || '';
+      sessionStorage.setItem('current_landmark', landmark);
+      // Keep the recovery snapshot in step, so the next save resumes this complaint instead of creating a duplicate.
+      sessionStorage.setItem('pending_draft', JSON.stringify({ ...pending, payload: { ...pending.payload, landmark } }));
       sessionStorage.setItem('current_routing_answers', JSON.stringify({
         context:JSON.stringify([category,pending.payload?.locationLat,pending.payload?.locationLng,photo.timestamp || '']),
         answers:pending.payload?.routingAnswers || [],
@@ -120,7 +127,7 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
         .then((res) => {
           if (res.data?.complaint) {
             setComplaint(res.data.complaint);
-            setReference(res.data.complaint.official_reference || '');
+            setReference(res.data.complaint.official_reference || '');setLandmark(res.data.complaint.landmark||'');
           }
         })
         .catch(() => {
@@ -198,6 +205,7 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
         {canResume && <Link to="/review" onClick={resumeDraft} className="inline-flex text-sm text-[#0078D4] underline">{t('detail.resumeDraft')}</Link>}
       </Card>
 
+      <Card><label htmlFor="saved-landmark">{t('landmark.label')}</label><input id="saved-landmark" value={landmark} maxLength={200} disabled={savingLandmark} onChange={e=>{setLandmark(e.target.value);landmarkKey.current='';}} className="w-full border p-2"/><p>{t('landmark.hint')}</p><p>{t(filedByCitizen?'landmark.laterHelp':'landmark.fact')}</p>{complaint.landmark_added_later&&<p>{t('landmark.addedLater')}</p>}<Button disabled={savingLandmark} onClick={async()=>{setSavingLandmark(true);setLandmarkError(false);try{landmarkKey.current ||= crypto.randomUUID();await apiRequest(`/complaints/${complaint.id}/landmark`,{method:'POST',headers:{'Idempotency-Key':landmarkKey.current},body:JSON.stringify({landmark:landmark.trim()||null})});const response=await api.getComplaint(complaint.id);setComplaint(response.data.complaint);landmarkKey.current='';}catch{setLandmarkError(true);}finally{setSavingLandmark(false);}}}>{t('landmark.save')}</Button>{landmarkError&&<p role="alert">{t('landmark.error')}</p>}</Card>
       {/* Official Grievance Reference Input */}
       {['DRAFT', 'READY_TO_FILE'].includes(complaint.status) && complaint.evidence?.length > 0 &&
         <Link to={`/handoff/${complaint.id}`} className="inline-flex text-sm text-[#0078D4] underline">{t('handoff.resumeAssisted')}</Link>}

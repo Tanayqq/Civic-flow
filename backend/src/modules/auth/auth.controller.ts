@@ -1,10 +1,12 @@
+import { storageProvider } from '../../infrastructure/providers/storage.provider';
+import { storageFailureCode } from '../../infrastructure/providers/storage-diagnostics';
 import { Request, Response, NextFunction } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
+import { randomUUID } from 'crypto';
 import { prisma } from '../../infrastructure/db';
 import { env } from '../../config/env';
-import { randomUUID } from 'crypto';
 import { AuthenticatedRequest } from '../../middleware/auth.middleware';
 
 import { validateAndNormalizeIndianPhone } from './phone-validator';
@@ -116,13 +118,13 @@ export async function register(req: Request, res: Response, next: NextFunction) 
       });
     }
 
-    const normalizedPhone = validateAndNormalizeIndianPhone(validated.phone).normalized ?? null;
-
     const guestId = guestUserId(req);
     // The register path is CSRF-exempt, so taking over a guest's reports must prove same-site intent.
     if (guestId && !hasCsrfHeader(req)) {
       return res.status(403).json({ success: false, error: { code: 'CSRF_PROTECTION_REQUIRED', message: 'Upgrading a guest session requires a CSRF protection header.' } });
     }
+
+    const normalizedPhone = validateAndNormalizeIndianPhone(validated.phone).normalized ?? null;
 
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(validated.password, salt);
@@ -284,17 +286,52 @@ export async function deleteMyData(req: AuthenticatedRequest, res: Response, nex
   try {
     const userId = req.user!.userId;
 
-    // Delete user (cascades to complaints, evidence, notifications, audit logs)
-    await prisma.user.delete({
-      where: { id: userId },
-    });
+    const photoPaths = async (db: Pick<typeof prisma, 'evidence'>) =>
+      (await db.evidence.findMany({ where: { complaint: { user_id: userId } }, select: { file_path: true } })).map(p => p.file_path);
+    const removePhotos = async (paths: string[]) => {
+      for (const file_path of paths) {
+        try { await storageProvider.deleteFile(file_path); }
+        catch (error) {
+          console.error('[ACCOUNT_PHOTO_DELETE_FAILED]', storageFailureCode(error));
+          throw Object.assign(new Error('Photo cleanup did not finish; retry account deletion.'), {statusCode:503, code:'ACCOUNT_PHOTO_DELETE_FAILED'});
+        }
+      }
+    };
 
-    res.clearCookie('token');
+    // Slow storage deletes run outside any transaction, so a timeout can never roll back
+    // database work after photos are gone. Deletes are idempotent: a failure leaves the
+    // account in place and a retry finishes the job.
+    const removed = await photoPaths(prisma);
+    await removePhotos(removed);
+    await prisma.$transaction(async tx => {
+      // Coordinate with in-flight photo uploads before the final check.
+      const owner = await tx.$queryRaw<{id:string}[]>`SELECT id FROM "User" WHERE id=${userId} FOR UPDATE`;
+      if (!owner.length) return;
+      // Only photos uploaded during the first pass are left (normally none), so the lock is brief.
+      const done = new Set(removed);
+      await removePhotos((await photoPaths(tx)).filter(p => !done.has(p)));
+      await tx.user.delete({ where: { id: userId } });
+    }, { timeout: 120_000 });
+
+    const { maxAge, ...clearOptions } = getAuthCookieOptions();
+    res.clearCookie('token', clearOptions);
     return res.json({
       success: true,
-      data: { message: 'Account and associated personal data deleted successfully per DPDP compliance.' },
+      data: { message: 'Account, associated database records and current stored photos deleted.' },
     });
   } catch (err) {
+    if (err instanceof Error && 'code' in err && err.code === 'ACCOUNT_PHOTO_DELETE_FAILED') {
+      return res.status(503).json({success:false,error:{code:'ACCOUNT_PHOTO_DELETE_FAILED',message:'Photo cleanup did not finish; retry account deletion.'}});
+    }
     return next(err);
   }
 }
+
+export async function exportMyData(req:AuthenticatedRequest,res:Response,next:NextFunction){try{
+ const userId=req.user!.userId;
+ const user=await prisma.user.findUnique({where:{id:userId},select:{id:true,email:true,name:true,phone:true,role:true,consent_given_at:true,consent_version:true,created_at:true,updated_at:true}});if(!user)return res.status(404).json({success:false});
+ const complaints=await prisma.complaint.findMany({where:{user_id:userId},include:{evidence:{select:{id:true,mime_type:true,file_size:true,server_sha256:true,server_received_at:true,is_live_captured:true,captured_at:true,gps_lat:true,gps_lng:true,gps_accuracy:true,location_source:true}},status_history:true}});
+ const audit=await prisma.auditLog.findMany({where:{user_id:userId},select:{id:true,action:true,entity:true,entity_id:true,metadata:true,created_at:true}});
+ const notifications=await prisma.notification.findMany({where:{user_id:userId}});
+ res.set('Cache-Control','private, no-store');return res.json({success:true,data:{exportedAt:new Date().toISOString(),user,complaints,audit,notifications,photoNote:'Photo metadata is included. Download photo bytes separately from your private case pages before deleting your account.'}});
+}catch(e){next(e);}}

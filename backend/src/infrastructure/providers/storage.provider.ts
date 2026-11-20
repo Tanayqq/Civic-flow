@@ -197,9 +197,12 @@ export class LocalStorageProvider implements StorageProvider {
     const resolvedPath = path.isAbsolute(filePathOrKey)
       ? filePathOrKey
       : path.join(this.baseDir, filePathOrKey);
-    if (fs.existsSync(resolvedPath)) {
-      await fs.promises.unlink(resolvedPath);
+    const relative = path.relative(this.baseDir, resolvedPath);
+    if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+      throw new Error('Photo path is outside the storage directory');
     }
+    try { await fs.promises.unlink(resolvedPath); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   }
 }
 
@@ -343,7 +346,7 @@ export class S3StorageProvider implements StorageProvider {
       Key: fileKey,
       Body: buffer,
     });
-    await this.s3Client.send(command);
+    await this.s3Client.send(command, { abortSignal: AbortSignal.timeout(15_000) });
   }
 
   async deleteFile(fileKey: string): Promise<void> {
@@ -352,7 +355,7 @@ export class S3StorageProvider implements StorageProvider {
       Key: fileKey,
     });
 
-    await this.s3Client.send(command);
+    await this.s3Client.send(command, { abortSignal: AbortSignal.timeout(15_000) });
   }
 }
 

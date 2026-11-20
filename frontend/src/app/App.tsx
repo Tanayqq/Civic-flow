@@ -1,6 +1,7 @@
+import {TrustView} from '../features/privacy/TrustView';
 import {SharedIssue} from '../features/complaints/CommunityShare';
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Navbar } from '../components/ui/Navbar';
 import { ServerWarmupNotice } from '../components/ui/ServerWarmupNotice';
@@ -12,8 +13,8 @@ import { ComplaintDetailView } from '../features/complaints/ComplaintDetailView'
 import { ReportsListView } from '../features/reports/ReportsListView';
 import { LoginView } from '../features/auth/LoginView';
 import { RegisterView } from '../features/auth/RegisterView';
-import { api } from '../services/api';
 import { GuestStart } from '../features/auth/GuestStart';
+import { api } from '../services/api';
 
 export const App: React.FC = () => {
   const { t } = useTranslation();
@@ -74,6 +75,7 @@ export const App: React.FC = () => {
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
           <Routes>
             <Route path="/" element={<HomeView />} />
+            <Route path="/trust" element={<TrustView signedIn={!!user} onDeleted={()=>setUser(null)}/>} />
             {/* Capture blocked until /health succeeds (Requirement 7) */}
             <Route
               path="/capture"
@@ -137,7 +139,7 @@ export const App: React.FC = () => {
 
         <footer className="bg-white border-t border-[#E0E0E0] py-4 text-center text-xs text-[#616161]">
           <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-            <div>{t('app.footerPilot')}</div>
+            <div>{t('app.footerPilot')}</div><Link to="/trust" className="underline">{t('trust.title')}</Link>
             <div className="text-[11px] text-[#8A8886]">
               {t('app.footerTagline')}
             </div>

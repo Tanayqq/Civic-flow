@@ -112,7 +112,15 @@ export async function uploadEvidenceChunk(req: AuthenticatedRequest, res: Respon
     if (evidence.client_sha256 && hash !== evidence.client_sha256) {
       return res.status(400).json({ success: false, error: { code: 'EVIDENCE_HASH_MISMATCH', message: 'Photo changed; select it again' } });
     }
-    try { await storageProvider.writeBuffer(evidence.file_path, buffer); }
+    try {
+      const written = await prisma.$transaction(async tx => {
+        const owner = await tx.$queryRaw<{id:string}[]>`SELECT id FROM "User" WHERE id=${req.user!.userId} FOR SHARE`;
+        if (!owner.length || !await tx.evidence.findUnique({where:{id:evidence.id},select:{id:true}})) return false;
+        await storageProvider.writeBuffer(evidence.file_path, buffer);
+        return true;
+      }, { timeout: 30_000 });
+      if (!written) return res.status(404).json({success:false,error:{code:'NOT_FOUND',message:'Evidence not found'}});
+    }
     catch (error) {
       console.error('[EVIDENCE_STORAGE_WRITE_FAILED]', storageFailureCode(error));
       return res.status(503).json({ success: false, error: { code: 'EVIDENCE_STORAGE_UNAVAILABLE', message: 'Photo storage is unavailable; retry later' } });

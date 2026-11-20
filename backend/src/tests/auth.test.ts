@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { storageProvider } from '../infrastructure/providers/storage.provider';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import { app } from '../app';
@@ -544,19 +545,49 @@ describe('Auth, Registration Validation & DPDP Consent API', () => {
   // =========================================================================
   // Erasure & Deletion
   // =========================================================================
-  it('supports deletion-ready account erasure via DELETE /api/me/data (Requirement 7)', async () => {
-    const res = await request(app)
-      .delete('/api/me/data')
-      .set('Cookie', authCookie)
-      .set('X-Requested-With', 'XMLHttpRequest');
+  it('keeps the account and evidence references on storage failure, then removes the photos on retry', async () => {
+    const user = await prisma.user.findUniqueOrThrow({where:{email:testEmail}});
+    const category = await prisma.issueCategory.findFirstOrThrow();
+    const complaint = await prisma.complaint.create({data:{civicflow_id:`ERASE-${user.id}`,user_id:user.id,category_id:category.category_id,description:'Deletion test',location_lat:12,location_lng:77,status:'DRAFT'}});
+    const key = `evidence/${complaint.id}-deletion-test.jpeg`;
+    const evidence = {complaint_id:complaint.id,file_size:3,mime_type:'image/jpeg',server_sha256:'a'.repeat(64),server_received_at:new Date()};
+    await prisma.evidence.createMany({data:[{...evidence,file_path:key},{...evidence,file_path:`${key}.missing`}]});
+    await storageProvider.writeBuffer(key,Buffer.from([255,216,255]));
+    const remove = () => request(app).delete('/api/me/data').set('Cookie',authCookie).set('X-Requested-With','XMLHttpRequest');
+    try {
+      const unavailable = vi.spyOn(storageProvider,'deleteFile').mockRejectedValueOnce(new Error('storage unavailable'));
+      try { const partial=await remove();expect(partial.status).toBe(503);expect(partial.body.error.code).toBe('ACCOUNT_PHOTO_DELETE_FAILED'); }
+      finally { unavailable.mockRestore(); }
+      expect(await prisma.user.findUnique({where:{id:user.id}})).not.toBeNull();
+      expect(await prisma.evidence.count({where:{complaint_id:complaint.id}})).toBe(2);
+      expect(await storageProvider.getFileBuffer(key)).not.toBeNull();
+      const deleted = await remove();
+      expect(deleted.status).toBe(200);
+      expect(deleted.headers['set-cookie']?.[0]).toMatch(/^token=;/);
+      expect(await prisma.user.findUnique({where:{id:user.id}})).toBeNull();
+      expect(await prisma.evidence.count({where:{complaint_id:complaint.id}})).toBe(0);
+      await expect(storageProvider.getFileBuffer(key)).rejects.toMatchObject({code:'ENOENT'});
+      expect((await remove()).status).toBe(200);
+    } finally { await storageProvider.deleteFile(key); }
+  });
 
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-
-    // Verify record is gone from DB
-    const deleted = await prisma.user.findUnique({
-      where: { email: testEmail },
-    });
-    expect(deleted).toBeNull();
+  it('deletes existing photos before opening the database transaction, so a timeout cannot roll back after files are gone', async () => {
+    const email = `test-user-erase-order-${Date.now()}@example.com`;
+    const reg = await request(app).post('/api/auth/register').send({ email, password: validSecurePassword, name: 'Order Citizen', consentGiven: true });
+    const cookie = reg.headers['set-cookie'].find((c: string) => c.startsWith('token=')).split(';')[0];
+    const category = await prisma.issueCategory.findFirstOrThrow();
+    const complaint = await prisma.complaint.create({data:{civicflow_id:`ERASE-ORDER-${reg.body.data.user.id}`,user_id:reg.body.data.user.id,category_id:category.category_id,description:'Order test',location_lat:12,location_lng:77,status:'DRAFT'}});
+    await prisma.evidence.create({data:{complaint_id:complaint.id,file_path:`evidence/${complaint.id}-order.jpeg`,file_size:3,mime_type:'image/jpeg',server_sha256:'b'.repeat(64),server_received_at:new Date()}});
+    let inTransaction = false;
+    const original = prisma.$transaction.bind(prisma) as any;
+    const tx = vi.spyOn(prisma, '$transaction').mockImplementation((async (...args: any[]) => { inTransaction = true; try { return await original(...args); } finally { inTransaction = false; } }) as any);
+    const calls: boolean[] = [];
+    const del = vi.spyOn(storageProvider, 'deleteFile').mockImplementation(async () => { calls.push(inTransaction); });
+    try {
+      const res = await request(app).delete('/api/me/data').set('Cookie', cookie).set('X-Requested-With', 'XMLHttpRequest');
+      expect(res.status).toBe(200);
+      expect(calls).toEqual([false]);
+      expect(await prisma.user.findUnique({ where: { email } })).toBeNull();
+    } finally { tx.mockRestore(); del.mockRestore(); }
   });
 });

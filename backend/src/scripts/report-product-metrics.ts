@@ -1,0 +1,5 @@
+import {prisma} from '../infrastructure/db';
+import {env} from '../config/env';
+export function validateLocalMetricUrls(databaseUrl:string,directUrl?:string){for(const [name,value] of [['DATABASE_URL',databaseUrl],['DIRECT_URL',directUrl]]){if(name==='DIRECT_URL'&&!value)continue;const u=new URL(value!);console.log(name,u.hostname,u.pathname);if(!['localhost','127.0.0.1'].includes(u.hostname))throw new Error('Localhost metrics only');}}
+if(require.main===module)(async()=>{validateLocalMetricUrls(env.DATABASE_URL,env.DIRECT_URL);
+ const total=await prisma.complaint.count();const withLandmark=await prisma.complaint.count({where:{landmark:{not:null}}});const interactions=await prisma.productMetric.groupBy({by:['event'],_sum:{count:true}});console.log(JSON.stringify({totalCases:total,casesWithLandmark:withLandmark,landmarkShare:total?withLandmark/total:null,interactions:interactions.map(i=>({event:i.event,count:i._sum.count})),note:'Interaction counts, not unique people. No case or account identifiers.'},null,2));})().catch(()=>{console.error('Metrics unavailable or database not localhost');process.exitCode=1;}).finally(()=>prisma.$disconnect());

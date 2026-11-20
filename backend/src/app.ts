@@ -1,3 +1,4 @@
+import {privacyRouter} from './modules/privacy/privacy.routes';
 import {communityRouter} from './modules/complaint/community-share';
 import express from 'express';
 import helmet from 'helmet';
@@ -8,7 +9,7 @@ import { errorHandler } from './middleware/error.middleware';
 import { generalRateLimiter } from './middleware/rate-limit.middleware';
 import { csrfProtection } from './middleware/csrf.middleware';
 import { authRouter } from './modules/auth/auth.routes';
-import { getMe, deleteMyData } from './modules/auth/auth.controller';
+import { getMe, deleteMyData,exportMyData } from './modules/auth/auth.controller';
 import { authMiddleware } from './middleware/auth.middleware';
 import { issueRouter } from './modules/issue/issue.routes';
 import { authorityRouter } from './modules/authority/authority.routes';
@@ -76,9 +77,11 @@ app.use(csrfProtection);
 
 // User self & data erasure routes (Doc 12 & DPDP Act 2023)
 app.get('/api/me', authMiddleware as any, getMe as any);
+app.get('/api/me/export',authMiddleware as any,exportMyData as any);
 app.delete('/api/me/data', authMiddleware as any, deleteMyData as any);
 
 // Modular Routes
+app.use('/api',privacyRouter);
 app.use('/api/auth', authRouter);
 app.use('/api', issueRouter);
 app.use('/api/authorities', authorityRouter);

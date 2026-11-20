@@ -30,6 +30,8 @@ describe('Environment Variable Startup Validation (Doc 23 & Requirement 1)', () 
     COOKIE_SECURE: 'true',
   };
 
+  it('validates optional CONTACT_EMAIL without inventing a default address',()=>{expect(envSchema.parse(baseValidDevEnv).CONTACT_EMAIL).toBe('');expect(envSchema.parse({...baseValidDevEnv,CONTACT_EMAIL:' privacy@example.test '}).CONTACT_EMAIL).toBe('privacy@example.test');expect(envSchema.safeParse({...baseValidDevEnv,CONTACT_EMAIL:'not-an-email'}).success).toBe(false);});
+
   it('passes validation with complete valid development configuration', () => {
     const result = envSchema.safeParse(baseValidDevEnv);
     expect(result.success).toBe(true);

@@ -1,3 +1,4 @@
+import {saveLandmark} from './landmark';
 import {saveFollowUp,getFollowUpPack} from './follow-up';
 import { getAssistedHandoff, recordHandoffOpened, reportHandoffLinkProblem } from './assisted-handoff';
 import { Router } from 'express';
@@ -26,6 +27,7 @@ complaintRouter.use(authMiddleware as any);
 complaintRouter.post('/analyze', aiRateLimiter, analyzeComplaint as any);
 complaintRouter.post('/draft', aiRateLimiter, draftComplaintController as any);
 complaintRouter.get('/duplicates', getDuplicates as any);
+complaintRouter.get('/nearby',getDuplicates as any);
 complaintRouter.post('/', createComplaint as any);
 complaintRouter.get('/', listComplaints as any);
 complaintRouter.get('/:id', getComplaint as any);
@@ -39,3 +41,5 @@ complaintRouter.post('/:id/reference', addReference as any);
 complaintRouter.post('/:id/follow-ups',saveFollowUp as any);
 
 complaintRouter.get('/:id/follow-up-pack',getFollowUpPack as any);
+
+complaintRouter.post('/:id/landmark',saveLandmark as any);

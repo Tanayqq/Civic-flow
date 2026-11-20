@@ -72,6 +72,20 @@ describe('Save draft with unavailable verified authority data', () => {
   await screen.findByRole('alert');
   expect(screen.queryByTestId('saved-draft-notice')).not.toBeInTheDocument();
  });
+ it('locks the landmark while a save is pending so the saved value cannot drift', async () => {
+  let finish!: (value: any) => void;
+  vi.mocked(saveComplaintDraft).mockImplementation(() => new Promise(resolve => { finish=resolve; }));
+  render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);
+  await waitFor(()=>expect(screen.getByTestId('save-draft-button')).not.toBeDisabled());
+  const landmark=screen.getByLabelText('Nearby landmark (optional)');
+  fireEvent.change(landmark,{target:{value:'Gate 1'}});
+  fireEvent.click(screen.getByTestId('save-draft-button'));
+  await waitFor(()=>expect(landmark).toBeDisabled());
+  finish({id:'draft-1',status:'DRAFT'});
+  await screen.findByTestId('saved-draft-notice');
+  expect(landmark).not.toBeDisabled();
+  expect(saveComplaintDraft).toHaveBeenCalledWith(expect.objectContaining({landmark:'Gate 1'}),expect.anything());
+ });
  it('waits for photo persistence before requesting official preparation', async () => {
   vi.mocked(api.resolveAuthority).mockResolvedValue({data:{resolution_type:'CONFIRMED_AUTHORITY',resolved:true,routing_confidence:'HIGH',authority:{id:'verified-authority'}}});
   let finish!: (value: any) => void;

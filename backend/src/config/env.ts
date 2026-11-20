@@ -65,6 +65,8 @@ export const envSchema = z
     COOKIE_DOMAIN: z.string().optional(),
 
     // Storage Provider Configuration
+    NEARBY_RADIUS_METERS: z.coerce.number().min(10).max(250).default(50),
+    CONTACT_EMAIL: z.string().trim().refine(v=>v===''||z.string().email().safeParse(v).success,'Use a well-formed email or leave empty').default(''),
     STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
     S3_ENDPOINT: z.string().optional(),
     S3_BUCKET_NAME: z.string().optional(),

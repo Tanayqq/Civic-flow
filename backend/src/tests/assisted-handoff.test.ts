@@ -85,3 +85,5 @@ describe('assisted handoff verified channels and honest delivery',()=>{
   });
   it('idempotent replay does not duplicate histories or audit events; conflicts do not change channel',async()=>{m.audit.mockResolvedValue({metadata:{channel_id:'sample',request_hash:crypto.createHash('sha256').update(JSON.stringify(['sample','en',null])).digest('hex')}});await recordHandoffOpened(request({channelId:'sample',consent:true}),response(),vi.fn());expect(m.update).not.toHaveBeenCalled();m.audit.mockResolvedValue({metadata:{channel_id:'other'}});const r=response();await recordHandoffOpened(request({channelId:'sample',consent:true}),r,vi.fn());expect(r.status).toHaveBeenCalledWith(409);});
 });
+
+it('includes the citizen-written landmark deterministically and labels later additions',()=>{const p=buildAssistedPackage({...complaint(),landmark:'Near bus stop',landmark_added_later:true},null,{},'en');expect(p.fullText).toContain('Landmark (citizen-written) — added later: Near bus stop');expect(p.fullText).toContain('Broken flooring reported');});
