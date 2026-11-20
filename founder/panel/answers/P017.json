@@ -1,0 +1,13 @@
+{
+  "id": "P017",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "My street light has been dead for weeks, but this makes me create an account and hand over photos with my location, and then I still have to file the complaint myself on BBMP Sahaaya. I would just use the official channel directly and skip the middleman.",
+  "objection": "Yet another account, with my location and photos going to an app I do not know. Saying it is private is just a claim, and it does not even file the complaint for me.",
+  "would_change_my_mind": "Use it with no account and no phone number, with the location kept on my device and the complaint text generated without signing up.",
+  "price_too_cheap": 0,
+  "price_cheap": 0,
+  "price_expensive": 50,
+  "price_too_expensive": 200
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P020",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I'd just post the photo in the apartment WhatsApp group and let someone else chase it. Making an account, checking a complaint and filing it myself on Sahaaya is more work than I'd do for a garbage spot I've walked past for months.",
+  "objection": "Does it work properly in Kannada, and do the authorities even read these complaints? You still file it yourself and it can't promise a fix, so I don't see what changes.",
+  "would_change_my_mind": "Proof that complaints filed this way actually get acted on, plus a way to share the CivicFlow ID or status straight into our RWA WhatsApp group so neighbours can follow it.",
+  "price_too_cheap": 0,
+  "price_cheap": 0,
+  "price_expensive": 1,
+  "price_too_expensive": 3
+}

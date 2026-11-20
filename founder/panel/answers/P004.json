@@ -1,0 +1,13 @@
+{
+  "id": "P004",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I've seen complaints go nowhere, so I just swerve around the potholes. And if I did want attention, a tweet tagging the corporation gets a faster response than filling out a formal complaint myself.",
+  "objection": "It still makes me copy and file the complaint myself on the official portal, which is the part that never works. It's one more app and account for something that won't get fixed anyway.",
+  "would_change_my_mind": "Proof that complaints filed this way actually got fixed, or if it filed the complaint and posted it publicly for me.",
+  "price_too_cheap": 0,
+  "price_cheap": 0,
+  "price_expensive": 100,
+  "price_too_expensive": 300
+}

@@ -1,0 +1,104 @@
+{
+ "n": 20,
+ "seed": 601445,
+ "customer": {
+  "business": "CivicFlow, a free web app for preparing evidence-backed civic complaints in Bengaluru",
+  "target": "Bengaluru residents, 20 to 60, with a smartphone, who regularly see civic problems (garbage, potholes, leaks, dark streetlights, open manholes) near home or on their commute",
+  "where": "Bengaluru, Karnataka (GBA area)",
+  "age": [
+   20,
+   60
+  ],
+  "segments": [
+   {
+    "name": "Young working professional (often renting, newer to the city)",
+    "share": 0.35,
+    "income": [
+     400000,
+     1800000
+    ]
+   },
+   {
+    "name": "Homeowner / RWA member",
+    "share": 0.25,
+    "income": [
+     800000,
+     3500000
+    ]
+   },
+   {
+    "name": "Student",
+    "share": 0.15,
+    "income": [
+     0,
+     200000
+    ]
+   },
+   {
+    "name": "Small shopkeeper or self-employed local",
+    "share": 0.15,
+    "income": [
+     200000,
+     900000
+    ]
+   },
+   {
+    "name": "Retired resident",
+    "share": 0.1,
+    "income": [
+     200000,
+     1200000
+    ]
+   }
+  ],
+  "behaviours": [
+   {
+    "name": "Already complains",
+    "share": 0.15,
+    "how": "Has used BBMP Sahaaya or a helpline at least once and knows the process is slow."
+   },
+   {
+    "name": "Twitter tagger",
+    "share": 0.15,
+    "how": "Posts photos on X tagging officials and expects public pressure to work."
+   },
+   {
+    "name": "WhatsApp group reliant",
+    "share": 0.2,
+    "how": "Shares problems in the RWA or apartment WhatsApp group and lets someone else follow up."
+   },
+   {
+    "name": "Cynical bystander",
+    "share": 0.25,
+    "how": "Believes complaints never get fixed, so does nothing and adjusts."
+   },
+   {
+    "name": "Kannada-first user",
+    "share": 0.1,
+    "how": "Prefers Kannada and avoids English-only government sites."
+   },
+   {
+    "name": "Privacy-wary",
+    "share": 0.15,
+    "how": "Avoids apps that ask for location, phone number or an account."
+   }
+  ],
+  "objections": [
+   "Nothing gets fixed anyway, so why bother",
+   "I still have to file it myself on the government site, so what is the point",
+   "Why give location and photos to a private app instead of the official one",
+   "I don't want to create yet another account",
+   "Does it work in Kannada and do the authorities even read these",
+   "I will forget to follow up after filing",
+   "Posting on Twitter gets faster attention"
+  ],
+  "habits": [
+   "you commute by two-wheeler through roads with potholes",
+   "you walk past an overflowing garbage spot every morning",
+   "you live in an apartment with an active residents' WhatsApp group",
+   "your street light has been off for weeks",
+   "you use UPI and food delivery apps daily without thinking"
+  ]
+ },
+ "pitch": "CivicFlow, a free web app for Bengaluru residents.\nTake a photo of a civic problem (garbage, pothole, water leak or sewage, broken streetlight, open manhole). It records the location, suggests the category, and tells you which authority is responsible (your City Corporation, BWSSB or BESCOM).\nIt writes a formal complaint in English or Kannada that you check, then you copy it and file it yourself on the official channel (for example BBMP Sahaaya). It does not submit for you and cannot guarantee a fix.\nYou get a CivicFlow ID, a private timeline to note the official reference number, and reminders to follow up. Needs a free account. Your photos and details stay private and you can delete them anytime.\nFree, no ads."
+}

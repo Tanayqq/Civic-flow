@@ -1,0 +1,13 @@
+{
+  "id": "P006",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I already complain through BBMP Sahaaya when I get fed up, and this still makes me do the filing myself, so it adds a step. Why would I hand my location and photos to a private app when the official one exists?",
+  "objection": "Why give location and photos to a private app instead of the official one. It can't submit for me or promise a fix, so I don't see what I get over just using Sahaaya directly.",
+  "would_change_my_mind": "If it filed the complaint for me on the official channel and tracked the status automatically, or if it were clearly run by a trusted, named organisation with a clear privacy policy.",
+  "price_too_cheap": 0,
+  "price_cheap": 0,
+  "price_expensive": 100,
+  "price_too_expensive": 300
+}

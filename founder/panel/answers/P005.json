@@ -1,0 +1,13 @@
+{
+  "id": "P005",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I would rather post the photo on X, tag the officials and drop it in the building WhatsApp group. That gets attention faster than copying a formal complaint and filing it myself on another portal.",
+  "objection": "I will forget to follow up after filing. It adds extra steps, and it cannot guarantee a fix, so reminders from another app will not change my habits.",
+  "would_change_my_mind": "If it posted to X and tagged the right officials for me, or shared a ready-made post to my residents' WhatsApp group in one tap.",
+  "price_too_cheap": 0,
+  "price_cheap": 0,
+  "price_expensive": 100,
+  "price_too_expensive": 300
+}

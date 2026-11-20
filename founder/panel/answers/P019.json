@@ -1,0 +1,13 @@
+{
+  "id": "P019",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I'd have to make an account and hand over my photos and location, and then I still file the complaint myself. My street light has been dark for weeks and I don't believe the authorities read these, so the extra step doesn't seem worth it.",
+  "objection": "It needs an account and my location, and it doesn't even submit the complaint. Does it work properly in Kannada, and does anyone at BESCOM actually read what gets filed?",
+  "would_change_my_mind": "Use without an account or phone number, plus real proof that BESCOM or the Corporation acts on complaints filed this way.",
+  "price_too_cheap": 0,
+  "price_cheap": 0,
+  "price_expensive": 100,
+  "price_too_expensive": 300
+}
