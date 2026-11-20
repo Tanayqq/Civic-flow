@@ -31,6 +31,18 @@ const safeEndpoint = (pkg: any): string => {
         return /^mailto:[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(endpoint) ? endpoint : '';
     return safeHttps(endpoint);
 };
+const shareLinkClass = 'inline-flex items-center justify-center font-medium rounded px-4 py-2 text-sm bg-[#E1DFDD] text-[#242424] hover:bg-[#D2D0CE] focus:outline-none focus:ring-2 focus:ring-[#0078D4]';
+// X weights most scripts (Latin, Kannada) as 1 and others such as emoji as 2, out of 280.
+const xWeight = (ch: string) => { const c = ch.codePointAt(0)!; return c <= 4351 || (c >= 8192 && c <= 8205) || (c >= 8208 && c <= 8223) || (c >= 8242 && c <= 8247) ? 1 : 2; };
+// shortcut: when cutting, URLs count at full length (X counts 23), so a short link near the end could slightly overrun; fix if users report it. no official @-tags until verified handles exist in /authority-data.
+export const xPostText = (text: string) => {
+    const chars = [...text];
+    const urls = text.match(/https?:\/\/\S+/g) || []; // X counts every link as 23
+    if ([...text.replace(/https?:\/\/\S+/g, '')].reduce((w, c) => w + xWeight(c), 0) + 23 * urls.length <= 280) return text;
+    let used = 0, out = '';
+    for (const ch of chars) { if (used + xWeight(ch) > 278) break; used += xWeight(ch); out += ch; } // 278 leaves room for '…' (weight 2)
+    return out + '…';
+};
 export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneChannel, isProduction }) => {
     const { id } = useParams<{
         id: string;
@@ -265,7 +277,9 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
         {!pkg.formText && pkg.shortText && pkg.shortText !== pkg.fullText && <label className="block"><input type="checkbox" checked={short} onChange={e => setShort(e.target.checked)}/>{t('handoff.useShort')}</label>}
         {pkg.maxChars && pkg.shortTextFitsLimit === false && <p>{t('handoff.tooLong')}</p>}
         {fallback && <div><p>{t('handoff.manualCopy')}</p><Button variant="secondary" onClick={() => { textBox.current?.focus(); textBox.current?.select(); }}>{t('handoff.selectAll')}</Button></div>}
-        <div className="flex gap-2 flex-wrap"><Button variant="secondary" onClick={() => void copy()}>{t('handoff.copySummary')}</Button>{canOpen && <Button disabled={busy} onClick={open}>{t('handoff.copyAndOpen', { channel: pkg.channelName || pkg.authorityName || '' })}</Button>}</div></>}
+        <div className="flex gap-2 flex-wrap"><Button variant="secondary" onClick={() => void copy()}>{t('handoff.copySummary')}</Button>{canOpen && <Button disabled={busy} onClick={open}>{t('handoff.copyAndOpen', { channel: pkg.channelName || pkg.authorityName || '' })}</Button>}</div>
+        <p className="text-sm">{t('handoff.shareHint')}</p>
+        <div className="flex gap-2 flex-wrap"><a className={shareLinkClass} href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">{t('handoff.shareWhatsApp')}</a><a className={shareLinkClass} href={`https://x.com/intent/post?text=${encodeURIComponent(xPostText(text))}`} target="_blank" rel="noopener noreferrer">{t('handoff.shareX')}</a></div>{xPostText(text) !== text && <p className="text-sm">{t('handoff.shareXShortened')}</p>}</>}
       {canOpen && <a href={url} target="_blank" rel="noopener noreferrer" data-testid={pkg?.method === 'phone' ? 'handoff-call-button' : 'handoff-channel-link'} onClick={event => open(event, blocked)} className="underline">{pkg?.method === 'phone' ? t('handoff.callHelpline', { number: url.slice(4) }) : t('handoff.openOfficialChannel')}</a>}
       {nativeUrl && canOpen && <a href={nativeUrl} rel="noopener noreferrer" data-testid="handoff-native-link" onClick={() => setNativeUrl('')} className="underline">{t('handoff.continueNative')}</a>}
       {blocked && <p role="status">{t('handoff.popupBlocked')}</p>}{phone && /^\+?[0-9]{3,15}$/.test(phone) && <a href={`tel:${phone}`} data-testid="handoff-call-button">{t('handoff.callHelpline', { number: phone })}</a>}

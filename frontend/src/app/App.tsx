@@ -13,15 +13,18 @@ import { ReportsListView } from '../features/reports/ReportsListView';
 import { LoginView } from '../features/auth/LoginView';
 import { RegisterView } from '../features/auth/RegisterView';
 import { api } from '../services/api';
+import { GuestStart } from '../features/auth/GuestStart';
 
 export const App: React.FC = () => {
   const { t } = useTranslation();
   const [user, setUser] = useState<any>(null);
   const [serverReady, setServerReady] = useState(false);
   const [serverError, setServerError] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
 
   const runHealthCheck = () => {
     setServerError(false);
+    setAuthChecked(false);
     api.checkHealth()
       .then((isHealthy) => {
         if (isHealthy) {
@@ -39,7 +42,8 @@ export const App: React.FC = () => {
       })
       .catch(() => {
         setUser(null);
-      });
+      })
+      .finally(() => setAuthChecked(true));
   };
 
   useEffect(() => {
@@ -80,8 +84,12 @@ export const App: React.FC = () => {
                     isError={serverError}
                     onRetry={runHealthCheck}
                   />
-                ) : (
+                ) : !authChecked ? (
+                  <p role="status">{t('common.loading')}</p>
+                ) : user ? (
                   <CaptureView />
+                ) : (
+                  <GuestStart onStarted={setUser} />
                 )
               }
             />
@@ -100,7 +108,7 @@ export const App: React.FC = () => {
                     isError={serverError}
                     onRetry={runHealthCheck}
                   />
-                ) : user ? (
+                ) : user && user.role !== 'guest' ? (
                   <Navigate to="/" replace />
                 ) : (
                   <LoginView onLoginSuccess={setUser} />
@@ -116,7 +124,7 @@ export const App: React.FC = () => {
                     isError={serverError}
                     onRetry={runHealthCheck}
                   />
-                ) : user ? (
+                ) : user && user.role !== 'guest' ? (
                   <Navigate to="/" replace />
                 ) : (
                   <RegisterView onRegisterSuccess={setUser} />

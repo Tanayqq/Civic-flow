@@ -50,6 +50,7 @@ export const api = {
   // Auth
   register: (payload: any) => apiRequest('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload: any) => apiRequest('/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
+  startGuest: () => apiRequest('/auth/guest', { method: 'POST', body: JSON.stringify({ consentGiven: true }) }),
   logout: () => apiRequest('/auth/logout', { method: 'POST' }),
   getMe: () => apiRequest('/me'),
   deleteMyData: () => apiRequest('/me/data', { method: 'DELETE' }),

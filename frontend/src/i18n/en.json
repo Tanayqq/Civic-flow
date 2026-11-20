@@ -188,7 +188,11 @@
     "chooseAvailableChannelHelp": "Choose a verified official system above. Selecting it does not confirm responsibility or submit your complaint.",
     "filingKit": "Your official filing kit",
     "fieldCopied": "Field copied. Paste it into the matching official field.",
-    "copyField": "Copy {{field}}"
+    "copyField": "Copy {{field}}",
+    "shareWhatsApp": "Share on WhatsApp",
+    "shareX": "Post on X",
+    "shareHint": "Share the same text with your residents' group or post it publicly. This does not file the complaint.",
+    "shareXShortened": "The X post is shortened to fit its limit. Use WhatsApp or the copy button for the full text."
   },
   "detail": {
     "title": "Complaint Details",
@@ -383,5 +387,15 @@
     "followUpTitle": "Review your follow-up pack",
     "followUpHelp": "Opening an official system does not send this follow-up. Return to your case and record what you actually did.",
     "returnToCase": "Return to my case"
+  },
+  "guest": {
+    "title": "Report without an account",
+    "intro": "Start right away. You can create an account later to keep your reports. A guest session lasts 7 days on this device.",
+    "consent": "I agree that CivicFlow stores my photo, location and complaint privately to prepare this report, as described on the privacy page.",
+    "privacyLink": "Read how your data is handled",
+    "continue": "Continue without an account",
+    "haveAccount": "Already have an account?",
+    "error": "Could not start a guest session. Please try again.",
+    "saveReports": "Save my reports"
   }
 }

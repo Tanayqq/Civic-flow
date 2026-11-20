@@ -51,6 +51,11 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
                   <span>{t('nav.myReports')}</span>
                 </Button>
               </Link>
+              {user.role === 'guest' && (
+                <Button size="sm" variant="outline" className="px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm" onClick={() => navigate('/register')}>
+                  {t('guest.saveReports')}
+                </Button>
+              )}
               <Button
                 variant="subtle"
                 size="sm"
