@@ -12,6 +12,7 @@
     "validate:routing:sources": "tsx src/scripts/validate-routing-sources.ts",
     "seed:routing:questions": "tsx src/scripts/load-routing-questions.ts",
     "seed:railway:intake": "tsx src/scripts/load-railway-intake.ts",
+    "import:ward-candidates": "tsx src/scripts/import-ward-candidates.ts",
     "seed": "tsx src/infrastructure/seed-loader.ts",
     "seed:staging": "tsx src/infrastructure/seed-loader.ts --staging",
     "seed:prod": "tsx src/infrastructure/seed-loader.ts --prod",
