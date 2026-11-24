@@ -30,7 +30,7 @@ describe('Environment Variable Startup Validation (Doc 23 & Requirement 1)', () 
     COOKIE_SECURE: 'true',
   };
 
-  it('validates optional CONTACT_EMAIL without inventing a default address',()=>{expect(envSchema.parse(baseValidDevEnv).CONTACT_EMAIL).toBe('');expect(envSchema.parse({...baseValidDevEnv,CONTACT_EMAIL:' privacy@example.test '}).CONTACT_EMAIL).toBe('privacy@example.test');expect(envSchema.safeParse({...baseValidDevEnv,CONTACT_EMAIL:'not-an-email'}).success).toBe(false);});
+  it('validates optional CONTACT_EMAIL without inventing a default address',()=>{expect(envSchema.parse(baseValidDevEnv).CONTACT_EMAIL).toBe('');expect(envSchema.parse({...baseValidDevEnv,CONTACT_EMAIL:' privacy@example.test '}).CONTACT_EMAIL).toBe('privacy@example.test');for(const pasted of ['"privacy@example.test"',"'privacy@example.test'",'mailto:privacy@example.test','CONTACT_EMAIL=privacy@example.test'])expect(envSchema.parse({...baseValidDevEnv,CONTACT_EMAIL:pasted}).CONTACT_EMAIL).toBe('privacy@example.test');const bad=envSchema.safeParse({...baseValidDevEnv,CONTACT_EMAIL:'not-an-email'});expect(bad.success).toBe(true);expect(bad.success&&bad.data.CONTACT_EMAIL).toBe('');});
 
   it('passes validation with complete valid development configuration', () => {
     const result = envSchema.safeParse(baseValidDevEnv);

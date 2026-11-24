@@ -66,7 +66,8 @@ export const envSchema = z
 
     // Storage Provider Configuration
     NEARBY_RADIUS_METERS: z.coerce.number().min(10).max(250).default(50),
-    CONTACT_EMAIL: z.string().trim().refine(v=>v===''||z.string().email().safeParse(v).success,'Use a well-formed email or leave empty').default(''),
+    // Optional, so a bad value must not block startup: clean common paste mistakes, else drop it with a warning.
+    CONTACT_EMAIL: z.string().default('').transform(v=>{const c=v.trim().replace(/^CONTACT_EMAIL\s*=\s*/i,'').replace(/^(["'])(.*)\1$/,'$2').trim().replace(/^mailto:/i,'').trim();if(c===''||z.string().email().safeParse(c).success)return c;console.warn('[env] CONTACT_EMAIL is not a well-formed email; privacy contact disabled.');return '';}),
     STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
     S3_ENDPOINT: z.string().optional(),
     S3_BUCKET_NAME: z.string().optional(),
