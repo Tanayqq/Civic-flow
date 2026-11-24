@@ -90,4 +90,6 @@ export const api = {
     apiRequest<{ success: boolean; data: { label: string; lat: number; lng: number }[] }>(`/location/search?q=${encodeURIComponent(query)}&lang=${encodeURIComponent(lang)}`, { signal }),
   reverseGeocode: (lat: number, lng: number, lang: string = 'en') =>
     apiRequest(`/location/reverse-geocode?lat=${lat}&lng=${lng}&lang=${lang}`),
+  nearbyLandmarks: (lat: number, lng: number, lang = 'en') =>
+    apiRequest<{ success: boolean; data: { landmarks: { name: string; distanceMeters: number }[]; attribution: string } }>(`/location/nearby-landmarks?lat=${lat}&lng=${lng}&lang=${encodeURIComponent(lang)}`),
 };

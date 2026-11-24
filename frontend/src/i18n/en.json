@@ -424,7 +424,14 @@
     "laterHelp": "Changes after filing apply only to later packs, labelled added later.",
     "addedLater": "Landmark added later — reported by you.",
     "save": "Save landmark",
-    "error": "Could not save the landmark. Please retry."
+    "error": "Could not save the landmark. Please retry.",
+    "suggest": "Suggest nearby landmarks",
+    "suggesting": "Finding nearby places…",
+    "suggestNone": "No named places found nearby. Type your own.",
+    "suggestFailed": "Could not load suggestions. Type your own.",
+    "near": "Near {{name}}",
+    "distance": "{{name}} · {{meters}} m",
+    "suggestSource": "Suggestions from OpenStreetMap. Pick one only if it is correct; you can edit it."
   },
   "nearby": {
     "title": "You have reported something nearby",

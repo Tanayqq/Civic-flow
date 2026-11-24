@@ -14,8 +14,14 @@ export interface PlaceSearchResult {
   lng: number;
 }
 
+export interface NearbyLandmark {
+  name: string;
+  distanceMeters: number;
+}
+
 export interface LocationProvider {
   searchPlaces?(query: string, lang?: string): Promise<PlaceSearchResult[]>;
+  nearbyLandmarks?(lat: number, lng: number, lang?: string): Promise<NearbyLandmark[]>;
   reverseGeocode(lat: number, lng: number, lang?: string): Promise<GeocodeResult>;
 }
 
@@ -75,6 +81,14 @@ export class MockLocationProvider implements LocationProvider {
       attribution: 'Powered by MockLocationProvider',
     };
   }
+}
+
+const LANDMARK_RADIUS_METERS = 250;
+
+function distanceInMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const rad = Math.PI / 180;
+  const a = Math.sin(((lat2 - lat1) * rad) / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lng2 - lng1) * rad) / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(a));
 }
 
 interface CacheEntry {
@@ -225,6 +239,45 @@ export class GeoapifyLocationProvider implements LocationProvider {
     if (this.searchCache.size >= this.maxCacheEntries) this.searchCache.delete(this.searchCache.keys().next().value!);
     this.searchCache.set(key, { result, timestamp: Date.now() });
     return result;
+  }
+
+  private readonly landmarkCache = new Map<string, { result: NearbyLandmark[]; timestamp: number }>();
+
+  // Named OpenStreetMap places (via Geoapify Places) a citizen can say "near" for the landmark field.
+  async nearbyLandmarks(lat: number, lng: number, lang = 'en'): Promise<NearbyLandmark[]> {
+    if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) {
+      throw new GeocodingServiceError('Invalid coordinates');
+    }
+    const safeLang = lang === 'kn' ? 'kn' : 'en';
+    // Exact coordinates: cached distances are only valid for the same point.
+    const key = `${lat},${lng}:${safeLang}`;
+    const cached = this.landmarkCache.get(key);
+    if (cached && Date.now() - cached.timestamp < this.cacheTtlMs) return cached.result;
+    const url = new URL('https://api.geoapify.com/v2/places');
+    url.searchParams.set('categories', 'public_transport,education,healthcare,religion,leisure.park,commercial.shopping_mall,commercial.supermarket,tourism.sights');
+    url.searchParams.set('filter', `circle:${lng},${lat},${LANDMARK_RADIUS_METERS}`);
+    url.searchParams.set('bias', `proximity:${lng},${lat}`);
+    url.searchParams.set('lang', safeLang);
+    url.searchParams.set('limit', '10');
+    const data = await this.requestJson(url);
+    const features = Array.isArray(data?.features) ? data.features : [];
+    const seen = new Set<string>();
+    const result: NearbyLandmark[] = [];
+    for (const feature of features) {
+      const props = feature?.properties;
+      const name = typeof props?.name === 'string' ? props.name.trim() : '';
+      if (!name || name.length > 120 || /[\u0000-\u001f\u007f<>]/.test(name) || seen.has(name.toLowerCase())) continue;
+      if (typeof props.lat !== 'number' || typeof props.lon !== 'number' || !Number.isFinite(props.lat) || !Number.isFinite(props.lon) || Math.abs(props.lat) > 90 || Math.abs(props.lon) > 180) continue;
+      const distanceMeters = Math.round(distanceInMeters(lat, lng, props.lat, props.lon));
+      if (distanceMeters > LANDMARK_RADIUS_METERS) continue;
+      seen.add(name.toLowerCase());
+      result.push({ name, distanceMeters });
+    }
+    result.sort((a, b) => a.distanceMeters - b.distanceMeters);
+    const top = result.slice(0, 5);
+    if (this.landmarkCache.size >= this.maxCacheEntries) this.landmarkCache.delete(this.landmarkCache.keys().next().value!);
+    this.landmarkCache.set(key, { result: top, timestamp: Date.now() });
+    return top;
   }
 
   private async requestJson(url: URL): Promise<any> {
@@ -386,6 +439,7 @@ export class GeoapifyLocationProvider implements LocationProvider {
   clearCacheForTesting() {
     this.cache.clear();
     this.searchCache.clear();
+    this.landmarkCache.clear();
     this.requestTimestamps = [];
   }
 }

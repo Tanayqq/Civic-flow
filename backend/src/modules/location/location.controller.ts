@@ -27,16 +27,20 @@ const placeSearchQuerySchema = z.object({
 });
 
 export async function searchPlacesController(req: Request, res: Response, next: NextFunction) {
-  return handleLocationRequest(req, res, next, true);
+  return handleLocationRequest(req, res, next, 'search');
 }
 
 export async function reverseGeocodeController(req: Request, res: Response, next: NextFunction) {
-  return handleLocationRequest(req, res, next, false);
+  return handleLocationRequest(req, res, next, 'reverse');
 }
 
-async function handleLocationRequest(req: Request, res: Response, next: NextFunction, search: boolean) {
+export async function nearbyLandmarksController(req: Request, res: Response, next: NextFunction) {
+  return handleLocationRequest(req, res, next, 'landmarks');
+}
+
+async function handleLocationRequest(req: Request, res: Response, next: NextFunction, kind: 'search' | 'reverse' | 'landmarks') {
   try {
-    const parseResult = search ? placeSearchQuerySchema.safeParse(req.query) : reverseGeocodeQuerySchema.safeParse(req.query);
+    const parseResult = kind === 'search' ? placeSearchQuerySchema.safeParse(req.query) : reverseGeocodeQuerySchema.safeParse(req.query);
     if (!parseResult.success) {
       return res.status(400).json({
         success: false,
@@ -52,6 +56,10 @@ async function handleLocationRequest(req: Request, res: Response, next: NextFunc
     if ('q' in parseResult.data) {
       if (!provider.searchPlaces) return res.status(503).json({ success: false, error: { code: 'GEOCODING_DISABLED', message: 'Place search is unavailable' } });
       result = await provider.searchPlaces(parseResult.data.q, parseResult.data.lang);
+    } else if (kind === 'landmarks') {
+      if (!provider.nearbyLandmarks) return res.status(503).json({ success: false, error: { code: 'GEOCODING_DISABLED', message: 'Landmark suggestions are unavailable' } });
+      const { lat, lng, lang } = parseResult.data;
+      result = { landmarks: await provider.nearbyLandmarks(lat, lng, lang), attribution: '© OpenStreetMap contributors, via Geoapify' };
     } else {
       const { lat, lng, lang } = parseResult.data;
       result = await provider.reverseGeocode(lat, lng, lang);
