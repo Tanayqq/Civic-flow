@@ -1,7 +1,7 @@
 import { reviewedEvidence } from './evidence-fixtures';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-const db = vi.hoisted(() => ({category:vi.fn(),count:vi.fn(),query:vi.fn(),rules:vi.fn()}));
-vi.mock('../infrastructure/db', () => ({prisma:{issueCategory:{findUnique:db.category},authority:{count:db.count},$queryRawUnsafe:db.query,routingRule:{findMany:db.rules}}}));
+const db = vi.hoisted(() => ({category:vi.fn(),count:vi.fn(),wardCount:vi.fn(),query:vi.fn(),rules:vi.fn()}));
+vi.mock('../infrastructure/db', () => ({prisma:{issueCategory:{findUnique:db.category},authority:{count:db.count},ward:{count:db.wardCount},$queryRawUnsafe:db.query,routingRule:{findMany:db.rules}}}));
 vi.mock('../ai', () => {throw new Error('Routing must not import the AI layer');});
 import { checkedAnswers, buildRoutingContract, RoutingEvidence } from '../modules/authority/routing-contract';
 import { resolveRoutingData } from '../modules/authority/authority.controller';
@@ -71,6 +71,7 @@ describe('typed, evidence-backed routing policy', () => {
 describe('routing service integration without AI', () => {
   beforeEach(()=>{vi.clearAllMocks();db.category.mockResolvedValue({active:true,routing_questions:questions});db.count.mockResolvedValue(0);});
   it('returns manual-check contract and questions when production has no verified authorities; does not load AI', async () => {
+    db.wardCount.mockResolvedValue(0);
     const result=await resolveRoutingData(13.02,77.55,'pothole_road_damage',[],true);
     expect(result.status).toBe(503);
     expect(result.body.data).toMatchObject({resolution_type:'NEEDS_MANUAL_CHECK',authority:null,clarification_required:true});

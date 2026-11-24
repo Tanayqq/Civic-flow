@@ -128,7 +128,8 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
         where: { verification_status: 'VERIFIED' },
       });
 
-      if (verifiedAuthorityCount === 0) {
+      // Verified wards alone can still tell the citizen their ward and corporation; routing stays a manual check.
+      if (verifiedAuthorityCount === 0 && await prisma.ward.count({ where: { verification_status: 'VERIFIED' } }) === 0) {
         return { status: 503, body: {
           success: false,
           error: {

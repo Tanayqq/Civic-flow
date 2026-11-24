@@ -1,11 +1,102 @@
 import fs from 'fs';
 import path from 'path';
 import { prisma } from './db';
-import { runValidation } from '../scripts/validate-seed-data';
+import { runValidation, checkRecordErrors } from '../scripts/validate-seed-data';
+import { isValidPolygon } from '../scripts/promote-ward-candidates';
 
 const SEED_DIR = path.resolve(__dirname, '../../../authority-data');
 
 export type SeedMode = 'dev' | 'prod' | 'staging';
+
+const readSeed = (file: string): any => JSON.parse(fs.readFileSync(path.join(SEED_DIR, file), 'utf8'));
+
+export interface VerifiedGeography { states: any[]; districts: any[]; apexBodies: any[]; localBodies: any[]; wards: any[]; skipped: string[] }
+
+/**
+ * Picks the ward lookup chain for a verified-only production load: VERIFIED wards whose corporation and GBA are VERIFIED,
+ * plus the state/district rows those need to exist (kept at their own status; lookups only use VERIFIED rows). SAMPLE is never loaded.
+ * Throws if a chosen VERIFIED record fails production checks.
+ */
+export function selectVerifiedGeography(seed: { states: any[]; districts: any[]; apexBodies: any[]; localBodies: any[]; wardFeatures: any[] }): VerifiedGeography {
+  const skipped: string[] = [];
+  const errors: string[] = [];
+  const check = (file: string, record: any, idField: string) => errors.push(...checkRecordErrors(file, record, idField, true).map(e => `${file} ${record[idField]}: ${e}`));
+  const byId = (rows: any[], key: string) => new Map(rows.map(r => [r[key], r]));
+  const states = byId(seed.states, 'state_id'), districts = byId(seed.districts, 'district_id'), apex = byId(seed.apexBodies, 'apex_id');
+  const notSample = (r: any) => r && r.verification_status !== 'SAMPLE';
+
+  const localBodies = seed.localBodies.filter(l => {
+    const a = apex.get(l.apex_id), d = districts.get(l.district_id);
+    const ok = l.verification_status === 'VERIFIED' && a?.verification_status === 'VERIFIED' && notSample(d) && notSample(states.get(d?.state_id)) && notSample(states.get(a?.state_id));
+    if (!ok) skipped.push(`local body ${l.local_body_id}`);
+    return ok;
+  });
+  const lbIds = new Set(localBodies.map(l => l.local_body_id));
+  const wards = seed.wardFeatures.filter(f => {
+    const ok = f?.properties?.verification_status === 'VERIFIED' && lbIds.has(f.properties.local_body_id) && f.geometry?.type === 'Polygon';
+    if (!ok) skipped.push(`ward ${f?.properties?.ward_id}`);
+    return ok;
+  });
+  const apexBodies = [...new Set(localBodies.map(l => l.apex_id))].map(id => apex.get(id));
+  const districtRows = [...new Set(localBodies.map(l => l.district_id))].map(id => districts.get(id));
+  const stateRows = [...new Set([...apexBodies, ...districtRows].map(r => r.state_id))].map(id => states.get(id));
+
+  localBodies.forEach(l => check('local-bodies.json', l, 'local_body_id'));
+  apexBodies.forEach(a => check('apex-bodies.json', a, 'apex_id'));
+  wards.forEach(f => {
+    check('wards.geojson', f.properties, 'ward_id');
+    if (!isValidPolygon(f.geometry)) errors.push(`wards.geojson ${f.properties.ward_id}: geometry must be closed lon/lat rings of at least 4 positions`);
+  });
+  if (errors.length) throw new Error(`Verified records failed production checks:\n${errors.join('\n')}`);
+  return { states: stateRows, districts: districtRows, apexBodies, localBodies, wards, skipped };
+}
+
+async function upsertWard(feat: any) {
+  const props = feat.properties;
+  await prisma.$executeRawUnsafe(
+    `INSERT INTO "Ward" (ward_id, local_body_id, number, name, boundary, verification_status, source, source_date, verified_by, verification_date)
+     VALUES ($1, $2, $3, $4, ST_SetSRID(ST_GeomFromGeoJSON($5), 4326), $6, $7, $8, $9, $10)
+     ON CONFLICT (ward_id) DO UPDATE SET
+       local_body_id = EXCLUDED.local_body_id,
+       number = EXCLUDED.number,
+       name = EXCLUDED.name,
+       boundary = EXCLUDED.boundary,
+       verification_status = EXCLUDED.verification_status,
+       source = EXCLUDED.source,
+       source_date = EXCLUDED.source_date,
+       verified_by = EXCLUDED.verified_by,
+       verification_date = EXCLUDED.verification_date;`,
+    props.ward_id,
+    props.local_body_id,
+    props.number,
+    props.name,
+    JSON.stringify(feat.geometry),
+    props.verification_status || 'SAMPLE',
+    props.source,
+    props.source_date || '2026-09-30',
+    props.verified_by,
+    props.verification_date || null
+  );
+}
+
+/** Production-safe load of verified wards only; never touches categories, authorities, channels, rules or service areas. */
+export async function loadVerifiedGeography() {
+  const picked = selectVerifiedGeography({
+    states: readSeed('states.json'), districts: readSeed('districts.json'), apexBodies: readSeed('apex-bodies.json'),
+    localBodies: readSeed('local-bodies.json'), wardFeatures: readSeed('wards.geojson').features,
+  });
+  await prisma.$executeRawUnsafe(`CREATE EXTENSION IF NOT EXISTS postgis;`);
+  for (const s of picked.states) await prisma.state.upsert({ where: { state_id: s.state_id }, update: s, create: s });
+  for (const d of picked.districts) await prisma.district.upsert({ where: { district_id: d.district_id }, update: d, create: d });
+  for (const a of picked.apexBodies) await prisma.apexBody.upsert({ where: { apex_id: a.apex_id }, update: a, create: a });
+  for (const l of picked.localBodies) await prisma.localBody.upsert({ where: { local_body_id: l.local_body_id }, update: l, create: l });
+  for (const w of picked.wards) await upsertWard(w);
+  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS ward_boundary_gist_idx ON "Ward" USING GIST (boundary);`);
+  console.log(`Loaded ${picked.wards.length} VERIFIED wards, ${picked.localBodies.length} local bodies, ${picked.apexBodies.length} apex bodies, ` +
+    `${picked.districts.length} districts and ${picked.states.length} states (parents keep their own status).`);
+  if (picked.skipped.length) console.log(`Skipped (not VERIFIED or parent not VERIFIED): ${picked.skipped.join(', ')}`);
+  return picked;
+}
 
 export async function loadSeedData(modeParam?: SeedMode) {
   const isProdArg = process.argv.includes('--prod');
@@ -144,35 +235,7 @@ export async function loadSeedData(modeParam?: SeedMode) {
 
   // Step 12: Load wards GeoJSON into PostGIS
   const wardsGeo: any = JSON.parse(fs.readFileSync(path.join(SEED_DIR, 'wards.geojson'), 'utf8'));
-  for (const feat of wardsGeo.features) {
-    const props = feat.properties;
-    const geomJson = JSON.stringify(feat.geometry);
-
-    await prisma.$executeRawUnsafe(
-      `INSERT INTO "Ward" (ward_id, local_body_id, number, name, boundary, verification_status, source, source_date, verified_by, verification_date)
-       VALUES ($1, $2, $3, $4, ST_SetSRID(ST_GeomFromGeoJSON($5), 4326), $6, $7, $8, $9, $10)
-       ON CONFLICT (ward_id) DO UPDATE SET
-         local_body_id = EXCLUDED.local_body_id,
-         number = EXCLUDED.number,
-         name = EXCLUDED.name,
-         boundary = EXCLUDED.boundary,
-         verification_status = EXCLUDED.verification_status,
-         source = EXCLUDED.source,
-         source_date = EXCLUDED.source_date,
-         verified_by = EXCLUDED.verified_by,
-         verification_date = EXCLUDED.verification_date;`,
-      props.ward_id,
-      props.local_body_id,
-      props.number,
-      props.name,
-      geomJson,
-      props.verification_status || 'SAMPLE',
-      props.source,
-      props.source_date || '2026-09-30',
-      props.verified_by,
-      props.verification_date || null
-    );
-  }
+  for (const feat of wardsGeo.features) await upsertWard(feat);
   console.log(`Loaded ${wardsGeo.features.length} wards with PostGIS geometry.`);
 
   // Step 13: Load service areas GeoJSON into PostGIS
@@ -216,7 +279,7 @@ export async function loadSeedData(modeParam?: SeedMode) {
 }
 
 if (require.main === module) {
-  loadSeedData()
+  (process.argv.includes('--verified') ? loadVerifiedGeography() : loadSeedData())
     .then(() => process.exit(0))
     .catch((err) => {
       console.error('Fatal seed loader error:', err);

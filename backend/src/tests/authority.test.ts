@@ -140,9 +140,10 @@ describe('Authority Configuration & Verification Modes', () => {
       expect(lookup).toHaveBeenCalledWith(expect.objectContaining({where:{verification_status:'VERIFIED'}}));
     });
 
-    it('GET /api/authorities/resolve in production ignores non-VERIFIED records and returns 503', async () => {
+    it('GET /api/authorities/resolve in production returns 503 when nothing verified exists', async () => {
       process.env.NODE_ENV = 'production';
       const lookup=vi.spyOn(prisma.authority,'count').mockResolvedValue(0);
+      const wards=vi.spyOn(prisma.ward,'count').mockResolvedValue(0);
       const res = await request(app)
         .get('/api/authorities/resolve')
         .query({ lat: 12.9716, lng: 77.5946, issueType: 'pothole_road_damage' });
@@ -150,6 +151,34 @@ describe('Authority Configuration & Verification Modes', () => {
       expect(res.status).toBe(503);
       expect(res.body.error?.code).toBe('NO_AUTHORITIES_CONFIGURED');
       expect(lookup).toHaveBeenCalledWith({where:{verification_status:'VERIFIED'}});
+      expect(wards).toHaveBeenCalledWith({where:{verification_status:'VERIFIED'}});
+    });
+
+    it('with verified wards but no verified authority, production returns the ward and corporation as a manual check', async () => {
+      process.env.NODE_ENV = 'production';
+      vi.spyOn(prisma.authority,'count').mockResolvedValue(0);
+      vi.spyOn(prisma.ward,'count').mockResolvedValue(358);
+      const realQuery = prisma.$queryRawUnsafe.bind(prisma);
+      const wardSql: string[] = [];
+      vi.spyOn(prisma,'$queryRawUnsafe').mockImplementation(async (sql: string, ...args: any[]) => {
+        if (sql.includes('FROM "Ward" w')) {
+          wardSql.push(sql);
+          return [{ ward_id:'ward-gba2025-central-25', local_body_id:'lb-blr-central', number:25, name:'Ashokanagar', verification_status:'VERIFIED',
+            source:'https://official.example.invalid/gazette', source_date:'2025-12-08', verification_date:'2026-11-24', verified_by:'Sample Reviewer',
+            local_body_name:'Bengaluru Central City Corporation', local_body_region_code:'BLR', local_body_verification_status:'VERIFIED',
+            local_body_source:'https://official.example.invalid/gazette', local_body_verification_date:'2026-11-24', local_body_verified_by:'Sample Reviewer' }] as any;
+        }
+        if (sql.includes('FROM "ServiceArea" sa')) return [] as any;
+        return realQuery(sql, ...args);
+      });
+      vi.spyOn(prisma.routingRule,'findFirst').mockResolvedValue(null);
+      const res = await request(app).get('/api/authorities/resolve').query({ lat: 12.9755, lng: 77.6066, issueType: 'pothole_road_damage' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({ resolved:false, routing_confidence:'MANUAL_CHECK', authority:null, channels:[],
+        ward:{ id:'ward-gba2025-central-25', number:25, name:'Ashokanagar', ward_source:'official_polygon' },
+        local_body:{ id:'lb-blr-central', name:'Bengaluru Central City Corporation' } });
+      expect(wardSql[0]).toContain("w.verification_status = 'VERIFIED' AND lb.verification_status = 'VERIFIED'");
     });
   });
 });
