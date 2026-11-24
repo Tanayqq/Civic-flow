@@ -6,11 +6,11 @@
     "type": "city_corporation",
     "name": "Bengaluru Central City Corporation",
     "region_code": "BLR",
-    "official_website": null,
-    "verification_status": "UNVERIFIED",
-    "source": "TODO: needs human verification (previously cited: Greater Bengaluru Governance Act, 2024 / BBMP Restructuring Plan)",
-    "verification_date": "2026-09-30",
-    "verified_by": "TODO: human verifier"
+    "official_website": "https://bengalurucentral.karnataka.gov.in",
+    "verification_status": "VERIFIED",
+    "source": "https://data.opencity.in/dataset/gba-wards-delimitation-2025/resource/45c000b0-5f95-47c4-b475-98fb9369b0b2",
+    "verification_date": "2026-11-24",
+    "verified_by": "Kabir"
   },
   {
     "local_body_id": "lb-blr-north",
@@ -19,11 +19,11 @@
     "type": "city_corporation",
     "name": "Bengaluru North City Corporation",
     "region_code": "BLR",
-    "official_website": null,
-    "verification_status": "UNVERIFIED",
-    "source": "TODO: needs human verification (previously cited: Greater Bengaluru Governance Act, 2024 / BBMP Restructuring Plan)",
-    "verification_date": "2026-09-30",
-    "verified_by": "TODO: human verifier"
+    "official_website": "https://bengalurunorth.karnataka.gov.in",
+    "verification_status": "VERIFIED",
+    "source": "https://data.opencity.in/dataset/gba-wards-delimitation-2025/resource/3ba72dfe-a0aa-4129-9853-3ea9a8f3d0df",
+    "verification_date": "2026-11-24",
+    "verified_by": "Kabir"
   },
   {
     "local_body_id": "lb-blr-south",
@@ -32,11 +32,11 @@
     "type": "city_corporation",
     "name": "Bengaluru South City Corporation",
     "region_code": "BLR",
-    "official_website": null,
-    "verification_status": "UNVERIFIED",
-    "source": "TODO: needs human verification (previously cited: Greater Bengaluru Governance Act, 2024 / BBMP Restructuring Plan)",
-    "verification_date": "2026-09-30",
-    "verified_by": "TODO: human verifier"
+    "official_website": "https://bengalurusouth.karnataka.gov.in",
+    "verification_status": "VERIFIED",
+    "source": "https://data.opencity.in/dataset/gba-wards-delimitation-2025/resource/bb2a742b-5aff-49bf-91a4-d379d48645a5",
+    "verification_date": "2026-11-24",
+    "verified_by": "Kabir"
   },
   {
     "local_body_id": "lb-blr-east",
@@ -45,11 +45,11 @@
     "type": "city_corporation",
     "name": "Bengaluru East City Corporation",
     "region_code": "BLR",
-    "official_website": null,
-    "verification_status": "UNVERIFIED",
-    "source": "TODO: needs human verification (previously cited: Greater Bengaluru Governance Act, 2024 / BBMP Restructuring Plan)",
-    "verification_date": "2026-09-30",
-    "verified_by": "TODO: human verifier"
+    "official_website": "https://bengalurueast.karnataka.gov.in",
+    "verification_status": "VERIFIED",
+    "source": "https://data.opencity.in/dataset/gba-wards-delimitation-2025/resource/9037179a-ae1d-46ba-a6aa-4ed8e254aa77",
+    "verification_date": "2026-11-24",
+    "verified_by": "Kabir"
   },
   {
     "local_body_id": "lb-blr-west",
@@ -58,10 +58,10 @@
     "type": "city_corporation",
     "name": "Bengaluru West City Corporation",
     "region_code": "BLR",
-    "official_website": null,
-    "verification_status": "UNVERIFIED",
-    "source": "TODO: needs human verification (previously cited: Greater Bengaluru Governance Act, 2024 / BBMP Restructuring Plan)",
-    "verification_date": "2026-09-30",
-    "verified_by": "TODO: human verifier"
+    "official_website": "https://bengaluruwest.karnataka.gov.in",
+    "verification_status": "VERIFIED",
+    "source": "https://data.opencity.in/dataset/gba-wards-delimitation-2025/resource/9dbce9e3-f896-41ec-b3c5-07ce3c82a574",
+    "verification_date": "2026-11-24",
+    "verified_by": "Kabir"
   }
 ]

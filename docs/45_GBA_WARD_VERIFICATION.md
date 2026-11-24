@@ -36,6 +36,17 @@ Each promoted ward's `source` is its corporation's 19 Nov gazette page on OpenCi
 - Boundaries were not compared line-by-line with the gazette's written boundaries or official maps; the gazette states the map prevails. The geometry is OpenCity's digitisation, not a file published by GBA.
 - Name matches that were clearly equal were accepted by script, not read individually.
 
+## City corporations and GBA (verified 2026-11-24, by Kabir)
+
+| Record | Evidence |
+|---|---|
+| `apex-gba` Greater Bengaluru Authority | Official site https://gba.karnataka.gov.in (live, titled "GBA - Greater Bengaluru Authority"). |
+| `lb-blr-central/north/south/east/west` | Name matches the heading of that corporation's 19 Nov 2025 gazette ward notification (source link per record). That gazette refers to the five as "newly established" city corporations; its preamble cites UDD 183 BBS 2025 (02-09-2025), which constituted the Ward Delimitation Commission, not the corporations themselves. The GBA home page shows all five by name. |
+
+**Official websites** (each opened on 2026-11-24 and checked that it names its corporation): https://bengalurucentral.karnataka.gov.in, https://bengalurunorth.karnataka.gov.in, https://bengalurusouth.karnataka.gov.in, https://bengalurueast.karnataka.gov.in, https://bengaluruwest.karnataka.gov.in.
+
+**Still unverified:** `dist-bengaluru-urban` (its code "BLRU" has no official source found; the district site https://bengaluruurban.nic.in shows no code) and `state-karnataka`. Production seeding stays blocked by these and 45 other records (authorities, departments, issue categories, sample service areas, channels and routing rules).
+
 ## Re-running
 
 ```powershell
