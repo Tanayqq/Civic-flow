@@ -26,6 +26,14 @@ function logError(file: string, id: string, message: string) {
 
 const DISALLOWED_VERIFIERS = new Set(['ai', 'codex', 'antigravity', 'system', 'admin', 'test', 'unknown', 'civicflow']);
 
+// Ward.boundary is geometry(MultiPolygon, 4326): positions must be plain [lon, lat] pairs (no height), rings closed.
+const isPosition = (p: unknown): p is number[] => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90;
+const isClosedRing = (r: unknown) => Array.isArray(r) && r.length >= 4 && r.every(isPosition) && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1];
+const isPolygonRings = (rings: unknown) => Array.isArray(rings) && rings.length > 0 && rings.every(isClosedRing);
+// A ward is one polygon, or several pieces (MultiPolygon) for wards split by a road, rail line or another ward.
+export const isValidWardShape = (g: any) => g?.type === 'Polygon' ? isPolygonRings(g.coordinates)
+  : g?.type === 'MultiPolygon' && Array.isArray(g.coordinates) && g.coordinates.length > 0 && g.coordinates.every(isPolygonRings);
+
 export function isPersonalName(name: string): boolean {
   if (typeof name !== 'string') return false;
   const trimmed = name.trim().normalize('NFC');
@@ -296,8 +304,8 @@ export function runValidation(forceProduction?: boolean): boolean {
       if (feat.properties.local_body_id && !localBodyIds.has(feat.properties.local_body_id)) {
         logError('wards.geojson', feat.properties.ward_id, `Foreign key invalid: local_body_id '${feat.properties.local_body_id}' not found in local-bodies`);
       }
-      if (!feat.geometry || feat.geometry.type !== 'Polygon') {
-        logError('wards.geojson', feat.properties.ward_id, `Geometry must be a Polygon`);
+      if (!isValidWardShape(feat.geometry)) {
+        logError('wards.geojson', feat.properties.ward_id, `Geometry must be a Polygon or MultiPolygon of closed [lon, lat] rings`);
       }
     });
   }

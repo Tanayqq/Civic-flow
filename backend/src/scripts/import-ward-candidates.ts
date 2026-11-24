@@ -54,14 +54,18 @@ export function buildWardCandidates(geojson: any, opts: ImportOptions): ImportRe
   geojson.features.forEach((feat: any, index: number) => {
     const props = feat?.properties && typeof feat.properties === 'object' ? feat.properties : {};
     let geometry = feat?.geometry;
-    // The seed accepts single polygons only; a one-part MultiPolygon is the same shape.
+    // A one-part MultiPolygon is the same shape as a Polygon; keep it simple.
     if (geometry?.type === 'MultiPolygon' && Array.isArray(geometry.coordinates) && geometry.coordinates.length === 1) {
       geometry = { type: 'Polygon', coordinates: geometry.coordinates[0] };
     }
-    if (geometry?.type !== 'Polygon' || !Array.isArray(geometry.coordinates) || geometry.coordinates.length === 0) {
-      return skipped.push({ index, reason: `geometry ${geometry?.type ?? 'missing'} is not a single polygon` });
+    const polygons = geometry?.type === 'Polygon' ? [geometry.coordinates] : geometry?.type === 'MultiPolygon' ? geometry.coordinates : null;
+    // Keep only [lon, lat]: the Ward column is 2D, and KML often carries a height value.
+    const flat = (rings: any) => Array.isArray(rings) ? rings.map((r: any) => Array.isArray(r) ? r.map((p: any) => Array.isArray(p) ? p.slice(0, 2) : p) : r) : rings;
+    if (Array.isArray(polygons)) geometry = geometry.type === 'Polygon' ? { type: 'Polygon', coordinates: flat(geometry.coordinates) } : { type: 'MultiPolygon', coordinates: geometry.coordinates.map(flat) };
+    if (!Array.isArray(polygons) || polygons.length === 0 || !polygons.every(p => Array.isArray(p) && p.length > 0)) {
+      return skipped.push({ index, reason: `geometry ${geometry?.type ?? 'missing'} is not a polygon or multipolygon` });
     }
-    if (!geometry.coordinates.every(ringInBengaluru)) {
+    if (!polygons.every(p => p.every(ringInBengaluru))) {
       return skipped.push({ index, reason: 'coordinates are not lon/lat inside Greater Bengaluru (check the file projection)' });
     }
 

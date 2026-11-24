@@ -35,7 +35,7 @@ describe('ward candidate import', () => {
     expect(candidates[0].properties.manual_check_notes).toMatch(/not identified/);
   });
 
-  it('unwraps single-part MultiPolygons and skips what the seed cannot hold', () => {
+  it('unwraps single-part MultiPolygons, keeps multi-piece wards, and skips what the seed cannot hold', () => {
     const { candidates, skipped } = run([
       feature({ name: 'One part', ward_no: 1, corporation: 'North' }, { type: 'MultiPolygon', coordinates: [square(77.59, 12.97)] }),
       feature({ name: 'Two parts', ward_no: 2 }, { type: 'MultiPolygon', coordinates: [square(77.59, 12.97), square(77.6, 12.98)] }),
@@ -46,9 +46,10 @@ describe('ward candidate import', () => {
       feature({ name: 'Dup', ward_no: 1, corporation: 'North' }),
       feature({ name: 'Open ring', ward_no: 8 }, { type: 'Polygon', coordinates: [square(77.59, 12.97)[0].slice(0, 4)] }),
     ]);
-    expect(candidates.map(c => c.properties.name)).toEqual(['One part']);
-    expect(candidates[0].geometry.type).toBe('Polygon');
-    expect(skipped.map(s => s.index)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(candidates.map(c => c.properties.name).sort()).toEqual(['One part', 'Two parts']);
+    expect(candidates.find(c => c.properties.name === 'One part').geometry.type).toBe('Polygon');
+    expect(candidates.find(c => c.properties.name === 'Two parts').geometry.type).toBe('MultiPolygon');
+    expect(skipped.map(s => s.index)).toEqual([2, 3, 4, 5, 6, 7]);
   });
 
   it('refuses to run without a real source, date and licence', () => {
@@ -56,6 +57,12 @@ describe('ward candidate import', () => {
     expect(() => run([], { sourceDate: '2025-02-30' })).toThrow(/source-date/);
     expect(() => run([], { license: ' ' })).toThrow(/license/);
     expect(() => buildWardCandidates({ type: 'Feature' }, opts)).toThrow(/FeatureCollection/);
+  });
+
+  it('drops height values so the stored outline is plain lon/lat', () => {
+    const xyz = square(77.59, 12.97).map(r => r.map(p => [...p, 920]));
+    const { candidates } = run([feature({ name: 'Height', ward_no: 9 }, { type: 'MultiPolygon', coordinates: [xyz, square(77.6, 12.98)] })]);
+    expect(candidates[0].geometry.coordinates[0][0].every((p: number[]) => p.length === 2)).toBe(true);
   });
 
   it('uses explicit field names when given', () => {

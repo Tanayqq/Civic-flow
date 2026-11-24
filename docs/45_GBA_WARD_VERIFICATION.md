@@ -1,6 +1,6 @@
 # 45 — GBA 2025 ward verification record
 
-Verified by: **Kabir** · Date: **2026-11-24** · Result: **358 wards promoted to VERIFIED** in `authority-data/wards.geojson`.
+Verified by: **Kabir** · Dates: **2026-11-24** (358 wards), **2026-11-25** (5 more) · Result: **363 wards VERIFIED** in `authority-data/wards.geojson`.
 
 ## Sources
 
@@ -26,10 +26,18 @@ Each promoted ward's `source` is its corporation's 19 Nov gazette page on OpenCi
 
 | Ward | Reason |
 |---|---|
-| East 49 | KML still says "Shivanasamudra Ward"; corrigendum No. 772 renamed it **Doddakannelli Ward**. |
 | Central 15 Indiranagar, 16 New Thippasandra | Boundaries modified by corrigendum No. 771; not confirmed the KML has the new lines. |
 | South 56 Doresanipalya, 60 Bilekahalli, 65 Garvebavi Palya, 66 Singasandra | Boundaries modified by corrigendum No. 774 (Part B); not confirmed. |
-| North 2 Aerocity, East 28, South 67, West 21 Kengeri | Drawn in several parts (MultiPolygon); the Ward table holds single polygons. Not imported. |
+
+## Added 2026-11-25
+
+| Ward | How |
+|---|---|
+| East 49 **Doddakannelli Ward** | KML still said "Shivanasamudra Ward". Name corrected from corrigendum No. 772 (renamed, boundary unchanged); that corrigendum is the record's `source`. |
+| North 2 Aerocity, West 21 Kengeri | Multi-piece (MultiPolygon). Names confirmed by corrigenda No. 773 and No. 775, which are their `source`. |
+| East 28 Byrathi, South 67 Bandepalya | Multi-piece (MultiPolygon). Numbers and names match the 19 Nov gazettes. |
+
+The Ward table now stores MultiPolygon (migration `20261125000000_ward_multipolygon`); single polygons converted unchanged.
 
 ## Limits
 

@@ -46,6 +46,13 @@ describe('ward promotion', () => {
     expect(() => promoteWards(candidates, w, { ...base, all: true })).toThrow(/Assign a city corporation/);
     const broken = { type: 'FeatureCollection', features: [{ ...cand('west', 1), geometry: { type: 'Polygon', coordinates: [[[77.59, 12.97]]] } }] };
     expect(() => promoteWards(broken, w, { ...base, all: true })).toThrow(/closed rings/);
+    const multi = { type: 'FeatureCollection', features: [{ ...cand('west', 2), geometry: { type: 'MultiPolygon', coordinates: [geometry.coordinates, geometry.coordinates] } }] };
+    expect(promoteWards(multi, wards(), { ...base, all: true }).promoted).toEqual(['ward-gba2025-west-2']);
+    const xyz = geometry.coordinates.map(r => r.map(p => [...p, 900]));
+    const withHeight = { type: 'FeatureCollection', features: [{ ...cand('west', 3), geometry: { type: 'MultiPolygon', coordinates: [xyz] } }] };
+    expect(() => promoteWards(withHeight, wards(), { ...base, all: true })).toThrow(/closed rings/);
+    const noCoords = { type: 'FeatureCollection', features: [{ ...cand('west', 4), geometry: { type: 'MultiPolygon' } }] };
+    expect(() => promoteWards(noCoords, wards(), { ...base, all: true })).toThrow(/closed rings/);
     expect(w.features).toHaveLength(1);
   });
 });

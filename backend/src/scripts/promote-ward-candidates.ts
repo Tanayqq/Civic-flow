@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { checkRecordErrors, isPersonalName, reviewToday } from './validate-seed-data';
+import { checkRecordErrors, isPersonalName, isValidWardShape, reviewToday } from './validate-seed-data';
 
 // Moves ward candidates a named person has checked against an official notification into wards.geojson as VERIFIED.
 // Dry run by default; --apply writes. Re-running is safe: an already-promoted ward is updated in place.
@@ -27,9 +27,6 @@ export interface PromoteResult {
   remainingSamples: string[];
 }
 
-const isPosition = (p: unknown): p is number[] => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90;
-const isClosedRing = (r: unknown) => Array.isArray(r) && r.length >= 4 && r.every(isPosition) && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1];
-export const isValidPolygon = (g: any) => g?.type === 'Polygon' && Array.isArray(g.coordinates) && g.coordinates.length > 0 && g.coordinates.every(isClosedRing);
 
 const CORPORATIONS = new Set(['central', 'north', 'south', 'east', 'west']);
 
@@ -80,7 +77,7 @@ export function promoteWards(candidates: any, wards: any, opts: PromoteOptions):
       source_license: p.source_license,
     };
     const errors = checkRecordErrors('wards.geojson', props as any, 'ward_id', true);
-    if (!isValidPolygon(cand.geometry)) errors.push('geometry must be a Polygon of closed rings with at least 4 lon/lat positions');
+    if (!isValidWardShape(cand.geometry)) errors.push('geometry must be a Polygon or MultiPolygon of closed rings with at least 4 lon/lat positions');
     if (errors.length) throw new Error(`${wardId} would fail seed validation: ${errors.join('; ')}`);
     const feature = { type: 'Feature', properties: props, geometry: cand.geometry };
     if (index.has(wardId)) { existing[index.get(wardId)!] = feature; updated.push(wardId); }

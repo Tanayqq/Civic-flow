@@ -91,7 +91,7 @@ model Ward {
   local_body_id       String
   number              Int
   name                String
-  boundary            Unsupported("geometry(Polygon, 4326)")?
+  boundary            Unsupported("geometry(MultiPolygon, 4326)")?
   verification_status String                           @default("SAMPLE")
   source              String
   source_date         String

@@ -1,8 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { prisma } from './db';
-import { runValidation, checkRecordErrors } from '../scripts/validate-seed-data';
-import { isValidPolygon } from '../scripts/promote-ward-candidates';
+import { runValidation, checkRecordErrors, isValidWardShape } from '../scripts/validate-seed-data';
 
 const SEED_DIR = path.resolve(__dirname, '../../../authority-data');
 
@@ -33,7 +32,7 @@ export function selectVerifiedGeography(seed: { states: any[]; districts: any[];
   });
   const lbIds = new Set(localBodies.map(l => l.local_body_id));
   const wards = seed.wardFeatures.filter(f => {
-    const ok = f?.properties?.verification_status === 'VERIFIED' && lbIds.has(f.properties.local_body_id) && f.geometry?.type === 'Polygon';
+    const ok = f?.properties?.verification_status === 'VERIFIED' && lbIds.has(f.properties.local_body_id);
     if (!ok) skipped.push(`ward ${f?.properties?.ward_id}`);
     return ok;
   });
@@ -45,7 +44,7 @@ export function selectVerifiedGeography(seed: { states: any[]; districts: any[];
   apexBodies.forEach(a => check('apex-bodies.json', a, 'apex_id'));
   wards.forEach(f => {
     check('wards.geojson', f.properties, 'ward_id');
-    if (!isValidPolygon(f.geometry)) errors.push(`wards.geojson ${f.properties.ward_id}: geometry must be closed lon/lat rings of at least 4 positions`);
+    if (!isValidWardShape(f.geometry)) errors.push(`wards.geojson ${f.properties.ward_id}: geometry must be closed lon/lat rings of at least 4 positions`);
   });
   if (errors.length) throw new Error(`Verified records failed production checks:\n${errors.join('\n')}`);
   return { states: stateRows, districts: districtRows, apexBodies, localBodies, wards, skipped };
@@ -55,7 +54,7 @@ async function upsertWard(feat: any) {
   const props = feat.properties;
   await prisma.$executeRawUnsafe(
     `INSERT INTO "Ward" (ward_id, local_body_id, number, name, boundary, verification_status, source, source_date, verified_by, verification_date)
-     VALUES ($1, $2, $3, $4, ST_SetSRID(ST_GeomFromGeoJSON($5), 4326), $6, $7, $8, $9, $10)
+     VALUES ($1, $2, $3, $4, ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON($5), 4326)), $6, $7, $8, $9, $10)
      ON CONFLICT (ward_id) DO UPDATE SET
        local_body_id = EXCLUDED.local_body_id,
        number = EXCLUDED.number,
