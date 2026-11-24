@@ -44,12 +44,12 @@ describe('verified-only geography seed', () => {
     expect(() => selectVerifiedGeography(noCoords)).toThrow(/closed lon\/lat rings/);
   });
 
-  it('loads the real repository data: 363 wards, 5 corporations', async () => {
+  it('loads the real repository data: all 369 wards, 5 corporations', async () => {
     const fs = await import('fs'); const path = await import('path');
     const read = (f: string) => JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../authority-data', f), 'utf8'));
     const r = selectVerifiedGeography({ states: read('states.json'), districts: read('districts.json'), apexBodies: read('apex-bodies.json'),
       localBodies: read('local-bodies.json'), wardFeatures: read('wards.geojson').features });
-    expect(r.wards).toHaveLength(363);
+    expect(r.wards).toHaveLength(369);
     expect(r.localBodies).toHaveLength(5);
   });
 });

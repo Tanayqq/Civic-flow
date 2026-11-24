@@ -1,6 +1,6 @@
 # 45 — GBA 2025 ward verification record
 
-Verified by: **Kabir** · Dates: **2026-11-24** (358 wards), **2026-11-25** (5 more) · Result: **363 wards VERIFIED** in `authority-data/wards.geojson`.
+Verified by: **Kabir** · Dates: **2026-11-24** (358 wards), **2026-11-25** (11 more) · Result: **all 369 wards VERIFIED** in `authority-data/wards.geojson`.
 
 ## Sources
 
@@ -22,12 +22,6 @@ Each promoted ward's `source` is its corporation's 19 Nov gazette page on OpenCi
    - South (No. 774): 03 Kumaraswamy Layout → **Yarab Nagar**.
 3. **Spot checks** — MG Road, Majestic, Whitefield ITPL, Yelahanka and Jayanagar 4th Block each fall in exactly one ward of the expected corporation.
 
-## Not promoted (needs manual check)
-
-| Ward | Reason |
-|---|---|
-| Central 15 Indiranagar, 16 New Thippasandra | Boundaries modified by corrigendum No. 771; not confirmed the KML has the new lines. |
-| South 56 Doresanipalya, 60 Bilekahalli, 65 Garvebavi Palya, 66 Singasandra | Boundaries modified by corrigendum No. 774 (Part B); not confirmed. |
 
 ## Added 2026-11-25
 
@@ -36,6 +30,8 @@ Each promoted ward's `source` is its corporation's 19 Nov gazette page on OpenCi
 | East 49 **Doddakannelli Ward** | KML still said "Shivanasamudra Ward". Name corrected from corrigendum No. 772 (renamed, boundary unchanged); that corrigendum is the record's `source`. |
 | North 2 Aerocity, West 21 Kengeri | Multi-piece (MultiPolygon). Names confirmed by corrigenda No. 773 and No. 775, which are their `source`. |
 | East 28 Byrathi, South 67 Bandepalya | Multi-piece (MultiPolygon). Numbers and names match the 19 Nov gazettes. |
+
+| Central 15 Indiranagar, 16 New Thippasandra; South 56 Doresanipalya, 60 Bilekahalli, 65 Garvebavi Palya, 66 Singasandra | Boundaries modified by corrigenda No. 771 and No. 774 (Part B). Compared OpenCity's 19 Nov map ("Final Wards Map – 369 Wards", resource dbe57ae6-a72f-426e-917b-e55b3b22a87b) with the Dec map, ward by ward in PostGIS: the only shapes that differ are exactly these six (in neighbouring pairs 15/16, 56/60, 65/66; 2–7% of area) plus North 1/3, whose numbers the North corrigendum swapped. So the Dec map carries the corrigenda boundary changes. Each ward's `source` is its corporation's corrigendum. |
 
 The Ward table now stores MultiPolygon (migration `20261125000000_ward_multipolygon`); single polygons converted unchanged.
 
