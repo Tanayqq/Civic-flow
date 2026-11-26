@@ -116,9 +116,15 @@
             "requires_manual_check": false
           },
           {
+            "value": "footpath",
+            "en": "Footpath beside a public road",
+            "kn": "ಸಾರ್ವಜನಿಕ ರಸ್ತೆಯ ಪಕ್ಕದ ಪಾದಚಾರಿ ಮಾರ್ಗ",
+            "requires_manual_check": false
+          },
+          {
             "value": "walkway",
-            "en": "Footpath or platform floor",
-            "kn": "ಪಾದಚಾರಿ ಮಾರ್ಗ ಅಥವಾ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ನೆಲ",
+            "en": "Railway or other platform floor",
+            "kn": "ರೈಲ್ವೆ ಅಥವಾ ಇತರ ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ನೆಲ",
             "requires_manual_check": true
           },
           {

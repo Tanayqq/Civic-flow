@@ -6,7 +6,7 @@ Reviewer: **Kabir** · Date: **2026-11-26**
 
 | Issue | Routed to | Rules |
 |---|---|---|
-| Potholes / road damage | The ward's city corporation (Roads and footpaths) | `rule-pothole-{central,north,south,east,west}` |
+| Potholes / road damage on a vehicle road or a **footpath beside a public road** | The ward's city corporation (Roads and footpaths) | `rule-pothole-{central,north,south,east,west}` |
 | Garbage | The ward's city corporation (Solid waste management) | `rule-swm-{…}` |
 | Streetlights | The ward's city corporation (Street lighting) | `rule-streetlight-{…}` |
 | Water **pipe leaks** (citizen answers "pipe leak") | BWSSB (Water supply), helpline **1916** | `rule-water-pipe-bwssb-{…}` (2026-11-27) |
@@ -47,8 +47,16 @@ Rules may now carry `condition: "answer:<questionId>=<value>"`; such a rule appl
 - **Department names**: corporation sites do not publish department names, so departments are named by statutory function, e.g. "Street lighting (statutory function)".
 - National highways and other roads not vested in the corporation are outside these rules.
 
+## Intentionally still a manual check
+
+- Any "Not sure" answer, and anything inside another compound or facility (private or other premises).
+- Railway or other platform floors (railway intake is handled separately).
+- Missing or broken manhole cover: the cover may belong to sewers (BWSSB), electricity or telecom lines.
+- Dug-up or broken flooring around an opening: the road belongs to the corporation, but the Act does not say who must restore an opening dug by another agency.
+
 ## Corrections
 
+- The pothole answer "Footpath or platform floor" mixed a road footpath (corporation, First Schedule (1)(iv) "footpath") with platforms; it is now split into "Footpath beside a public road" (routed) and "Railway or other platform floor" (manual check) (2026-11-27).
 - `rule-streetlight-bescom` routed streetlights to BESCOM. The Act assigns street lighting to the city corporation; that rule is now `ownership_status: CONFLICTING` and inactive.
 - BWSSB and BESCOM official names use "Bengaluru", not "Bangalore".
 
