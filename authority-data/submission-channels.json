@@ -78,12 +78,12 @@
     "official_url_checked": "https://bwssb.karnataka.gov.in/en",
     "page_loaded_ok": true,
     "coverage_statement": null,
-    "ownership_statement": "BWSSB is responsible for water supply pipes (Bangalore Water Supply and Sewerage Act, 1964 (Karnataka Act 36 of 1964), text via FAOLEX (amended to 1984): s.15(1), s.26).",
+    "ownership_statement": "BWSSB is responsible for water supply pipes and for maintaining sewers (Bangalore Water Supply and Sewerage Act, 1964: s.15(1), s.26, s.63(1), s.64(2); as amended to 2011, text via PRS https://prsindia.org/files/bills_acts/acts_states/karnataka/1964/1964KR36.pdf).",
     "helpline_displayed": "1916",
     "date_checked": "2026-11-26",
     "reviewer": "Kabir",
     "evidence_ref": "Official site shows \"Helpline numbers: Call center-1916, Safa Mitra -14420\" (checked 2026-11-26). Ownership: https://faolex.fao.org/docs/pdf/ind201320.pdf.",
-    "notes": "Identity from the official site; ownership of water supply pipes from the BWSSB Act. Used only for pipe leaks; which complaint types 1916 accepts is not stated (intake scope not established)."
+    "notes": "Identity from the official site; ownership from the BWSSB Act. Used for pipe leaks and manhole/chamber overflows; which complaint types 1916 accepts is not stated (intake scope not established)."
   },
   {
     "channel_id": "chan-bescom-helpline-1912",

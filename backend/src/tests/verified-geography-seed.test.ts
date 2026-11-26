@@ -108,12 +108,14 @@ describe('verified-only routing seed', () => {
     const r = selectVerifiedRouting({ authorities: read('authorities.json'), departments: read('departments.json'), channels: read('submission-channels.json'), rules: read('routing-rules.json') }, lbs);
     const corp = r.rules.filter(x => x.authority_id.endsWith('-corp') && x.condition === 'default'), water = r.rules.filter(x => x.authority_id === 'auth-bwssb');
     const drains = r.rules.filter(x => x.department_id.startsWith('dept-drains-'));
-    expect(r.rules).toHaveLength(30);
+    expect(r.rules).toHaveLength(35);
     expect(new Set(corp.map(x => x.issue_type))).toEqual(new Set(['pothole_road_damage', 'garbage_dumping', 'streetlight_fault']));
     expect(corp).toHaveLength(15);
     expect(new Set(drains.map(x => x.condition))).toEqual(new Set(['answer:water_observation=rainwater_drain', 'answer:opening_observation=rainwater_drain_slab']));
     expect(drains).toHaveLength(10);
-    expect(water.map(x => [x.issue_type, x.condition])).toEqual(Array(5).fill(['water_leakage_sewage', 'answer:water_observation=pipe_leak']));
+    expect(water.filter(x => x.condition === 'answer:water_observation=pipe_leak')).toHaveLength(5);
+    expect(water.filter(x => x.condition === 'answer:water_observation=overflow')).toHaveLength(5);
+    expect(water.every(x => x.issue_type === 'water_leakage_sewage')).toBe(true);
     expect(r.rules.some(x => x.authority_id === 'auth-bescom')).toBe(false);
     expect(r.channels.map(c => c.endpoint_ref).sort()).toEqual([...Array(5).fill('tel:1533'), 'tel:1916']);
   });

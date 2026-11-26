@@ -280,5 +280,17 @@
     "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
     "verification_date": "2026-11-27",
     "verified_by": "Kabir"
+  },
+  {
+    "department_id": "dept-bwssb-sewerage",
+    "authority_id": "auth-bwssb",
+    "name": "Sewerage (statutory function)",
+    "supported_issue_types": [
+      "water_leakage_sewage"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/1964/1964KR36.pdf",
+    "verification_date": "2026-11-27",
+    "verified_by": "Kabir"
   }
 ]

@@ -11,7 +11,8 @@ Reviewer: **Kabir** · Date: **2026-11-26**
 | Streetlights | The ward's city corporation (Street lighting) | `rule-streetlight-{…}` |
 | Water **pipe leaks** (citizen answers "pipe leak") | BWSSB (Water supply), helpline **1916** | `rule-water-pipe-bwssb-{…}` (2026-11-27) |
 | Roadside **rainwater drain** overflow, or broken/missing slab over one | The ward's city corporation (Storm water drains), helpline **1533** | `rule-water-drain-{…}`, `rule-manhole-drain-{…}` (2026-11-27) |
-| Overflow from a manhole/closed chamber, missing manhole cover, "unsure" | **Manual check** — sewers are claimed by both Acts | none |
+| Overflow from a **manhole or closed chamber** | BWSSB (Sewerage), helpline **1916** | `rule-sewer-overflow-bwssb-{…}` (2026-11-27) |
+| Missing manhole cover, "unsure" | **Manual check** — a cover may belong to sewers or other utilities | none |
 
 Each corporation's channel is helpline **1533** (`tel:1533`).
 
@@ -41,7 +42,7 @@ Rules may now carry `condition: "answer:<questionId>=<value>"`; such a rule appl
 
 - **Helpline scope**: no official page states which complaint types 1533 accepts (`intake_scope_status: NOT_ESTABLISHED`). The app offers 1533 as the responsible corporation's official helpline, not as a confirmed intake for a specific category.
 - **Sewage overflows**: BWSSB Act s.63 and GBGA Act s.197(1)(b) both vest sewers — conflicting.
-- **Sewers and closed chambers**: BWSSB Act s.63 and GBGA Act s.197(1)(b) both vest sewers. BWSSB's site lists amendments up to 2021–2022 that the FAOLEX copy (to 1984) does not include, so a current text of s.63 is still needed. The review question now separates roadside rainwater drains (corporation: GBGA First Schedule (1)(vi) "storm water drains", s.15(1)) from manholes/closed chambers; only the former are routed.
+- **Sewers (resolved 2026-11-27)**: a newer text of the BWSSB Act, as amended to Act 5 of 2011 (https://prsindia.org/files/bills_acts/acts_states/karnataka/1964/1964KR36.pdf), keeps s.63(1) vesting street sewers in the Board, s.64(2) "The Board shall maintain and keep in repair all Board sewers", and defines the area as the former BBMP jurisdiction (s.2(1a), 2010). The GBGA Act's s.197(1)(b) overlap has no overriding clause and the BWSSB Act is not repealed, so sewer overflows route to BWSSB; the overlap is noted on each rule. The review question separates roadside rainwater drains (corporation: GBGA First Schedule (1)(vi), s.15(1)) from manholes/closed chambers (BWSSB); missing manhole covers stay a manual check.
 - **Water pipes**: the GBGA Act lists "water supply" as a corporation function but does not vest water works in it; BWSSB Act s.26 does vest them in the Board. Coverage assumes the corporation areas lie within Bengaluru Urban district.
 - **Department names**: corporation sites do not publish department names, so departments are named by statutory function, e.g. "Street lighting (statutory function)".
 - National highways and other roads not vested in the corporation are outside these rules.
