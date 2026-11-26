@@ -35,7 +35,9 @@
     "supported_issue_types": [
       "pothole_road_damage",
       "garbage_dumping",
-      "streetlight_fault"
+      "streetlight_fault",
+      "water_leakage_sewage",
+      "open_manhole"
     ],
     "active": true,
     "verification_status": "UNVERIFIED",
@@ -49,7 +51,7 @@
     "official_url_checked": "https://bengalurucentral.karnataka.gov.in/home",
     "page_loaded_ok": true,
     "coverage_statement": null,
-    "ownership_statement": "The city corporation is legally responsible for roads, solid waste management and street lighting (Greater Bengaluru Governance Act, 2024 (Karnataka Act 36 of 2025), text via PRS: s.111, First Schedule (1)(iv), (vi), (xvii); s.220).",
+    "ownership_statement": "The city corporation is legally responsible for roads, storm water drains, solid waste management and street lighting (Greater Bengaluru Governance Act, 2024 (Karnataka Act 36 of 2025), text via PRS: s.111, First Schedule (1)(iv), (vi), (xvii); s.15(1); s.220).",
     "helpline_displayed": "1533",
     "date_checked": "2026-11-26",
     "reviewer": "Kabir",
@@ -118,7 +120,9 @@
     "supported_issue_types": [
       "pothole_road_damage",
       "garbage_dumping",
-      "streetlight_fault"
+      "streetlight_fault",
+      "water_leakage_sewage",
+      "open_manhole"
     ],
     "active": true,
     "verification_status": "UNVERIFIED",
@@ -132,7 +136,7 @@
     "official_url_checked": "https://bengalurunorth.karnataka.gov.in/home",
     "page_loaded_ok": true,
     "coverage_statement": null,
-    "ownership_statement": "The city corporation is legally responsible for roads, solid waste management and street lighting (Greater Bengaluru Governance Act, 2024 (Karnataka Act 36 of 2025), text via PRS: s.111, First Schedule (1)(iv), (vi), (xvii); s.220).",
+    "ownership_statement": "The city corporation is legally responsible for roads, storm water drains, solid waste management and street lighting (Greater Bengaluru Governance Act, 2024 (Karnataka Act 36 of 2025), text via PRS: s.111, First Schedule (1)(iv), (vi), (xvii); s.15(1); s.220).",
     "helpline_displayed": "1533",
     "date_checked": "2026-11-26",
     "reviewer": "Kabir",
@@ -147,7 +151,9 @@
     "supported_issue_types": [
       "pothole_road_damage",
       "garbage_dumping",
-      "streetlight_fault"
+      "streetlight_fault",
+      "water_leakage_sewage",
+      "open_manhole"
     ],
     "active": true,
     "verification_status": "UNVERIFIED",
@@ -161,7 +167,7 @@
     "official_url_checked": "https://bengalurusouth.karnataka.gov.in/home",
     "page_loaded_ok": true,
     "coverage_statement": null,
-    "ownership_statement": "The city corporation is legally responsible for roads, solid waste management and street lighting (Greater Bengaluru Governance Act, 2024 (Karnataka Act 36 of 2025), text via PRS: s.111, First Schedule (1)(iv), (vi), (xvii); s.220).",
+    "ownership_statement": "The city corporation is legally responsible for roads, storm water drains, solid waste management and street lighting (Greater Bengaluru Governance Act, 2024 (Karnataka Act 36 of 2025), text via PRS: s.111, First Schedule (1)(iv), (vi), (xvii); s.15(1); s.220).",
     "helpline_displayed": "1533",
     "date_checked": "2026-11-26",
     "reviewer": "Kabir",
@@ -176,7 +182,9 @@
     "supported_issue_types": [
       "pothole_road_damage",
       "garbage_dumping",
-      "streetlight_fault"
+      "streetlight_fault",
+      "water_leakage_sewage",
+      "open_manhole"
     ],
     "active": true,
     "verification_status": "UNVERIFIED",
@@ -190,7 +198,7 @@
     "official_url_checked": "https://bengalurueast.karnataka.gov.in/home",
     "page_loaded_ok": true,
     "coverage_statement": null,
-    "ownership_statement": "The city corporation is legally responsible for roads, solid waste management and street lighting (Greater Bengaluru Governance Act, 2024 (Karnataka Act 36 of 2025), text via PRS: s.111, First Schedule (1)(iv), (vi), (xvii); s.220).",
+    "ownership_statement": "The city corporation is legally responsible for roads, storm water drains, solid waste management and street lighting (Greater Bengaluru Governance Act, 2024 (Karnataka Act 36 of 2025), text via PRS: s.111, First Schedule (1)(iv), (vi), (xvii); s.15(1); s.220).",
     "helpline_displayed": "1533",
     "date_checked": "2026-11-26",
     "reviewer": "Kabir",
@@ -205,7 +213,9 @@
     "supported_issue_types": [
       "pothole_road_damage",
       "garbage_dumping",
-      "streetlight_fault"
+      "streetlight_fault",
+      "water_leakage_sewage",
+      "open_manhole"
     ],
     "active": true,
     "verification_status": "UNVERIFIED",
@@ -219,7 +229,7 @@
     "official_url_checked": "https://bengaluruwest.karnataka.gov.in/home",
     "page_loaded_ok": true,
     "coverage_statement": null,
-    "ownership_statement": "The city corporation is legally responsible for roads, solid waste management and street lighting (Greater Bengaluru Governance Act, 2024 (Karnataka Act 36 of 2025), text via PRS: s.111, First Schedule (1)(iv), (vi), (xvii); s.220).",
+    "ownership_statement": "The city corporation is legally responsible for roads, storm water drains, solid waste management and street lighting (Greater Bengaluru Governance Act, 2024 (Karnataka Act 36 of 2025), text via PRS: s.111, First Schedule (1)(iv), (vi), (xvii); s.15(1); s.220).",
     "helpline_displayed": "1533",
     "date_checked": "2026-11-26",
     "reviewer": "Kabir",

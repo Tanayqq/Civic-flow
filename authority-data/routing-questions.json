@@ -182,9 +182,15 @@
             "requires_manual_check": false
           },
           {
+            "value": "rainwater_drain",
+            "en": "Overflow from a roadside rainwater drain (open or slab-covered)",
+            "kn": "ರಸ್ತೆಬದಿಯ ಮಳೆನೀರು ಚರಂಡಿಯಿಂದ ಉಕ್ಕಿ ಹರಿಯುತ್ತಿದೆ (ತೆರೆದ ಅಥವಾ ಚಪ್ಪಡಿ ಮುಚ್ಚಿದ)",
+            "requires_manual_check": false
+          },
+          {
             "value": "overflow",
-            "en": "Overflow from a drain or chamber",
-            "kn": "ಚರಂಡಿ ಅಥವಾ ಗುಂಡಿಯಿಂದ ಉಕ್ಕಿ ಹರಿಯುತ್ತಿದೆ",
+            "en": "Overflow from a manhole or closed chamber",
+            "kn": "ಮ್ಯಾನ್‌ಹೋಲ್ ಅಥವಾ ಮುಚ್ಚಿದ ಗುಂಡಿಯಿಂದ ಉಕ್ಕಿ ಹರಿಯುತ್ತಿದೆ",
             "requires_manual_check": false
           },
           {
@@ -317,6 +323,12 @@
             "value": "floor_excavation",
             "en": "Dug-up or broken flooring",
             "kn": "ಅಗೆದ ಅಥವಾ ಮುರಿದ ನೆಲ",
+            "requires_manual_check": false
+          },
+          {
+            "value": "rainwater_drain_slab",
+            "en": "Broken or missing slab over a roadside rainwater drain",
+            "kn": "ರಸ್ತೆಬದಿಯ ಮಳೆನೀರು ಚರಂಡಿಯ ಚಪ್ಪಡಿ ಮುರಿದಿದೆ ಅಥವಾ ಇಲ್ಲ",
             "requires_manual_check": false
           },
           {

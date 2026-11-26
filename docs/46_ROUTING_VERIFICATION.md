@@ -10,7 +10,8 @@ Reviewer: **Kabir** · Date: **2026-11-26**
 | Garbage | The ward's city corporation (Solid waste management) | `rule-swm-{…}` |
 | Streetlights | The ward's city corporation (Street lighting) | `rule-streetlight-{…}` |
 | Water **pipe leaks** (citizen answers "pipe leak") | BWSSB (Water supply), helpline **1916** | `rule-water-pipe-bwssb-{…}` (2026-11-27) |
-| Sewage overflow, "unsure", open manholes | **Manual check** — ownership conflicting or depends on drain type | none |
+| Roadside **rainwater drain** overflow, or broken/missing slab over one | The ward's city corporation (Storm water drains), helpline **1533** | `rule-water-drain-{…}`, `rule-manhole-drain-{…}` (2026-11-27) |
+| Overflow from a manhole/closed chamber, missing manhole cover, "unsure" | **Manual check** — sewers are claimed by both Acts | none |
 
 Each corporation's channel is helpline **1533** (`tel:1533`).
 
@@ -40,7 +41,7 @@ Rules may now carry `condition: "answer:<questionId>=<value>"`; such a rule appl
 
 - **Helpline scope**: no official page states which complaint types 1533 accepts (`intake_scope_status: NOT_ESTABLISHED`). The app offers 1533 as the responsible corporation's official helpline, not as a confirmed intake for a specific category.
 - **Sewage overflows**: BWSSB Act s.63 and GBGA Act s.197(1)(b) both vest sewers — conflicting.
-- **Open manholes**: sewer manholes are BWSSB's (s.63), storm-water-drain manholes the corporation's (GBGA First Schedule (1)(vi)); citizens usually cannot tell which.
+- **Sewers and closed chambers**: BWSSB Act s.63 and GBGA Act s.197(1)(b) both vest sewers. BWSSB's site lists amendments up to 2021–2022 that the FAOLEX copy (to 1984) does not include, so a current text of s.63 is still needed. The review question now separates roadside rainwater drains (corporation: GBGA First Schedule (1)(vi) "storm water drains", s.15(1)) from manholes/closed chambers; only the former are routed.
 - **Water pipes**: the GBGA Act lists "water supply" as a corporation function but does not vest water works in it; BWSSB Act s.26 does vest them in the Board. Coverage assumes the corporation areas lie within Bengaluru Urban district.
 - **Department names**: corporation sites do not publish department names, so departments are named by statutory function, e.g. "Street lighting (statutory function)".
 - National highways and other roads not vested in the corporation are outside these rules.
