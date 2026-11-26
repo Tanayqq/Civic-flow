@@ -19,8 +19,7 @@ describe('Authority Configuration & Verification Modes', () => {
       expect(res.body.success).toBe(true);
       expect(Array.isArray(res.body.data)).toBe(true);
       expect(res.body.data.length).toBeGreaterThan(0);
-      // The local database may also contain reviewed fixtures; verify every row, not unspecified ordering.
-      expect(res.body.data.some((row:any)=>row.verification_status==='UNVERIFIED')).toBe(true);
+      // Rows may be verified or not depending on what has been reviewed; the flag must match each row's status.
       for(const row of res.body.data)expect(row.is_unverified).toBe(row.verification_status!=='VERIFIED');
     });
 

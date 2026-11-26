@@ -65,3 +65,50 @@ describe('seed validator ward shape', () => {
     expect(isValidWardShape({ type: 'Polygon', coordinates: [[[77.59, 12.97], [77.6, 12.97], [77.6, 12.98]]] })).toBe(false);
   });
 });
+
+describe('verified-only routing seed', () => {
+  const ev = { reviewer: 'Sample Reviewer', date_checked: '2026-11-20', evidence_ref: 'https://official.example.invalid/evidence' };
+  const ready = { ...ev, active: true, identity_status: 'VERIFIED', intake_scope_status: 'NOT_ESTABLISHED', ownership_status: 'VERIFIED',
+    official_url_checked: 'https://official.example.invalid', page_loaded_ok: true, ownership_statement: 'Responsible under the Act.',
+    source: 'https://official.example.invalid/act', verified_by: 'Sample Reviewer', verification_date: '2026-11-20' };
+  const seedRouting = () => ({
+    authorities: [{ ...ok, authority_id: 'a', local_body_id: 'lb', official_website: 'https://a.example.invalid' },
+      { ...ok, authority_id: 'a-other-lb', local_body_id: 'lb-missing', official_website: 'https://b.example.invalid' },
+      { authority_id: 'a-unv', verification_status: 'UNVERIFIED' }],
+    departments: [{ ...ok, department_id: 'd', authority_id: 'a' }, { ...ok, department_id: 'd-orphan', authority_id: 'a-unv' }],
+    channels: [{ ...ready, channel_id: 'c', authority_id: 'a', verification_status: 'UNVERIFIED' },
+      { ...ready, channel_id: 'c-inactive', authority_id: 'a', active: false },
+      { ...ready, channel_id: 'c-unreviewed', authority_id: 'a', ownership_status: 'UNVERIFIED' }],
+    rules: [{ ...ready, rule_id: 'r', authority_id: 'a', department_id: 'd', local_body_id: 'lb', verification_status: 'VERIFIED' },
+      { ...ready, rule_id: 'r-bad-dept', authority_id: 'a', department_id: 'd-orphan', local_body_id: 'lb', verification_status: 'VERIFIED' },
+      { ...ready, rule_id: 'r-conflict', authority_id: 'a', department_id: 'd', local_body_id: 'lb', verification_status: 'VERIFIED', active: false, ownership_status: 'CONFLICTING' }],
+  });
+
+  it('loads only ready channels and rules hanging off loaded, verified records', async () => {
+    const { selectVerifiedRouting } = await import('../infrastructure/seed-loader');
+    const r = selectVerifiedRouting(seedRouting(), new Set(['lb']));
+    expect(r.authorities.map(a => a.authority_id)).toEqual(['a']);
+    expect(r.departments.map(d => d.department_id)).toEqual(['d']);
+    expect(r.channels.map(c => c.channel_id)).toEqual(['c']);
+    expect(r.rules.map(x => x.rule_id)).toEqual(['r']);
+    expect(r.skipped).toEqual(expect.arrayContaining(['authorities a-other-lb', 'submission-channels c-inactive', 'submission-channels c-unreviewed', 'routing-rules r-bad-dept', 'routing-rules r-conflict']));
+  });
+
+  it('refuses a VERIFIED authority that fails production checks', async () => {
+    const { selectVerifiedRouting } = await import('../infrastructure/seed-loader');
+    const s = seedRouting(); s.authorities[0].verified_by = 'TODO: human verifier';
+    expect(() => selectVerifiedRouting(s, new Set(['lb']))).toThrow(/production checks/);
+  });
+
+  it('real repository data: 15 corporation rules for potholes, garbage and streetlights, none for BWSSB/BESCOM', async () => {
+    const fs = await import('fs'); const path = await import('path');
+    const { selectVerifiedRouting } = await import('../infrastructure/seed-loader');
+    const read = (f: string) => JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../authority-data', f), 'utf8'));
+    const lbs = new Set<string>(read('local-bodies.json').map((l: any) => l.local_body_id));
+    const r = selectVerifiedRouting({ authorities: read('authorities.json'), departments: read('departments.json'), channels: read('submission-channels.json'), rules: read('routing-rules.json') }, lbs);
+    expect(r.rules).toHaveLength(15);
+    expect(new Set(r.rules.map(x => x.issue_type))).toEqual(new Set(['pothole_road_damage', 'garbage_dumping', 'streetlight_fault']));
+    expect(r.rules.every(x => x.authority_id.endsWith('-corp'))).toBe(true);
+    expect(r.channels.map(c => c.endpoint_ref)).toEqual(Array(5).fill('tel:1533'));
+  });
+});

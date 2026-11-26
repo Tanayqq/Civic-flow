@@ -33,10 +33,11 @@
     "method": "phone",
     "endpoint_ref": "tel:1533",
     "supported_issue_types": [
+      "pothole_road_damage",
       "garbage_dumping",
-      "pothole_road_damage"
+      "streetlight_fault"
     ],
-    "active": false,
+    "active": true,
     "verification_status": "UNVERIFIED",
     "source": "https://bengalurucentral.karnataka.gov.in/home",
     "verification_date": "2026-11-26",
@@ -44,16 +45,16 @@
     "permission_note": "Toll-free citizen emergency civic helpline",
     "identity_status": "VERIFIED",
     "intake_scope_status": "NOT_ESTABLISHED",
-    "ownership_status": "UNVERIFIED",
+    "ownership_status": "VERIFIED",
     "official_url_checked": "https://bengalurucentral.karnataka.gov.in/home",
     "page_loaded_ok": true,
     "coverage_statement": null,
-    "ownership_statement": null,
+    "ownership_statement": "The city corporation is legally responsible for roads, solid waste management and street lighting (Greater Bengaluru Governance Act, 2024 (Karnataka Act 36 of 2025), text via PRS: s.111, First Schedule (1)(iv), (vi), (xvii); s.220).",
     "helpline_displayed": "1533",
     "date_checked": "2026-11-26",
     "reviewer": "Kabir",
-    "evidence_ref": "Official site home page shows \"Helpline: 1533\" (checked 2026-11-26).",
-    "notes": "Identity checked on the official page. The page lists 1533 as the helpline but does not say which complaint types it takes. Ownership (who handles which issue) not yet reviewed; channel stays inactive."
+    "evidence_ref": "Official site home page shows \"Helpline: 1533\" (checked 2026-11-26). Ownership: https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf.",
+    "notes": "Identity from the official site; ownership from the Act. Issue types reflect what the corporation is responsible for, not a stated helpline scope (intake scope not established)."
   },
   {
     "channel_id": "chan-bwssb-helpline-1916",
@@ -116,10 +117,11 @@
     "method": "phone",
     "endpoint_ref": "tel:1533",
     "supported_issue_types": [
+      "pothole_road_damage",
       "garbage_dumping",
-      "pothole_road_damage"
+      "streetlight_fault"
     ],
-    "active": false,
+    "active": true,
     "verification_status": "UNVERIFIED",
     "source": "https://bengalurunorth.karnataka.gov.in/home",
     "verification_date": "2026-11-26",
@@ -127,16 +129,16 @@
     "permission_note": "Toll-free citizen emergency civic helpline",
     "identity_status": "VERIFIED",
     "intake_scope_status": "NOT_ESTABLISHED",
-    "ownership_status": "UNVERIFIED",
+    "ownership_status": "VERIFIED",
     "official_url_checked": "https://bengalurunorth.karnataka.gov.in/home",
     "page_loaded_ok": true,
     "coverage_statement": null,
-    "ownership_statement": null,
+    "ownership_statement": "The city corporation is legally responsible for roads, solid waste management and street lighting (Greater Bengaluru Governance Act, 2024 (Karnataka Act 36 of 2025), text via PRS: s.111, First Schedule (1)(iv), (vi), (xvii); s.220).",
     "helpline_displayed": "1533",
     "date_checked": "2026-11-26",
     "reviewer": "Kabir",
-    "evidence_ref": "Official site home page shows \"Helpline: 1533\" (checked 2026-11-26).",
-    "notes": "Identity checked on the official page. The page lists 1533 as the helpline but does not say which complaint types it takes. Ownership (who handles which issue) not yet reviewed; channel stays inactive."
+    "evidence_ref": "Official site home page shows \"Helpline: 1533\" (checked 2026-11-26). Ownership: https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf.",
+    "notes": "Identity from the official site; ownership from the Act. Issue types reflect what the corporation is responsible for, not a stated helpline scope (intake scope not established)."
   },
   {
     "channel_id": "chan-gba-helpline-1533-south",
@@ -144,10 +146,11 @@
     "method": "phone",
     "endpoint_ref": "tel:1533",
     "supported_issue_types": [
+      "pothole_road_damage",
       "garbage_dumping",
-      "pothole_road_damage"
+      "streetlight_fault"
     ],
-    "active": false,
+    "active": true,
     "verification_status": "UNVERIFIED",
     "source": "https://bengalurusouth.karnataka.gov.in/home",
     "verification_date": "2026-11-26",
@@ -155,16 +158,16 @@
     "permission_note": "Toll-free citizen emergency civic helpline",
     "identity_status": "VERIFIED",
     "intake_scope_status": "NOT_ESTABLISHED",
-    "ownership_status": "UNVERIFIED",
+    "ownership_status": "VERIFIED",
     "official_url_checked": "https://bengalurusouth.karnataka.gov.in/home",
     "page_loaded_ok": true,
     "coverage_statement": null,
-    "ownership_statement": null,
+    "ownership_statement": "The city corporation is legally responsible for roads, solid waste management and street lighting (Greater Bengaluru Governance Act, 2024 (Karnataka Act 36 of 2025), text via PRS: s.111, First Schedule (1)(iv), (vi), (xvii); s.220).",
     "helpline_displayed": "1533",
     "date_checked": "2026-11-26",
     "reviewer": "Kabir",
-    "evidence_ref": "Official site home page shows \"Helpline: 1533\" (checked 2026-11-26).",
-    "notes": "Identity checked on the official page. The page lists 1533 as the helpline but does not say which complaint types it takes. Ownership (who handles which issue) not yet reviewed; channel stays inactive."
+    "evidence_ref": "Official site home page shows \"Helpline: 1533\" (checked 2026-11-26). Ownership: https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf.",
+    "notes": "Identity from the official site; ownership from the Act. Issue types reflect what the corporation is responsible for, not a stated helpline scope (intake scope not established)."
   },
   {
     "channel_id": "chan-gba-helpline-1533-east",
@@ -172,10 +175,11 @@
     "method": "phone",
     "endpoint_ref": "tel:1533",
     "supported_issue_types": [
+      "pothole_road_damage",
       "garbage_dumping",
-      "pothole_road_damage"
+      "streetlight_fault"
     ],
-    "active": false,
+    "active": true,
     "verification_status": "UNVERIFIED",
     "source": "https://bengalurueast.karnataka.gov.in/home",
     "verification_date": "2026-11-26",
@@ -183,16 +187,16 @@
     "permission_note": "Toll-free citizen emergency civic helpline",
     "identity_status": "VERIFIED",
     "intake_scope_status": "NOT_ESTABLISHED",
-    "ownership_status": "UNVERIFIED",
+    "ownership_status": "VERIFIED",
     "official_url_checked": "https://bengalurueast.karnataka.gov.in/home",
     "page_loaded_ok": true,
     "coverage_statement": null,
-    "ownership_statement": null,
+    "ownership_statement": "The city corporation is legally responsible for roads, solid waste management and street lighting (Greater Bengaluru Governance Act, 2024 (Karnataka Act 36 of 2025), text via PRS: s.111, First Schedule (1)(iv), (vi), (xvii); s.220).",
     "helpline_displayed": "1533",
     "date_checked": "2026-11-26",
     "reviewer": "Kabir",
-    "evidence_ref": "Official site home page shows \"Helpline: 1533\" (checked 2026-11-26).",
-    "notes": "Identity checked on the official page. The page lists 1533 as the helpline but does not say which complaint types it takes. Ownership (who handles which issue) not yet reviewed; channel stays inactive."
+    "evidence_ref": "Official site home page shows \"Helpline: 1533\" (checked 2026-11-26). Ownership: https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf.",
+    "notes": "Identity from the official site; ownership from the Act. Issue types reflect what the corporation is responsible for, not a stated helpline scope (intake scope not established)."
   },
   {
     "channel_id": "chan-gba-helpline-1533-west",
@@ -200,10 +204,11 @@
     "method": "phone",
     "endpoint_ref": "tel:1533",
     "supported_issue_types": [
+      "pothole_road_damage",
       "garbage_dumping",
-      "pothole_road_damage"
+      "streetlight_fault"
     ],
-    "active": false,
+    "active": true,
     "verification_status": "UNVERIFIED",
     "source": "https://bengaluruwest.karnataka.gov.in/home",
     "verification_date": "2026-11-26",
@@ -211,15 +216,15 @@
     "permission_note": "Toll-free citizen emergency civic helpline",
     "identity_status": "VERIFIED",
     "intake_scope_status": "NOT_ESTABLISHED",
-    "ownership_status": "UNVERIFIED",
+    "ownership_status": "VERIFIED",
     "official_url_checked": "https://bengaluruwest.karnataka.gov.in/home",
     "page_loaded_ok": true,
     "coverage_statement": null,
-    "ownership_statement": null,
+    "ownership_statement": "The city corporation is legally responsible for roads, solid waste management and street lighting (Greater Bengaluru Governance Act, 2024 (Karnataka Act 36 of 2025), text via PRS: s.111, First Schedule (1)(iv), (vi), (xvii); s.220).",
     "helpline_displayed": "1533",
     "date_checked": "2026-11-26",
     "reviewer": "Kabir",
-    "evidence_ref": "Official site home page shows \"Helpline: 1533\" (checked 2026-11-26).",
-    "notes": "Identity checked on the official page. The page lists 1533 as the helpline but does not say which complaint types it takes. Ownership (who handles which issue) not yet reviewed; channel stays inactive."
+    "evidence_ref": "Official site home page shows \"Helpline: 1533\" (checked 2026-11-26). Ownership: https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf.",
+    "notes": "Identity from the official site; ownership from the Act. Issue types reflect what the corporation is responsible for, not a stated helpline scope (intake scope not established)."
   }
 ]

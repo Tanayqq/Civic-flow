@@ -79,11 +79,43 @@ async function upsertWard(feat: any) {
 }
 
 /** Production-safe load of verified wards only; never touches categories, authorities, channels, rules or service areas. */
+export interface VerifiedRouting { authorities: any[]; departments: any[]; channels: any[]; rules: any[]; skipped: string[] }
+
+/**
+ * Picks who-to-file-with records for the verified-only load: VERIFIED authorities and departments, plus channels and
+ * rules that pass production's evidence checks (active, reviewed identity/scope/ownership). Everything must hang off
+ * records that are themselves loaded. A VERIFIED authority/department failing checks is a data error and throws;
+ * a channel/rule failing checks is simply not ready yet and is skipped.
+ */
+export function selectVerifiedRouting(seed: { authorities: any[]; departments: any[]; channels: any[]; rules: any[] }, localBodyIds: Set<string>): VerifiedRouting {
+  const skipped: string[] = [];
+  const errors: string[] = [];
+  const keep = <T>(rows: T[], file: string, idField: string, ok: (r: any) => boolean, strict: boolean) => rows.filter((r: any) => {
+    const problems = checkRecordErrors(file, r, idField, true);
+    if (strict && r.verification_status === 'VERIFIED' && problems.length) errors.push(...problems.map(p => `${file} ${r[idField]}: ${p}`));
+    // Channels/rules are gated by their evidence statuses (in problems), not the legacy verification_status label.
+    const take = (!strict || r.verification_status === 'VERIFIED') && problems.length === 0 && ok(r);
+    if (!take) skipped.push(`${file.replace('.json', '')} ${r[idField]}`);
+    return take;
+  });
+  const authorities = keep(seed.authorities, 'authorities.json', 'authority_id', a => !a.local_body_id || localBodyIds.has(a.local_body_id), true);
+  const authIds = new Set(authorities.map(a => a.authority_id));
+  const departments = keep(seed.departments, 'departments.json', 'department_id', d => authIds.has(d.authority_id), true);
+  const deptIds = new Set(departments.map(d => d.department_id));
+  const channels = keep(seed.channels, 'submission-channels.json', 'channel_id', c => authIds.has(c.authority_id), false);
+  const rules = keep(seed.rules, 'routing-rules.json', 'rule_id', r => authIds.has(r.authority_id) && deptIds.has(r.department_id) &&
+    (!r.local_body_id || localBodyIds.has(r.local_body_id)), false);
+  if (errors.length) throw new Error(`Verified records failed production checks:\n${errors.join('\n')}`);
+  return { authorities, departments, channels, rules, skipped };
+}
+
 export async function loadVerifiedGeography() {
   const picked = selectVerifiedGeography({
     states: readSeed('states.json'), districts: readSeed('districts.json'), apexBodies: readSeed('apex-bodies.json'),
     localBodies: readSeed('local-bodies.json'), wardFeatures: readSeed('wards.geojson').features,
   });
+  const routing = selectVerifiedRouting({ authorities: readSeed('authorities.json'), departments: readSeed('departments.json'),
+    channels: readSeed('submission-channels.json'), rules: readSeed('routing-rules.json') }, new Set(picked.localBodies.map(l => l.local_body_id)));
   await prisma.$executeRawUnsafe(`CREATE EXTENSION IF NOT EXISTS postgis;`);
   for (const s of picked.states) await prisma.state.upsert({ where: { state_id: s.state_id }, update: s, create: s });
   for (const d of picked.districts) await prisma.district.upsert({ where: { district_id: d.district_id }, update: d, create: d });
@@ -91,10 +123,16 @@ export async function loadVerifiedGeography() {
   for (const l of picked.localBodies) await prisma.localBody.upsert({ where: { local_body_id: l.local_body_id }, update: l, create: l });
   for (const w of picked.wards) await upsertWard(w);
   await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS ward_boundary_gist_idx ON "Ward" USING GIST (boundary);`);
+  for (const a of routing.authorities) await prisma.authority.upsert({ where: { authority_id: a.authority_id }, update: a, create: a });
+  for (const d of routing.departments) await prisma.department.upsert({ where: { department_id: d.department_id }, update: d, create: d });
+  for (const c of routing.channels) await prisma.submissionChannel.upsert({ where: { channel_id: c.channel_id }, update: c, create: c });
+  for (const r of routing.rules) await prisma.routingRule.upsert({ where: { rule_id: r.rule_id }, update: r, create: r });
   console.log(`Loaded ${picked.wards.length} VERIFIED wards, ${picked.localBodies.length} local bodies, ${picked.apexBodies.length} apex bodies, ` +
     `${picked.districts.length} districts and ${picked.states.length} states (parents keep their own status).`);
+  console.log(`Loaded ${routing.authorities.length} authorities, ${routing.departments.length} departments, ${routing.channels.length} channels and ${routing.rules.length} routing rules that pass production evidence checks.`);
   if (picked.skipped.length) console.log(`Skipped (not VERIFIED or parent not VERIFIED): ${picked.skipped.join(', ')}`);
-  return picked;
+  if (routing.skipped.length) console.log(`Skipped routing records (not verified or not ready): ${routing.skipped.join(', ')}`);
+  return { ...picked, routing };
 }
 
 export async function loadSeedData(modeParam?: SeedMode) {

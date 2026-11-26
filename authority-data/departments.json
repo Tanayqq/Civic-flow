@@ -1,29 +1,5 @@
 [
   {
-    "department_id": "dept-swm-central",
-    "authority_id": "auth-blr-central-corp",
-    "name": "Solid Waste Management Department",
-    "supported_issue_types": [
-      "garbage_dumping"
-    ],
-    "verification_status": "UNVERIFIED",
-    "source": "TODO: needs human verification (previously cited: GBA City Corporation Organogram)",
-    "verification_date": "2026-09-30",
-    "verified_by": "TODO: human verifier"
-  },
-  {
-    "department_id": "dept-roads-central",
-    "authority_id": "auth-blr-central-corp",
-    "name": "Road Infrastructure & Engineering Department",
-    "supported_issue_types": [
-      "pothole_road_damage"
-    ],
-    "verification_status": "UNVERIFIED",
-    "source": "TODO: needs human verification (previously cited: GBA City Corporation Organogram)",
-    "verification_date": "2026-09-30",
-    "verified_by": "TODO: human verifier"
-  },
-  {
     "department_id": "dept-bwssb-water-sanitary",
     "authority_id": "auth-bwssb",
     "name": "Water Supply & Sewerage Maintenance",
@@ -47,5 +23,185 @@
     "source": "TODO: needs human verification (previously cited: BESCOM Public Citizen Charter)",
     "verification_date": "2026-09-30",
     "verified_by": "TODO: human verifier"
+  },
+  {
+    "department_id": "dept-roads-central",
+    "authority_id": "auth-blr-central-corp",
+    "name": "Roads and footpaths (statutory function)",
+    "supported_issue_types": [
+      "pothole_road_damage"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
+    "verification_date": "2026-11-26",
+    "verified_by": "Kabir"
+  },
+  {
+    "department_id": "dept-swm-central",
+    "authority_id": "auth-blr-central-corp",
+    "name": "Solid waste management (statutory function)",
+    "supported_issue_types": [
+      "garbage_dumping"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
+    "verification_date": "2026-11-26",
+    "verified_by": "Kabir"
+  },
+  {
+    "department_id": "dept-streetlights-central",
+    "authority_id": "auth-blr-central-corp",
+    "name": "Street lighting (statutory function)",
+    "supported_issue_types": [
+      "streetlight_fault"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
+    "verification_date": "2026-11-26",
+    "verified_by": "Kabir"
+  },
+  {
+    "department_id": "dept-roads-north",
+    "authority_id": "auth-blr-north-corp",
+    "name": "Roads and footpaths (statutory function)",
+    "supported_issue_types": [
+      "pothole_road_damage"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
+    "verification_date": "2026-11-26",
+    "verified_by": "Kabir"
+  },
+  {
+    "department_id": "dept-swm-north",
+    "authority_id": "auth-blr-north-corp",
+    "name": "Solid waste management (statutory function)",
+    "supported_issue_types": [
+      "garbage_dumping"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
+    "verification_date": "2026-11-26",
+    "verified_by": "Kabir"
+  },
+  {
+    "department_id": "dept-streetlights-north",
+    "authority_id": "auth-blr-north-corp",
+    "name": "Street lighting (statutory function)",
+    "supported_issue_types": [
+      "streetlight_fault"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
+    "verification_date": "2026-11-26",
+    "verified_by": "Kabir"
+  },
+  {
+    "department_id": "dept-roads-south",
+    "authority_id": "auth-blr-south-corp",
+    "name": "Roads and footpaths (statutory function)",
+    "supported_issue_types": [
+      "pothole_road_damage"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
+    "verification_date": "2026-11-26",
+    "verified_by": "Kabir"
+  },
+  {
+    "department_id": "dept-swm-south",
+    "authority_id": "auth-blr-south-corp",
+    "name": "Solid waste management (statutory function)",
+    "supported_issue_types": [
+      "garbage_dumping"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
+    "verification_date": "2026-11-26",
+    "verified_by": "Kabir"
+  },
+  {
+    "department_id": "dept-streetlights-south",
+    "authority_id": "auth-blr-south-corp",
+    "name": "Street lighting (statutory function)",
+    "supported_issue_types": [
+      "streetlight_fault"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
+    "verification_date": "2026-11-26",
+    "verified_by": "Kabir"
+  },
+  {
+    "department_id": "dept-roads-east",
+    "authority_id": "auth-blr-east-corp",
+    "name": "Roads and footpaths (statutory function)",
+    "supported_issue_types": [
+      "pothole_road_damage"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
+    "verification_date": "2026-11-26",
+    "verified_by": "Kabir"
+  },
+  {
+    "department_id": "dept-swm-east",
+    "authority_id": "auth-blr-east-corp",
+    "name": "Solid waste management (statutory function)",
+    "supported_issue_types": [
+      "garbage_dumping"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
+    "verification_date": "2026-11-26",
+    "verified_by": "Kabir"
+  },
+  {
+    "department_id": "dept-streetlights-east",
+    "authority_id": "auth-blr-east-corp",
+    "name": "Street lighting (statutory function)",
+    "supported_issue_types": [
+      "streetlight_fault"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
+    "verification_date": "2026-11-26",
+    "verified_by": "Kabir"
+  },
+  {
+    "department_id": "dept-roads-west",
+    "authority_id": "auth-blr-west-corp",
+    "name": "Roads and footpaths (statutory function)",
+    "supported_issue_types": [
+      "pothole_road_damage"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
+    "verification_date": "2026-11-26",
+    "verified_by": "Kabir"
+  },
+  {
+    "department_id": "dept-swm-west",
+    "authority_id": "auth-blr-west-corp",
+    "name": "Solid waste management (statutory function)",
+    "supported_issue_types": [
+      "garbage_dumping"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
+    "verification_date": "2026-11-26",
+    "verified_by": "Kabir"
+  },
+  {
+    "department_id": "dept-streetlights-west",
+    "authority_id": "auth-blr-west-corp",
+    "name": "Street lighting (statutory function)",
+    "supported_issue_types": [
+      "streetlight_fault"
+    ],
+    "verification_status": "VERIFIED",
+    "source": "https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.pdf",
+    "verification_date": "2026-11-26",
+    "verified_by": "Kabir"
   }
 ]
