@@ -62,10 +62,9 @@
     "method": "phone",
     "endpoint_ref": "tel:1916",
     "supported_issue_types": [
-      "water_leakage_sewage",
-      "open_manhole"
+      "water_leakage_sewage"
     ],
-    "active": false,
+    "active": true,
     "verification_status": "UNVERIFIED",
     "source": "https://bwssb.karnataka.gov.in/en",
     "verification_date": "2026-11-26",
@@ -73,16 +72,16 @@
     "permission_note": "24x7 water and sewerage grievance helpline",
     "identity_status": "VERIFIED",
     "intake_scope_status": "NOT_ESTABLISHED",
-    "ownership_status": "UNVERIFIED",
+    "ownership_status": "VERIFIED",
     "official_url_checked": "https://bwssb.karnataka.gov.in/en",
     "page_loaded_ok": true,
     "coverage_statement": null,
-    "ownership_statement": null,
+    "ownership_statement": "BWSSB is responsible for water supply pipes (Bangalore Water Supply and Sewerage Act, 1964 (Karnataka Act 36 of 1964), text via FAOLEX (amended to 1984): s.15(1), s.26).",
     "helpline_displayed": "1916",
     "date_checked": "2026-11-26",
     "reviewer": "Kabir",
-    "evidence_ref": "Official site shows \"Helpline numbers: Call center-1916, Safa Mitra -14420\" (checked 2026-11-26).",
-    "notes": "Identity checked on the official page. Complaint-type scope not stated on readable official pages (Lodge Complaint page empty, Citizen Charter page errors, CMS is login-only). Ownership (who handles which issue) not yet reviewed; channel stays inactive."
+    "evidence_ref": "Official site shows \"Helpline numbers: Call center-1916, Safa Mitra -14420\" (checked 2026-11-26). Ownership: https://faolex.fao.org/docs/pdf/ind201320.pdf.",
+    "notes": "Identity from the official site; ownership of water supply pipes from the BWSSB Act. Used only for pipe leaks; which complaint types 1916 accepts is not stated (intake scope not established)."
   },
   {
     "channel_id": "chan-bescom-helpline-1912",

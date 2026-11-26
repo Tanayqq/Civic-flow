@@ -100,15 +100,18 @@ describe('verified-only routing seed', () => {
     expect(() => selectVerifiedRouting(s, new Set(['lb']))).toThrow(/production checks/);
   });
 
-  it('real repository data: 15 corporation rules for potholes, garbage and streetlights, none for BWSSB/BESCOM', async () => {
+  it('real repository data: 15 corporation rules, 5 BWSSB pipe-leak-only rules, nothing for BESCOM', async () => {
     const fs = await import('fs'); const path = await import('path');
     const { selectVerifiedRouting } = await import('../infrastructure/seed-loader');
     const read = (f: string) => JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../authority-data', f), 'utf8'));
     const lbs = new Set<string>(read('local-bodies.json').map((l: any) => l.local_body_id));
     const r = selectVerifiedRouting({ authorities: read('authorities.json'), departments: read('departments.json'), channels: read('submission-channels.json'), rules: read('routing-rules.json') }, lbs);
-    expect(r.rules).toHaveLength(15);
-    expect(new Set(r.rules.map(x => x.issue_type))).toEqual(new Set(['pothole_road_damage', 'garbage_dumping', 'streetlight_fault']));
-    expect(r.rules.every(x => x.authority_id.endsWith('-corp'))).toBe(true);
-    expect(r.channels.map(c => c.endpoint_ref)).toEqual(Array(5).fill('tel:1533'));
+    const corp = r.rules.filter(x => x.authority_id.endsWith('-corp')), water = r.rules.filter(x => x.authority_id === 'auth-bwssb');
+    expect(r.rules).toHaveLength(20);
+    expect(new Set(corp.map(x => x.issue_type))).toEqual(new Set(['pothole_road_damage', 'garbage_dumping', 'streetlight_fault']));
+    expect(corp.every(x => x.condition === 'default')).toBe(true);
+    expect(water.map(x => [x.issue_type, x.condition])).toEqual(Array(5).fill(['water_leakage_sewage', 'answer:water_observation=pipe_leak']));
+    expect(r.rules.some(x => x.authority_id === 'auth-bescom')).toBe(false);
+    expect(r.channels.map(c => c.endpoint_ref).sort()).toEqual([...Array(5).fill('tel:1533'), 'tel:1916']);
   });
 });

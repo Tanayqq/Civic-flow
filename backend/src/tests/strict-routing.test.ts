@@ -14,8 +14,12 @@ describe('Strict handoff responsibility lookup', () => {
   it('uses only verified default routing rules and verified linked records', async () => {
     const result = await resolveAuthorityData(13.3, 77.1, 'pothole_road_damage', true, true);
     expect(result.body.data.resolved).toBe(true);
-    expect(db.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ condition: 'default', verification_status: 'VERIFIED',
+    expect(db.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ condition: { in: ['default'] }, verification_status: 'VERIFIED',
       authority: { verification_status: 'VERIFIED' }, department: { verification_status: 'VERIFIED' } }), take: 2 }));
+  });
+  it('lets a rule apply only when the citizen gave its answer', async () => {
+    await resolveAuthorityData(13.3, 77.1, 'water_leakage_sewage', true, true, [{ questionId: 'water_observation', value: 'pipe_leak' }]);
+    expect(db.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ condition: { in: ['default', 'answer:water_observation=pipe_leak'] } }) }));
   });
   it('refuses multiple rules instead of selecting the first authority', async () => {
     db.findMany.mockResolvedValue([rule(), rule()]); const result = await resolveAuthorityData(13.3, 77.1, 'pothole_road_damage', true, true);

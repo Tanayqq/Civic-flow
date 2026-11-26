@@ -9,7 +9,8 @@ Reviewer: **Kabir** · Date: **2026-11-26**
 | Potholes / road damage | The ward's city corporation (Roads and footpaths) | `rule-pothole-{central,north,south,east,west}` |
 | Garbage | The ward's city corporation (Solid waste management) | `rule-swm-{…}` |
 | Streetlights | The ward's city corporation (Street lighting) | `rule-streetlight-{…}` |
-| Water leaks / sewage, open manholes | **Manual check** — ownership not proven | BWSSB rules stay inactive |
+| Water **pipe leaks** (citizen answers "pipe leak") | BWSSB (Water supply), helpline **1916** | `rule-water-pipe-bwssb-{…}` (2026-11-27) |
+| Sewage overflow, "unsure", open manholes | **Manual check** — ownership conflicting or depends on drain type | none |
 
 Each corporation's channel is helpline **1533** (`tel:1533`).
 
@@ -25,10 +26,22 @@ https://prsindia.org/files/bills_acts/acts_states/karnataka/2025/Act36of2025KA.p
 
 **Authority identity and helpline** — each corporation's official site (`https://bengaluru{name}.karnataka.gov.in/home`) shows "Helpline: 1533" (checked 2026-11-26). BWSSB (call centre 1916) and BESCOM (24x7 helpline 1912) identities are verified from their official sites but not used for routing.
 
+**BWSSB (2026-11-27)** — Bangalore Water Supply and Sewerage Act, 1964 (Karnataka Act 36 of 1964), text via FAOLEX (https://faolex.fao.org/docs/pdf/ind201320.pdf; amended to 1984; India Code refused automated access):
+
+- s.15(1) "The Board shall be charged with the general duty of providing a supply … of water in the Bangalore Metropolitan Area and of making adequate provision for the sewerage and the disposal of the sewage".
+- s.26 "all … pipes, taps, conduits and other works connected with the supply of water … shall vest in the Board and be subject to its control".
+- s.2(1) the area is "the area of the Bangalore District urban".
+- s.63(1) "all public sewers, all sewers in, alongside or under any public street … shall vest in the Board"; s.64(2) the Board maintains Board sewers; s.72 sewage and rain-water drains are distinct.
+- The GBGA Act repeals only the BBMP Act 2020 (s.361), so the BWSSB Act remains in force.
+
+Rules may now carry `condition: "answer:<questionId>=<value>"`; such a rule applies only when the citizen gave that answer.
+
 ## Not established
 
 - **Helpline scope**: no official page states which complaint types 1533 accepts (`intake_scope_status: NOT_ESTABLISHED`). The app offers 1533 as the responsible corporation's official helpline, not as a confirmed intake for a specific category.
-- **Water / sewage / manholes**: the Act lists "water supply" as a corporation function and s.197(1)(b) vests "all sewers, drains" in the corporation, while BWSSB operates under its own Act (1964). Conflicting; needs the BWSSB Act before any rule is activated.
+- **Sewage overflows**: BWSSB Act s.63 and GBGA Act s.197(1)(b) both vest sewers — conflicting.
+- **Open manholes**: sewer manholes are BWSSB's (s.63), storm-water-drain manholes the corporation's (GBGA First Schedule (1)(vi)); citizens usually cannot tell which.
+- **Water pipes**: the GBGA Act lists "water supply" as a corporation function but does not vest water works in it; BWSSB Act s.26 does vest them in the Board. Coverage assumes the corporation areas lie within Bengaluru Urban district.
 - **Department names**: corporation sites do not publish department names, so departments are named by statutory function, e.g. "Street lighting (statutory function)".
 - National highways and other roads not vested in the corporation are outside these rules.
 

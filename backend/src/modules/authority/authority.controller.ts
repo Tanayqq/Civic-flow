@@ -90,7 +90,7 @@ export async function resolveRoutingData(lat: number, lng: number, issueType: st
   if(station&&!requiresStation(checked))return {status:400,body:{success:false,error:{code:'INVALID_STATION_SELECTION',message:'Station selection conflicts with the premises answer'}}};
   const intake=await resolveStationIntake(issueType,checked,station);
   if(intake)return intake;
-  const result = await resolveAuthorityData(lat, lng, issueType, isProduction, true);
+  const result = await resolveAuthorityData(lat, lng, issueType, isProduction, true, answers);
   const raw = result.body.data || {};
   // Intake is deliberately not inferred from an authority name, URL or approximate address.
   // A separately verified intake-scope rule is required before enabling that path.
@@ -121,7 +121,7 @@ export async function searchStations(req:Request,res:Response,next:NextFunction)
   }catch(error){return next(error);}
 }
 
-export async function resolveAuthorityData(lat: number, lng: number, issueType: string, isProduction: boolean, strictHandoff = false): Promise<{ status: number; body: any }> {
+export async function resolveAuthorityData(lat: number, lng: number, issueType: string, isProduction: boolean, strictHandoff = false, answers: RoutingAnswer[] = []): Promise<{ status: number; body: any }> {
     // In production, ignore every record that is not VERIFIED
     if (isProduction) {
       const verifiedAuthorityCount = await prisma.authority.count({
@@ -285,9 +285,11 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
       return unresolved('Overlapping coverage needs manual responsibility verification.', 'OVERLAPPING_COVERAGE');
     }
     let ambiguousRule = false;
+    // A rule applies by default, or only when the citizen gave a specific answer (condition "answer:<questionId>=<value>").
+    const conditions = ['default', ...answers.map(a => `answer:${a.questionId}=${a.value}`)];
     const findRule = async (args: any) => {
       if (!strictHandoff) return prisma.routingRule.findFirst(args);
-      const rules = await prisma.routingRule.findMany({ ...args, where: { ...args.where, condition: 'default' }, take: 2 });
+      const rules = await prisma.routingRule.findMany({ ...args, where: { ...args.where, condition: { in: conditions } }, take: 2 });
       ambiguousRule = rules.length > 1;
       return rules[0] || null;
     };
