@@ -50,6 +50,10 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
+# Prisma CLI + migration engine, so the container can apply migrations on start
+# (Render's free plan has no pre-deploy command, and Docker builds cannot see the database URL).
+COPY --from=builder /app/node_modules/prisma ./node_modules/prisma
+COPY --from=builder /app/node_modules/@prisma/engines ./node_modules/@prisma/engines
 
 # Create non-root user and set permissions for security
 USER node
@@ -58,8 +62,11 @@ USER node
 EXPOSE 4000
 
 # Health check
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:${PORT:-4000}/health || exit 1
 
-# Start production server
-CMD ["node", "dist/server.js"]
+# Apply pending migrations, then start. If migrating fails the container exits and Render keeps the previous version live.
+# shortcut: runs on every start (free-tier cold starts add a few seconds), move to a pre-deploy command on a paid plan.
+# A database with tables but no Prisma migration history must be baselined first (`prisma migrate resolve --applied ...`);
+# production and local dev already have full history.
+CMD ["sh", "-c", "node node_modules/prisma/build/index.js migrate deploy && exec node dist/server.js"]
