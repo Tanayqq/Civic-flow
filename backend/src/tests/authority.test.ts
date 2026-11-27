@@ -25,18 +25,26 @@ describe('Authority Configuration & Verification Modes', () => {
 
     it('GET /api/authorities/resolve never presents sample geometry as confirmed responsibility', async () => {
       process.env.NODE_ENV = 'test';
-      const res = await request(app)
-        .get('/api/authorities/resolve')
-        .query({ lat: 12.9716, lng: 77.5946, issueType: 'pothole_road_damage' });
+      // The seeded wards are now verified GBA boundaries, so mark the ward under this point as sample for the check.
+      const flipped: { ward_id: string }[] = await prisma.$queryRawUnsafe(
+        `UPDATE "Ward" SET verification_status = 'SAMPLE' WHERE verification_status = 'VERIFIED' AND ST_Contains(boundary, ST_SetSRID(ST_MakePoint(77.5946, 12.9716), 4326)) RETURNING ward_id`);
+      try {
+        const res = await request(app)
+          .get('/api/authorities/resolve')
+          .query({ lat: 12.9716, lng: 77.5946, issueType: 'pothole_road_damage' });
 
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-      expect(res.body.data.resolution_type).toBe('NEEDS_MANUAL_CHECK');
-      expect(res.body.data.authority).toBeNull();
-      // Sample geometry must never be labelled official_polygon or presented as verified coverage
-      expect(res.body.data.ward?.ward_source).not.toBe('official_polygon');
-      expect(res.body.data.ward?.ward_source).not.toBe('official_polygon');
-      expect(res.body.data.routing_confidence).toBe('MANUAL_CHECK');
+        expect(res.status).toBe(200);
+        expect(res.body.success).toBe(true);
+        expect(res.body.data.resolution_type).toBe('NEEDS_MANUAL_CHECK');
+        expect(res.body.data.authority).toBeNull();
+        // Sample geometry must never be labelled official_polygon or presented as verified coverage
+        expect(res.body.data.ward?.ward_source).not.toBe('official_polygon');
+        expect(res.body.data.routing_confidence).toBe('MANUAL_CHECK');
+      } finally {
+        for (const w of flipped) {
+          await prisma.$executeRawUnsafe(`UPDATE "Ward" SET verification_status = 'VERIFIED' WHERE ward_id = $1`, w.ward_id);
+        }
+      }
     });
 
     it('GET /api/authorities/resolve distinguishes missing verified coverage (e.g. Tumkur without verified boundary)', async () => {
