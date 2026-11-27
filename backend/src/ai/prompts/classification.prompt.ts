@@ -30,7 +30,7 @@ export function buildClassificationUserPrompt(
   location?: string,
   hasPhoto?: boolean
 ): string {
-  return `Citizen Complaint: "${text}"
+  return `Citizen Complaint: ${text ? `"${text}"` : '(no description given; classify from the photo)'}
 ${location ? `Location: ${location}` : ''}
 ${hasPhoto ? `Evidence Attachment: Photo evidence attached` : ''}`;
 }

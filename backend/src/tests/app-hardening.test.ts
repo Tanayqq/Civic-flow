@@ -194,6 +194,32 @@ describe('App Hardening & AI Endpoints Security Guards', () => {
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
     });
 
+    it('classifies a photo when the optional description is left empty', async () => {
+      const jpeg = Buffer.alloc(50);
+      jpeg[0] = 0xff; jpeg[1] = 0xd8; jpeg[2] = 0xff;
+      const res = await request(app)
+        .post('/api/complaints/analyze')
+        .set('Cookie', authCookie)
+        .set('X-Requested-With', 'XMLHttpRequest')
+        .send({ text: '', hasPhoto: true, photoBase64: jpeg.toString('base64') });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.classification).toBeDefined();
+      expect(res.body.data.draft).toBeNull();
+    });
+
+    it('still rejects a request with neither a description nor a photo', async () => {
+      const res = await request(app)
+        .post('/api/complaints/analyze')
+        .set('Cookie', authCookie)
+        .set('X-Requested-With', 'XMLHttpRequest')
+        .send({ text: '   ', hasPhoto: false });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
     it('rejects decoded image exceeding 5 MB with 400 IMAGE_TOO_LARGE', async () => {
       // 5.1 MB decoded buffer (base64 is ~6.8 MB, fits under 7mb JSON body limit but exceeds 5 MB decoded limit)
       const oversizedBuf = Buffer.alloc(Math.floor(5.1 * 1024 * 1024));

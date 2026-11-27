@@ -55,15 +55,20 @@ const analyzeComplaintSchema = z
     hasPhoto: z.boolean().default(false),
     photoBase64: z.string().optional(),
   })
-  .refine((data) => Boolean(data.text || data.description), {
-    message: 'Complaint description is required (text or description field)',
+  .refine((data) => Boolean(data.text || data.description || data.photoBase64?.trim()), {
+    message: 'Complaint description or photo is required',
     path: ['text'],
   });
 
 export async function analyzeComplaint(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
-    const validated = analyzeComplaintSchema.parse(req.body);
-    const complaintText = (validated.text || validated.description)!;
+    // The capture screen's description is optional, so a photo alone must still be classified.
+    const body = { ...req.body };
+    for (const key of ['text', 'description'] as const) {
+      if (typeof body[key] === 'string' && body[key].trim() === '') delete body[key];
+    }
+    const validated = analyzeComplaintSchema.parse(body);
+    const complaintText = validated.text || validated.description || '';
 
     if (validated.photoBase64 && validated.photoBase64.trim() !== '') {
       // Decode base64 payload
@@ -101,7 +106,7 @@ export async function analyzeComplaint(req: AuthenticatedRequest, res: Response,
       photoBase64: validated.photoBase64,
     });
 
-    const draft = classification.category
+    const draft = classification.category && complaintText
       ? await aiService.draftComplaint(
           classification.category,
           complaintText,
