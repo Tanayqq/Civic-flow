@@ -141,7 +141,7 @@ CivicFlow backend is 100% portable and does not rely on any Render-specific APIs
 3. **Database & Storage**:
    Keep the same Neon connection string and S3/R2 bucket credentials.
 4. **Update CORS & DNS**:
-   Update `CORS_ORIGINS` in backend config and update `VITE_API_BASE_URL` in Vercel to point to your new host URL.
+   Update `CORS_ORIGINS` in backend config and update the `/api` and `/health` rewrite destinations in `frontend/vercel.json` to the new host URL (the frontend calls the API on its own origin so the login cookie stays first-party).
 5. **No Code Changes**:
    Zero application code changes required.
 

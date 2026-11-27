@@ -1,4 +1,6 @@
-export const SERVER_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+// Same-origin on purpose: Vercel (vercel.json) and the Vite dev server proxy /api and /health to the backend,
+// so the login cookie is first-party. A cross-site API URL breaks sign-in where third-party cookies are blocked (e.g. Safari).
+export const SERVER_BASE = '';
 export const API_BASE = `${SERVER_BASE}/api`;
 
 export async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {

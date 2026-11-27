@@ -19,8 +19,10 @@ import { locationRouter } from './modules/location/location.routes';
 
 export const app = express();
 
-// Trust reverse proxy (Render, Cloudflare, ALB) so rate limiting sees real client IPs (Item 6)
-app.set('trust proxy', 1);
+// Two proxy hops: Vercel (frontend proxies /api, and sets X-Forwarded-For to the client IP) then Render.
+// This lets rate limiting see each citizen's IP instead of Vercel's.
+// shortcut: a caller hitting Render directly can spoof X-Forwarded-For to dodge per-IP limits; restrict direct access if abused.
+app.set('trust proxy', 2);
 
 // Security middleware: Helmet and strict CORS from env var (Item 4)
 app.use(helmet());

@@ -1,1 +1,7 @@
-{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://civic-flow-1xrx.onrender.com/api/:path*" },
+    { "source": "/health", "destination": "https://civic-flow-1xrx.onrender.com/health" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
