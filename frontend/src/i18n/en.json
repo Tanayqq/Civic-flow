@@ -150,6 +150,8 @@
     "complaintText": "Complaint text",
     "manualCopy": "Clipboard unavailable. Select the text and copy it manually.",
     "selectAll": "Select all",
+    "callChannel": "Prepare call to {{number}} – {{channel}}",
+    "callNow": "Call {{number}} now",
     "copyAndOpen": "Copy and open {{channel}}",
     "popupBlocked": "The browser blocked the new tab. Use Open Official Channel below.",
     "openAttempt": "Official channel opening recorded. Nothing has been filed by CivicFlow.",

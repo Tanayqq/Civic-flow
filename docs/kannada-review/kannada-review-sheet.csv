@@ -67,3 +67,5 @@ ui:reports.noReports,App screen text (reports),No reports yet. Start your first 
 ui:capture.useGalleryInstead,App screen text (capture),Use a gallery photo instead,ಬದಲಿಗೆ ಗ್ಯಾಲರಿಯ ಫೋಟೋ ಬಳಸಿ,,,
 ui:capture.retryCamera,App screen text (capture),Try the camera again,ಕ್ಯಾಮೆರಾವನ್ನು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ,,,
 ui:trust.deleted,App screen text (trust),"Your account, reports and current photos have been deleted. You are now signed out.","ನಿಮ್ಮ ಖಾತೆ, ವರದಿಗಳು ಮತ್ತು ಈಗಿನ ಫೋಟೋಗಳನ್ನು ಅಳಿಸಲಾಗಿದೆ. ನೀವು ಈಗ ಸೈನ್ ಔಟ್ ಆಗಿದ್ದೀರಿ.",,,
+ui:handoff.callChannel,App screen text (handoff),Prepare call to {{number}} – {{channel}},{{channel}} – {{number}} ಗೆ ಕರೆಗೆ ಸಿದ್ಧಪಡಿಸಿ,,,
+ui:handoff.callNow,App screen text (handoff),Call {{number}} now,ಈಗ {{number}} ಗೆ ಕರೆ ಮಾಡಿ,,,

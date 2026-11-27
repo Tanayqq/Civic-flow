@@ -1,6 +1,6 @@
 # Kannada review plan
 
-68 Kannada strings in CivicFlow were translated by an AI assistant and have **not** been checked by a native speaker. This plan gets them reviewed and back into the app.
+70 Kannada strings in CivicFlow were translated by an AI assistant and have **not** been checked by a native speaker. This plan gets them reviewed and back into the app.
 
 The sheet: [kannada-review-sheet.csv](kannada-review-sheet.csv) — opens in Excel or Google Sheets.
 

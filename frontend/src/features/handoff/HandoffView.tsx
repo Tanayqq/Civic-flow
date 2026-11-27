@@ -205,7 +205,8 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
         }
         if (!tab && !sameTab && !nativeMethod)
             setBlocked(true);
-        void copy();
+        // A phone call has no complaint box to paste into.
+        if (pkg?.method !== 'phone') void copy();
         if (tab || sameTab || nativeMethod) {
             const reserved = tab;
             const started = context;
@@ -280,11 +281,11 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
         {!pkg.formText && pkg.shortText && pkg.shortText !== pkg.fullText && <label className="block"><input type="checkbox" checked={short} onChange={e => setShort(e.target.checked)}/>{t('handoff.useShort')}</label>}
         {pkg.maxChars && pkg.shortTextFitsLimit === false && <p>{t('handoff.tooLong')}</p>}
         {fallback && <div><p>{t('handoff.manualCopy')}</p><Button variant="secondary" onClick={() => { textBox.current?.focus(); textBox.current?.select(); }}>{t('handoff.selectAll')}</Button></div>}
-        <div className="flex gap-2 flex-wrap"><Button variant="secondary" onClick={() => void copy()}>{t('handoff.copySummary')}</Button>{canOpen && <Button disabled={busy} onClick={open}>{t('handoff.copyAndOpen', { channel: pkg.channelName || pkg.authorityName || '' })}</Button>}</div>
+        <div className="flex gap-2 flex-wrap"><Button variant="secondary" onClick={() => void copy()}>{t('handoff.copySummary')}</Button>{canOpen && <Button disabled={busy} onClick={open}>{pkg.method === 'phone' ? t('handoff.callChannel', { number: url.replace(/^tel:/, ''), channel: pkg.channelName || pkg.authorityName || '' }) : t('handoff.copyAndOpen', { channel: pkg.channelName || pkg.authorityName || '' })}</Button>}</div>
         <p className="text-sm">{t('handoff.shareHint')}</p>
         <div className="flex gap-2 flex-wrap"><a className={shareLinkClass} href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">{t('handoff.shareWhatsApp')}</a><a className={shareLinkClass} href={`https://x.com/intent/post?text=${encodeURIComponent(xPostText(text))}`} target="_blank" rel="noopener noreferrer">{t('handoff.shareX')}</a></div>{xPostText(text) !== text && <p className="text-sm">{t('handoff.shareXShortened')}</p>}</>}
       {canOpen && <a href={url} target="_blank" rel="noopener noreferrer" data-testid={pkg?.method === 'phone' ? 'handoff-call-button' : 'handoff-channel-link'} onClick={event => open(event, blocked)} className="underline">{pkg?.method === 'phone' ? t('handoff.callHelpline', { number: url.slice(4) }) : t('handoff.openOfficialChannel')}</a>}
-      {nativeUrl && canOpen && <a href={nativeUrl} rel="noopener noreferrer" data-testid="handoff-native-link" onClick={() => setNativeUrl('')} className="underline">{t('handoff.continueNative')}</a>}
+      {nativeUrl && canOpen && <a href={nativeUrl} rel="noopener noreferrer" data-testid="handoff-native-link" onClick={() => setNativeUrl('')} className={pkg?.method === 'phone' ? shareLinkClass : 'underline'}>{pkg?.method === 'phone' ? t('handoff.callNow', { number: nativeUrl.replace(/^tel:/, '') }) : t('handoff.continueNative')}</a>}
       {blocked && <p role="status">{t('handoff.popupBlocked')}</p>}{phone && /^\+?[0-9]{3,15}$/.test(phone) && <a href={`tel:${phone}`} data-testid="handoff-call-button">{t('handoff.callHelpline', { number: phone })}</a>}
       {pkg?.photo && <div className="space-y-2"><p>{t('handoff.attachPhoto')}</p>{photo ? <div className="flex gap-2"><Button variant="secondary" onClick={savePhoto}>{t('handoff.savePhoto')}</Button>{canSharePhoto(photo) && <Button variant="secondary" onClick={() => void sharePhoto()}>{t('handoff.sharePhoto')}</Button>}</div> : <p role="status">{t(photoError ? 'detail.evidenceLoadError' : 'common.loading')}</p>}{photoError && <Button onClick={() => setPhotoRetry(n => n + 1)}>{t('detail.reloadPhoto')}</Button>}</div>}
       {id && pkg?.channelId && <>{!followUp && <label className="block text-sm"><input type="checkbox" disabled={busy || opened.current === context} checked={reminder} onChange={e => setReminder(e.target.checked)}/>{t('handoff.reminderOptIn')}</label>}<Button variant="subtle" disabled={busy} onClick={async () => { const started = context; try {
