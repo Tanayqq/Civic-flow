@@ -39,18 +39,15 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
 
           {user ? (
             <>
-              <Link to="/capture">
-                <Button size="sm" className="hidden sm:inline-flex items-center space-x-1">
-                  <PlusCircle className="w-4 h-4 mr-1" />
-                  <span>{t('nav.report')}</span>
-                </Button>
-              </Link>
-              <Link to="/reports">
-                <Button variant="subtle" size="sm" className="inline-flex items-center space-x-1 px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm">
-                  <FileText className="w-4 h-4 mr-1" />
-                  <span>{t('nav.myReports')}</span>
-                </Button>
-              </Link>
+              <Button size="sm" className="hidden sm:inline-flex items-center space-x-1" onClick={() => navigate('/capture')}>
+                <PlusCircle className="w-4 h-4 mr-1" aria-hidden="true" />
+                <span>{t('nav.report')}</span>
+              </Button>
+              {/* Icon-only on phones so the header stays on one line; the label keeps it named for screen readers. */}
+              <Button variant="subtle" size="sm" aria-label={t('nav.myReports')} className="inline-flex items-center space-x-1 px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm" onClick={() => navigate('/reports')}>
+                <FileText className="w-4 h-4 sm:mr-1" aria-hidden="true" />
+                <span className="hidden sm:inline">{t('nav.myReports')}</span>
+              </Button>
               {user.role === 'guest' && (
                 <Button size="sm" variant="outline" className="px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm" onClick={() => navigate('/register')}>
                   {t('guest.saveReports')}
@@ -61,9 +58,10 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
                 size="sm"
                 onClick={onLogout}
                 title={t('nav.logout')}
+                aria-label={t('nav.logout')}
                 className="text-[#A80000] px-2"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-4 h-4" aria-hidden="true" />
               </Button>
             </>
           ) : (

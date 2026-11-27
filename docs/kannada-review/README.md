@@ -1,6 +1,6 @@
 # Kannada review plan
 
-63 Kannada strings in CivicFlow were translated by an AI assistant and have **not** been checked by a native speaker. This plan gets them reviewed and back into the app.
+68 Kannada strings in CivicFlow were translated by an AI assistant and have **not** been checked by a native speaker. This plan gets them reviewed and back into the app.
 
 The sheet: [kannada-review-sheet.csv](kannada-review-sheet.csv) — opens in Excel or Google Sheets.
 
@@ -23,8 +23,8 @@ A second reader is worth it only for the 5 answer options (step 3, priority 1).
 | Priority | Rows | Why |
 |---|---|---|
 | 1 | 5 `answer:` rows | Citizens' answers decide who the complaint is routed to. A wrong word (e.g. drain vs manhole) sends it to the wrong authority. |
-| 2 | 27 `ui:trust.*` rows | Privacy and data-use promises; must be accurate and plain. |
-| 3 | 14 `ui:landmark.*`, 8 `ui:guest.*`, 5 `ui:nearby.*`, 4 `ui:handoff.*` | Everyday screen text. |
+| 2 | 28 `ui:trust.*` rows | Privacy and data-use promises; must be accurate and plain. |
+| 3 | 14 `ui:landmark.*`, 8 `ui:guest.*`, 5 `ui:nearby.*`, 4 `ui:handoff.*`, plus `ui:home.subtitle`, `ui:reports.noReports`, 2 `ui:capture.*` | Everyday screen text. |
 
 ## 4. How to fill the sheet
 

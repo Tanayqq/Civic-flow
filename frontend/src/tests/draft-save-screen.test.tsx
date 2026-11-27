@@ -112,6 +112,17 @@ describe('Save draft with unavailable verified authority data', () => {
   expect(screen.getByRole('alert')).not.toHaveTextContent('Could not finish saving');
  });
 
+ it('opens assisted filing instead of an error when only a phone/WhatsApp channel exists', async () => {
+  vi.mocked(api.resolveAuthority).mockResolvedValue({data:{resolution_type:'CONFIRMED_AUTHORITY',resolved:true,routing_confidence:'HIGH',authority:{id:'verified-authority'}}});
+  vi.mocked(saveComplaintDraft).mockResolvedValue({id:'phone-channel-draft',status:'DRAFT'});
+  vi.spyOn(api,'prepareHandoff').mockRejectedValue(Object.assign(new Error('No verified filing channel'),{status:409,code:'CHANNEL_NOT_VERIFIED'}));
+  render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);
+  await waitFor(()=>expect(screen.getByTestId('prepare-package-button')).not.toBeDisabled());
+  fireEvent.click(screen.getByTestId('prepare-package-button'));
+  await waitFor(()=>expect(window.location.pathname).toBe('/handoff/phone-channel-draft'));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+ });
+
  it('reports partial persistence honestly when the draft exists but photo storage fails', async () => {
   vi.mocked(saveComplaintDraft).mockRejectedValue(Object.assign(new Error('private storage details'), {complaintId:'partial-draft',code:'EVIDENCE_STORAGE_UNAVAILABLE'}));
   render(<BrowserRouter><ReviewView initialAnalysis={{category:'garbage_dumping',source:'model'}} /></BrowserRouter>);

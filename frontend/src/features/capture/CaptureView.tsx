@@ -573,12 +573,13 @@ export const CaptureView: React.FC = () => {
                   stopCamera();
                   setIsLiveCaptured(false);
                 } else {
-                  startCamera();
+                  // Clear any gallery photo first so it can never be saved as a live in-app capture.
+                  handleRetake();
                 }
               }}
               className="text-xs text-neutral-400 hover:text-white underline underline-offset-2"
             >
-              Toggle {isLiveCaptured ? 'Permission-Denied Simulation' : 'Live Capture Mode'}
+              {t(isLiveCaptured ? 'capture.useGalleryInstead' : 'capture.retryCamera')}
             </button>
             <label
               htmlFor="photo-file-input"

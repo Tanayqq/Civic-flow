@@ -62,3 +62,8 @@ answer:pothole_road_damage.surface.walkway,Answer option (pothole_road_damage / 
 answer:water_leakage_sewage.water_observation.rainwater_drain,Answer option (water_leakage_sewage / water_observation),Overflow from a roadside rainwater drain (open or slab-covered),ರಸ್ತೆಬದಿಯ ಮಳೆನೀರು ಚರಂಡಿಯಿಂದ ಉಕ್ಕಿ ಹರಿಯುತ್ತಿದೆ (ತೆರೆದ ಅಥವಾ ಚಪ್ಪಡಿ ಮುಚ್ಚಿದ),,,
 answer:water_leakage_sewage.water_observation.overflow,Answer option (water_leakage_sewage / water_observation),Overflow from a manhole or closed chamber,ಮ್ಯಾನ್‌ಹೋಲ್ ಅಥವಾ ಮುಚ್ಚಿದ ಗುಂಡಿಯಿಂದ ಉಕ್ಕಿ ಹರಿಯುತ್ತಿದೆ,,,
 answer:open_manhole.opening_observation.rainwater_drain_slab,Answer option (open_manhole / opening_observation),Broken or missing slab over a roadside rainwater drain,ರಸ್ತೆಬದಿಯ ಮಳೆನೀರು ಚರಂಡಿಯ ಚಪ್ಪಡಿ ಮುರಿದಿದೆ ಅಥವಾ ಇಲ್ಲ,,,
+ui:home.subtitle,App screen text (home),"Find the authority responsible for a civic issue, then file it yourself with the right details.","ನಾಗರಿಕ ಸಮಸ್ಯೆಗೆ ಹೊಣೆಯಾದ ಪ್ರಾಧಿಕಾರವನ್ನು ತಿಳಿದು, ಸರಿಯಾದ ವಿವರಗಳೊಂದಿಗೆ ನೀವೇ ದೂರು ಸಲ್ಲಿಸಿ.",,,
+ui:reports.noReports,App screen text (reports),No reports yet. Start your first civic report today!,ಇನ್ನೂ ಯಾವುದೇ ವರದಿಗಳಿಲ್ಲ. ಇಂದೇ ನಿಮ್ಮ ಮೊದಲ ನಾಗರಿಕ ವರದಿಯನ್ನು ಪ್ರಾರಂಭಿಸಿ!,,,
+ui:capture.useGalleryInstead,App screen text (capture),Use a gallery photo instead,ಬದಲಿಗೆ ಗ್ಯಾಲರಿಯ ಫೋಟೋ ಬಳಸಿ,,,
+ui:capture.retryCamera,App screen text (capture),Try the camera again,ಕ್ಯಾಮೆರಾವನ್ನು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ,,,
+ui:trust.deleted,App screen text (trust),"Your account, reports and current photos have been deleted. You are now signed out.","ನಿಮ್ಮ ಖಾತೆ, ವರದಿಗಳು ಮತ್ತು ಈಗಿನ ಫೋಟೋಗಳನ್ನು ಅಳಿಸಲಾಗಿದೆ. ನೀವು ಈಗ ಸೈನ್ ಔಟ್ ಆಗಿದ್ದೀರಿ.",,,

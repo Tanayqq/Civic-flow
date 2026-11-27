@@ -369,7 +369,12 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
         const prepRes = await api.prepareHandoff(complaintId);
         sessionStorage.setItem('current_handoff', JSON.stringify(prepRes.data));
         navigate(`/handoff/${complaintId}`);
-      } catch {
+      } catch (prepErr: any) {
+        // Phone/WhatsApp channels (e.g. helpline 1533) are offered on the assisted filing page, not by this web-form step.
+        if (prepErr?.status === 409 && ['CHANNEL_NOT_VERIFIED', 'AUTHORITY_NOT_VERIFIED'].includes(prepErr?.code)) {
+          navigate(`/handoff/${complaintId}`);
+          return;
+        }
         setSavedDraftId(complaintId);
         setSaveError(t('review.handoffPreparationFailed'));
       }

@@ -349,6 +349,25 @@ describe('Client-Side Image Preparation & Capture Guard (Requirement 1-5, 7)', (
       });
     });
 
+    it('clears a gallery photo when the citizen retries the camera, so it is never saved as a live capture', async () => {
+      globalThis.createImageBitmap = vi.fn().mockResolvedValue({ width: 800, height: 600, close: vi.fn() } as any);
+      const originalCreateElement = document.createElement.bind(document);
+      vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+        if (tagName === 'canvas') {
+          const fakeCanvas = originalCreateElement('canvas');
+          fakeCanvas.getContext = vi.fn().mockReturnValue({ drawImage: vi.fn() } as any);
+          fakeCanvas.toBlob = vi.fn((cb: any) => cb(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' })));
+          return fakeCanvas;
+        }
+        return originalCreateElement(tagName);
+      });
+      render(<BrowserRouter><CaptureView /></BrowserRouter>);
+      fireEvent.change(screen.getByTestId('photo-file-input'), { target: { files: [new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'photo.jpg', { type: 'image/jpeg' })] } });
+      await waitFor(() => expect(screen.getByTestId('proceed-review-button')).toBeEnabled());
+      fireEvent.click(screen.getByText(/Try the camera again/i));
+      await waitFor(() => expect(screen.getByTestId('proceed-review-button')).toBeDisabled());
+    });
+
     it('sends only what citizen wrote in optional description box, empty if nothing (never fixed template)', async () => {
       const analyzeSpy = vi.spyOn(api, 'analyzeComplaint').mockResolvedValue({
         success: true,
@@ -616,7 +635,7 @@ describe('Client-Side Image Preparation & Capture Guard (Requirement 1-5, 7)', (
       expect(getUserMediaMock).toHaveBeenCalledTimes(1);
 
       // Trigger a retry / mode toggle while request 1 is still pending
-      const toggleBtn = screen.getByText(/Toggle Permission-Denied Simulation/i);
+      const toggleBtn = screen.getByText(/Use a gallery photo instead/i);
       fireEvent.click(toggleBtn);
       fireEvent.click(toggleBtn);
 
@@ -673,7 +692,7 @@ describe('Client-Side Image Preparation & Capture Guard (Requirement 1-5, 7)', (
       );
 
       // Trigger retry while request 1 is pending
-      const toggleBtn = screen.getByText(/Toggle Permission-Denied Simulation/i);
+      const toggleBtn = screen.getByText(/Use a gallery photo instead/i);
       fireEvent.click(toggleBtn);
       fireEvent.click(toggleBtn);
 
