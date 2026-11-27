@@ -65,11 +65,20 @@ export function buildAssistedPackage(c:any,channel:any|null,route:any,lang:'en'|
   const canOpen=Boolean(channel&&actionableChannel(channel)&&shortText!==null);
   // Observed form labels guide preparation, never authority decisions.
   const useGuide=canOpen && citizenChoice && channel.authority?.type==='CIVIC_INTAKE_DIRECTORY';
+  const address=typeof c.location_address==='string'&&!/\bnull\b/i.test(c.location_address)?c.location_address:'';
+  // Other web portals get one copy button per common form field; phone, WhatsApp and email need none.
+  const webPortal=canOpen && !useGuide && ['official_intake','manual','web','portal','web_form','mobile_app'].includes(channel?.method) && channel.authority?.type!=='CIVIC_INTAKE_DIRECTORY';
+  const place=String(c.landmark||address||'').trim();
   const filingFields=useGuide ? [
     {label:t('Description','ವಿವರಣೆ'),value:String(c.description||'')},
-    {label:t('Grievance address','ಸಮಸ್ಯೆಯ ವಿಳಾಸ'),value:typeof c.location_address==='string'&&!/\bnull\b/i.test(c.location_address)?c.location_address:''},
+    {label:t('Grievance address','ಸಮಸ್ಯೆಯ ವಿಳಾಸ'),value:address},
     {label:t('Latitude','ಅಕ್ಷಾಂಶ'),value:Number.isFinite(c.location_lat)?String(c.location_lat):''},
     {label:t('Longitude','ರೇಖಾಂಶ'),value:Number.isFinite(c.location_lng)?String(c.location_lng):''}
+  ].filter(field=>field.value.trim()) : webPortal ? [
+    {label:t('Subject','ವಿಷಯ'),value:[...`${category}${place?` – ${place}`:''}`].slice(0,150).join('')},
+    {label:t('Description','ವಿವರಣೆ'),value:formText||shortText||''},
+    {label:t('Address','ವಿಳಾಸ'),value:address},
+    {label:t('Landmark','ಗುರುತು ಸ್ಥಳ'),value:String(c.landmark||'')}
   ].filter(field=>field.value.trim()) : [];
   return {complaintId:c.id,civicflowId:c.civicflow_id,category,description:c.description,locationAddress:c.location_address,
     authorityName:resolutionType==='NEEDS_MANUAL_CHECK'?'':route?.authority?.name||route?.intake_organisation?.name||'',channelName:channel?.authority?.name||'',

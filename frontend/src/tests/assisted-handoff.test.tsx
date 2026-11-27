@@ -140,3 +140,13 @@ it('copies an individual official field rather than the whole package',async()=>
  await waitFor(()=>expect(navigator.clipboard.writeText).toHaveBeenCalledWith('Sample road'));
  expect(screen.getByRole('textbox',{name:'Grievance address'})).toHaveValue('Sample road');
 });
+it('shows a per-field kit for a web portal without empty guidance and copies each field separately',async()=>{
+ vi.spyOn(api,'getHandoff').mockResolvedValue(result({filingFields:[{label:'Subject',value:'Waste – Bus stop'},{label:'Landmark',value:'Bus stop'}],filingGuidance:null}));
+ Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:vi.fn().mockResolvedValue(undefined)}});
+ mount();fireEvent.click(await screen.findByRole('button',{name:'Copy Subject'}));
+ await waitFor(()=>expect(navigator.clipboard.writeText).toHaveBeenCalledWith('Waste – Bus stop'));
+ fireEvent.click(screen.getByRole('button',{name:'Copy Landmark'}));
+ await waitFor(()=>expect(navigator.clipboard.writeText).toHaveBeenLastCalledWith('Bus stop'));
+ const kit=screen.getByRole('heading',{name:'Your official filing kit'}).parentElement!;
+ expect(kit.querySelectorAll('p')).toHaveLength(0);
+});

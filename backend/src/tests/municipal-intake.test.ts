@@ -49,6 +49,19 @@ it('prepares separate official form fields without inventing owner, identity or 
  expect(buildAssistedPackage(c,null,{}).filingFields).toEqual([]);
 });
 
+it('gives any other web portal one copy field per common form field, and phone channels none',()=>{
+ const c={civicflow_id:'CF-SAMPLE',category:{name_en:'Waste'},description:'Rubbish beside the bus stop',location_address:'Sample road',landmark:'Bus stop',location_lat:12.9,location_lng:77.6,evidence:[]};
+ const base={...catalog.channels[0],authority:catalog.authorities[0]};
+ const web={...base,authority:{...base.authority,type:'MUNICIPAL_CORPORATION'}};
+ const p=buildAssistedPackage(c,web,{},'en',false);
+ expect(p.canOpen).toBe(true);
+ expect(p.filingFields.map(f=>f.label)).toEqual(['Subject','Description','Address','Landmark']);
+ expect(p.filingFields[0].value).toBe('Waste – Bus stop');
+ expect(p.filingFields[1].value).toBe(p.preparedTextToCopy);
+ expect(buildAssistedPackage({...c,landmark:null,location_address:'null, null'},web,{},'en',false).filingFields.map(f=>f.label)).toEqual(['Subject','Description']);
+ expect(buildAssistedPackage(c,{...web,method:'phone',endpoint_ref:'tel:1533',helpline_displayed:'1533'},{},'en',false).filingFields).toEqual([]);
+});
+
 describe('WhatsApp one-tap channels anywhere in India',()=>{
   const sample=()=>{const base=JSON.parse(JSON.stringify(catalog));const a=base.authorities[0];const date=a.verification_date,who=a.verified_by;
     a.authority_id='auth-sample-wa';a.name='SAMPLE City Corporation';a.official_website='https://sample.gov.in/contact';a.source=a.official_website;
