@@ -19,6 +19,7 @@
     "seed:prod": "tsx src/infrastructure/seed-loader.ts --prod",
     "seed:verified": "tsx src/infrastructure/seed-loader.ts --verified",
     "gen:secret": "node -e \"console.log(require('crypto').randomBytes(48).toString('base64'))\"",
+    "report:outcomes": "tsx src/scripts/report-outcomes.ts",
     "check:secrets": "tsx src/scripts/scan-secrets.ts",
     "check:links": "tsx src/scripts/check-links.ts",
     "ai:check": "tsx src/scripts/ai-check.ts",
