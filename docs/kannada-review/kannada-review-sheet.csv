@@ -69,3 +69,4 @@ ui:capture.retryCamera,App screen text (capture),Try the camera again,ಕ್ಯ�
 ui:trust.deleted,App screen text (trust),"Your account, reports and current photos have been deleted. You are now signed out.","ನಿಮ್ಮ ಖಾತೆ, ವರದಿಗಳು ಮತ್ತು ಈಗಿನ ಫೋಟೋಗಳನ್ನು ಅಳಿಸಲಾಗಿದೆ. ನೀವು ಈಗ ಸೈನ್ ಔಟ್ ಆಗಿದ್ದೀರಿ.",,,
 ui:handoff.callChannel,App screen text (handoff),Prepare call to {{number}} – {{channel}},{{channel}} – {{number}} ಗೆ ಕರೆಗೆ ಸಿದ್ಧಪಡಿಸಿ,,,
 ui:handoff.callNow,App screen text (handoff),Call {{number}} now,ಈಗ {{number}} ಗೆ ಕರೆ ಮಾಡಿ,,,
+ui:status.OFFICIAL_REFERENCE_RECORDED,App screen text (status),Reference Number Added by You,ನೀವು ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ಸೇರಿಸಿದ್ದೀರಿ,,,

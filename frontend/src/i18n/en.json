@@ -235,6 +235,7 @@
     "DRAFT": "Draft",
     "READY_TO_FILE": "Ready to File",
     "FILED_BY_CITIZEN": "Filed by You",
+    "OFFICIAL_REFERENCE_RECORDED": "Reference Number Added by You",
     "SUBMITTED": "Officially Submitted",
     "HIGH": "High Confidence",
     "MEDIUM": "Medium Confidence",

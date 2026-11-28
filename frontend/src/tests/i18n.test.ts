@@ -34,3 +34,13 @@ describe('Bilingual i18n Dictionary Parity (English & Kannada)', () => {
     expect(kn.status.FILED_BY_CITIZEN).toBe('ನೀವು ಸಲ್ಲಿಸಿದ್ದೀರಿ');
   });
 });
+
+describe('Complaint status labels', () => {
+  // Every status the backend writes to a complaint's timeline must have a readable label, never the raw code.
+  const statuses = ['DRAFT', 'READY_TO_FILE', 'FILED_BY_CITIZEN', 'OFFICIAL_REFERENCE_RECORDED', 'SUBMITTED'];
+  it.each(statuses)('has English and Kannada labels for %s', (status) => {
+    expect((en as any).status[status]).toBeTruthy();
+    expect((kn as any).status[status]).toBeTruthy();
+    expect((en as any).status[status]).not.toBe(status);
+  });
+});
