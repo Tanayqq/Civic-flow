@@ -50,7 +50,7 @@ ui:nearby.resume,App screen text (nearby),Open saved case,ಉಳಿಸಿದ ದ
 ui:nearby.followUp,App screen text (nearby),Add a follow-up,ಮುಂದಿನ ಮಾಹಿತಿ ಸೇರಿಸಿ,,,
 ui:nearby.continue,App screen text (nearby),Continue with a different issue,ಬೇರೆ ಸಮಸ್ಯೆಯೊಂದಿಗೆ ಮುಂದುವರಿಯಿರಿ,,,
 ui:guest.title,App screen text (guest),Report without an account,ಖಾತೆ ಇಲ್ಲದೆ ವರದಿ ಮಾಡಿ,,,
-ui:guest.intro,App screen text (guest),Start right away. You can create an account later to keep your reports. A guest session lasts 7 days on this device.,ಈಗಲೇ ಪ್ರಾರಂಭಿಸಿ. ನಿಮ್ಮ ವರದಿಗಳನ್ನು ಉಳಿಸಲು ನಂತರ ಖಾತೆ ರಚಿಸಬಹುದು. ಅತಿಥಿ ಅವಧಿ ಈ ಸಾಧನದಲ್ಲಿ 7 ದಿನಗಳವರೆಗೆ ಇರುತ್ತದೆ.,,,
+ui:guest.intro,App screen text (guest),Start right away. You can create an account later to keep your reports. A guest session lasts 7 days on this device. Reports not saved to an account are deleted after 30 days.,ಈಗಲೇ ಪ್ರಾರಂಭಿಸಿ. ನಿಮ್ಮ ವರದಿಗಳನ್ನು ಉಳಿಸಲು ನಂತರ ಖಾತೆ ರಚಿಸಬಹುದು. ಅತಿಥಿ ಅವಧಿ ಈ ಸಾಧನದಲ್ಲಿ 7 ದಿನಗಳವರೆಗೆ ಇರುತ್ತದೆ. ಖಾತೆಗೆ ಉಳಿಸದ ವರದಿಗಳನ್ನು 30 ದಿನಗಳ ನಂತರ ಅಳಿಸಲಾಗುತ್ತದೆ.,,,
 ui:guest.consent,App screen text (guest),"I agree that CivicFlow stores my photo, location and complaint privately to prepare this report, as described on the privacy page.","ಈ ವರದಿಯನ್ನು ಸಿದ್ಧಪಡಿಸಲು CivicFlow ನನ್ನ ಫೋಟೋ, ಸ್ಥಳ ಮತ್ತು ದೂರನ್ನು ಗೌಪ್ಯತಾ ಪುಟದಲ್ಲಿ ವಿವರಿಸಿದಂತೆ ಖಾಸಗಿಯಾಗಿ ಸಂಗ್ರಹಿಸಲು ನಾನು ಒಪ್ಪುತ್ತೇನೆ.",,,
 ui:guest.privacyLink,App screen text (guest),Read how your data is handled,ನಿಮ್ಮ ಡೇಟಾವನ್ನು ಹೇಗೆ ನಿರ್ವಹಿಸಲಾಗುತ್ತದೆ ಎಂದು ಓದಿ,,,
 ui:guest.continue,App screen text (guest),Continue without an account,ಖಾತೆ ಇಲ್ಲದೆ ಮುಂದುವರಿಯಿರಿ,,,

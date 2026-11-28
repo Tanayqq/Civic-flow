@@ -448,7 +448,7 @@
   },
   "guest": {
     "title": "Report without an account",
-    "intro": "Start right away. You can create an account later to keep your reports. A guest session lasts 7 days on this device.",
+    "intro": "Start right away. You can create an account later to keep your reports. A guest session lasts 7 days on this device. Reports not saved to an account are deleted after 30 days.",
     "consent": "I agree that CivicFlow stores my photo, location and complaint privately to prepare this report, as described on the privacy page.",
     "privacyLink": "Read how your data is handled",
     "continue": "Continue without an account",

@@ -281,11 +281,9 @@ export async function getMe(req: AuthenticatedRequest, res: Response, next: Next
   }
 }
 
-// Requirement (7): Deletion-ready schema & DPDP Right to Erasure
-export async function deleteMyData(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-  try {
-    const userId = req.user!.userId;
-
+// Removes a user's stored photos, then the user and (by cascade) their reports. Shared by
+// self-service deletion and the expired-guest cleanup.
+export async function deleteUserAndData(userId: string): Promise<void> {
     const photoPaths = async (db: Pick<typeof prisma, 'evidence'>) =>
       (await db.evidence.findMany({ where: { complaint: { user_id: userId } }, select: { file_path: true } })).map(p => p.file_path);
     const removePhotos = async (paths: string[]) => {
@@ -312,6 +310,12 @@ export async function deleteMyData(req: AuthenticatedRequest, res: Response, nex
       await removePhotos((await photoPaths(tx)).filter(p => !done.has(p)));
       await tx.user.delete({ where: { id: userId } });
     }, { timeout: 120_000 });
+}
+
+// Requirement (7): Deletion-ready schema & DPDP Right to Erasure
+export async function deleteMyData(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  try {
+    await deleteUserAndData(req.user!.userId);
 
     const { maxAge, ...clearOptions } = getAuthCookieOptions();
     res.clearCookie('token', clearOptions);
