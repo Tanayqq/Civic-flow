@@ -52,10 +52,8 @@ app.use(
   })
 );
 
-// Item 1: General rate limiter mounted above cookieParser and body parsers so floods are rejected before parsing
-app.use(generalRateLimiter);
-
-// Lightweight uptime health checks without auth or heavy DB work: reduced to {status: "ok"}
+// Lightweight uptime health checks without auth or DB work: reduced to {status: "ok"}.
+// Mounted above the rate limiter: uptime monitors share IPs with other traffic and got 429s.
 app.get('/health', (_req, res) => {
   res.status(200).json({ status: 'ok' });
 });
@@ -64,6 +62,9 @@ app.get('/health', (_req, res) => {
 app.get('/api/health', (_req, res) => {
   res.status(200).json({ status: 'ok' });
 });
+
+// Item 1: General rate limiter mounted above cookieParser and body parsers so floods are rejected before parsing
+app.use(generalRateLimiter);
 
 app.use(cookieParser());
 

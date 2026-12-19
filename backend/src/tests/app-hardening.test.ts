@@ -57,6 +57,15 @@ describe('App Hardening & AI Endpoints Security Guards', () => {
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ status: 'ok' });
     });
+
+    it('keeps health checks outside the rate limiter so uptime monitors never get 429', async () => {
+      for (const path of ['/health', '/api/health']) {
+        const res = await request(app).get(path);
+        expect(res.headers['ratelimit-limit']).toBeUndefined();
+      }
+      const limited = await request(app).get('/api/categories');
+      expect(limited.headers['ratelimit-limit']).toBe('100');
+    });
   });
 
   describe('2. CORS Origin Rejection', () => {
