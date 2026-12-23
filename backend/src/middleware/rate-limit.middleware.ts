@@ -1,5 +1,6 @@
 import rateLimit from 'express-rate-limit';
 import { env } from '../config/env';
+import { recordServerProblem } from '../infrastructure/server-problems';
 
 // Requirement (6): Login rate limit to prevent brute-force attacks
 export const loginRateLimiter = rateLimit({
@@ -71,6 +72,7 @@ export const aiRateLimiter = (req: any, res: any, next: any) => {
   aiPerUserRateLimiter(req, res, (err: any) => {
     if (err) return next(err);
     if (!checkAndIncrementGlobalAiDailyCap()) {
+      void recordServerProblem('AI', 'DAILY_CAP_REACHED');
       return res.status(429).json({
         success: false,
         error: {

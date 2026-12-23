@@ -71,6 +71,7 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
   if (statusCode >= 500) {
     const diagnosticCode = resolveDiagnosticCode(err?.code);
     console.error('[UNEXPECTED_SERVER_ERROR]', diagnosticCode);
+    if (res.locals) res.locals.diagnosticCode = diagnosticCode;
 
     // Always return a fixed generic public message
     return res.status(statusCode).json({

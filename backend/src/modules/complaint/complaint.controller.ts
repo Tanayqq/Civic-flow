@@ -10,6 +10,7 @@ import { answerSchema, checkedAnswers } from '../authority/routing-contract';
 import { checkRecordErrors } from '../../scripts/validate-seed-data';
 import { stationCodeSchema, verifiedStation, requiresStation } from '../authority/station-intake';
 import { z } from 'zod';
+import { recordServerProblem } from '../../infrastructure/server-problems';
 import { prisma } from '../../infrastructure/db';
 import { AuthenticatedRequest } from '../../middleware/auth.middleware';
 import { ManualHandoffAdapter } from '../../infrastructure/providers/authority.adapter';
@@ -105,6 +106,8 @@ export async function analyzeComplaint(req: AuthenticatedRequest, res: Response,
       hasPhoto: validated.hasPhoto,
       photoBase64: validated.photoBase64,
     });
+    // The citizen still gets a 200 and picks a category by hand, so an AI outage is invisible unless recorded here.
+    if (classification.source === 'fallback') void recordServerProblem('AI classification', 'AI_FALLBACK_USED');
 
     const draft = classification.category && complaintText
       ? await aiService.draftComplaint(
@@ -114,6 +117,7 @@ export async function analyzeComplaint(req: AuthenticatedRequest, res: Response,
           classification.severity
         )
       : null;
+    if (draft?.source === 'fallback') void recordServerProblem('AI drafting', 'AI_FALLBACK_USED');
 
     return res.json({
       success: true,
@@ -152,6 +156,7 @@ export async function draftComplaintController(req: AuthenticatedRequest, res: R
       validated.location || 'Location not specified',
       validated.severity
     );
+    if (draft.source === 'fallback') void recordServerProblem('AI drafting', 'AI_FALLBACK_USED');
 
     return res.json({
       success: true,

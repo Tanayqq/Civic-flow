@@ -1,4 +1,4 @@
-name: Backend uptime check
+name: Backend uptime and error check
 
 # Alerting only. GitHub emails a failed scheduled run to whoever last edited this cron (or re-enabled the
 # schedule), and only if that person has email on under Settings > Notifications > Actions.
@@ -9,7 +9,8 @@ on:
     - cron: '17 */2 * * *'
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  actions: read # to find when the previous check ran
 
 jobs:
   health:
@@ -30,3 +31,35 @@ jobs:
           curl -fsS --retry 2 --retry-delay 10 --retry-all-errors --max-time 60 "$BACKEND/api/categories" -o body.json
           head -c 200 body.json; echo
           grep -q '"success":true' body.json
+      - name: Read recorded problems
+        id: problems
+        # Runs even if a check above failed, so an outage does not hide other problems.
+        if: ${{ !cancelled() }}
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }} # read-only role, shared with backup.yml
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ -n "$DATABASE_URL" ] || { echo "::error::BACKUP_DATABASE_URL secret is not set"; exit 1; }
+          # Start from the last run whose copy of this step succeeded: a run that could not read must not skip its window.
+          since=
+          for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/uptime.yml/runs?status=completed&per_page=30" --jq '.workflow_runs[].id'); do
+            since=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '.jobs[].steps[]? | select(.name == "Read recorded problems" and .conclusion == "success") | .started_at')
+            [ -z "$since" ] || break
+          done
+          since=${since:-$(date -u -d '7 days ago' +%FT%TZ)}
+          echo "Problems recorded since $since:"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v since="$since" -qtA > problems.txt <<'SQL'
+          select entity || ' - ' || (metadata->>'code') || ' - ' || sum((metadata->>'count')::int) || ' time(s), last at '
+            || to_char(max(created_at) + interval '5 hours 30 minutes', 'DD Mon HH24:MI') || ' IST'
+          from "AuditLog"
+          where action = 'server_problem' and created_at > (:'since'::timestamptz at time zone 'UTC')
+          group by entity, metadata->>'code' order by max(created_at) desc;
+          SQL
+          [ -s problems.txt ] || echo "none"
+      - name: No server problems since the last check
+        if: ${{ !cancelled() && steps.problems.outcome == 'success' }}
+        run: |
+          [ -s problems.txt ] || exit 0
+          sed 's/^/::error title=Server problem::/' problems.txt
+          exit 1

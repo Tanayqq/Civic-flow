@@ -6,6 +6,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env';
 import { errorHandler } from './middleware/error.middleware';
+import { watchServerErrors } from './infrastructure/server-problems';
 import { generalRateLimiter } from './middleware/rate-limit.middleware';
 import { csrfProtection } from './middleware/csrf.middleware';
 import { authRouter } from './modules/auth/auth.routes';
@@ -64,6 +65,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 // Item 1: General rate limiter mounted above cookieParser and body parsers so floods are rejected before parsing
+app.use(watchServerErrors);
 app.use(generalRateLimiter);
 
 app.use(cookieParser());
