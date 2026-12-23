@@ -2,7 +2,7 @@ name: Backend uptime check
 
 # Alerting only. GitHub emails a failed scheduled run to whoever last edited this cron (or re-enabled the
 # schedule), and only if that person has email on under Settings > Notifications > Actions.
-# shortcut: every 2 hours fits the private-repo 2,000 Actions minutes; move to an external 5-minute monitor if faster alerts are needed.
+# shortcut: checks every 2 hours; move to an external 5-minute monitor if faster alerts are needed.
 # Not frequent enough to keep Render's free instance awake, on purpose: that would use the workspace's shared free hours.
 on:
   schedule:
@@ -14,14 +14,15 @@ permissions: {}
 jobs:
   health:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     env:
       BACKEND: https://civic-flow-1xrx.onrender.com
     steps:
       - name: Health endpoint answers
-        # Retries cover a free-tier cold start (30-60 s).
+        # Render's free tier often answers 429 for minutes before it wakes a sleeping service.
+        # One try a minute for up to 10 minutes, so a short refusal does not raise an alert.
         run: |
-          curl -fsS --retry 4 --retry-delay 20 --retry-all-errors --max-time 90 "$BACKEND/health" -o body.json
+          curl -fsS --retry 9 --retry-delay 60 --retry-max-time 600 --retry-all-errors --max-time 90 "$BACKEND/health" -o body.json
           cat body.json; echo
           grep -q '"status":"ok"' body.json
       - name: Database-backed route answers
