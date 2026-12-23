@@ -36,7 +36,7 @@ jobs:
         # Runs even if a check above failed, so an outage does not hide other problems.
         if: ${{ !cancelled() }}
         env:
-          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }} # read-only role, shared with backup.yml
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }} # read-only role, see docs/47_BACKUPS.md
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail

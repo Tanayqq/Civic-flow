@@ -22,7 +22,7 @@ The next check goes green if nothing new happened, so a green run means "no new 
 
 ## What is stored
 
-One `AuditLog` row (`action = 'server_problem'`, no user) per kind of problem per 15 minutes: the route with IDs removed, a fixed code, and a count. Never descriptions, photos, addresses, phone numbers, report IDs or error messages. The check reads it with the read-only `BACKUP_DATABASE_URL` secret (see `47_BACKUPS.md`).
+One `AuditLog` row (`action = 'server_problem'`, no user) per kind of problem per 15 minutes: the route with IDs removed, a fixed code, and a count. Never descriptions, photos, addresses, phone numbers, report IDs or error messages. The check reads it with the read-only `BACKUP_DATABASE_URL` secret (see `47_BACKUPS.md`). This repository is public, so anyone can read these lines in the run logs: keep them free of personal data.
 
 ## Limits
 
