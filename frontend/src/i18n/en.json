@@ -270,7 +270,7 @@
     "confirm": "Confirm"
   },
   "server": {
-    "wakingUp": "Waking up the server, this can take up to a minute...",
+    "wakingUp": "Waking up the server, this can take up to 3 minutes...",
     "wakingUpSubtitle": "Render free tier instances sleep after inactivity. Please wait while the service boots.",
     "blockedActionNotice": "Login and issue reporting will unlock automatically once the server is ready.",
     "timeoutTitle": "Server is taking longer than expected to respond",
