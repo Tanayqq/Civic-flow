@@ -118,10 +118,10 @@ CivicFlow enforces strict data provenance guards (`AGENTS.md`):
 ## 6. Frontend Server Warm-up Handling
 
 Render's free tier spins down instances after 15 minutes of inactivity. When a request arrives, the container boots in ~30–60 seconds.
-- On frontend load, `api.checkHealth()` queries `GET /health` with exponential retries and timeouts.
+- On frontend load, `api.checkHealth()` queries `GET /health` for up to 3 minutes: each request may wait 60 seconds, with 5, 10, then 15 second gaps, because Render answers bursts to a sleeping service with 429.
 - While waiting, the frontend displays:
-  - English: *"Waking up the server, this can take up to a minute..."*
-  - Kannada: *"ಸರ್ವರ್ ಅನ್ನು ಎಚ್ಚರಗೊಳಿಸಲಾಗುತ್ತಿದೆ, ಇದಕ್ಕೆ ಒಂದು ನಿಮಿಷದವರೆಗೆ ತೆಗೆದುಕೊಳ್ಳಬಹುದು..."*
+  - English: *"Waking up the server, this can take up to 3 minutes..."*
+  - Kannada: *"ಸರ್ವರ್ ಅನ್ನು ಎಚ್ಚರಗೊಳಿಸಲಾಗುತ್ತಿದೆ, ಇದಕ್ಕೆ ಮೂರು ನಿಮಿಷಗಳವರೆಗೆ ತೆಗೆದುಕೊಳ್ಳಬಹುದು..."*
 - Routes for **login** and **evidence capture** are actively blocked by `<ServerWarmupNotice isBlocking={true} />` until `/health` returns `{ status: "ok" }`, preventing citizen requests from dropping into a cold-start black hole.
 
 ---

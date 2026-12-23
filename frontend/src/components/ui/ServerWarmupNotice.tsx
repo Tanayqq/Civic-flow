@@ -15,8 +15,8 @@ export const ServerWarmupNotice: React.FC<ServerWarmupProps> = ({
   const { i18n } = useTranslation();
   const language = i18n.language || 'en';
 
-  const englishText = "Waking up the server, this can take up to a minute...";
-  const kannadaText = "ಸರ್ವರ್ ಅನ್ನು ಎಚ್ಚರಗೊಳಿಸಲಾಗುತ್ತಿದೆ, ಇದಕ್ಕೆ ಒಂದು ನಿಮಿಷದವರೆಗೆ ತೆಗೆದುಕೊಳ್ಳಬಹುದು...";
+  const englishText = "Waking up the server, this can take up to 3 minutes...";
+  const kannadaText = "ಸರ್ವರ್ ಅನ್ನು ಎಚ್ಚರಗೊಳಿಸಲಾಗುತ್ತಿದೆ, ಇದಕ್ಕೆ ಮೂರು ನಿಮಿಷಗಳವರೆಗೆ ತೆಗೆದುಕೊಳ್ಳಬಹುದು...";
 
   const englishDesc = "Render free tier instances sleep after inactivity. Please wait while the service boots.";
   const kannadaDesc = "ನಿಷ್ಕ್ರಿಯತೆಯ ನಂತರ ರೆಂಡರ್ ಉಚಿತ ಸೇವೆ ನಿದ್ರಾವಸ್ಥೆಗೆ ಹೋಗುತ್ತದೆ. ದಯವಿಟ್ಟು ಕಾಯಿರಿ.";

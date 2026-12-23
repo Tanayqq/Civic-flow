@@ -1,10 +1,67 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import i18n from '../i18n';
 import { App } from '../app/App';
 import { ServerWarmupNotice } from '../components/ui/ServerWarmupNotice';
 import { api } from '../services/api';
+
+describe('api.checkHealth while the backend is asleep', () => {
+  // Like real fetch: answers after a delay, but rejects if the caller aborts first.
+  const slowFetch = (replyAfterMs: number) =>
+    vi.fn((_url: string, init: RequestInit) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => resolve({ ok: true }), replyAfterMs);
+      init.signal!.addEventListener('abort', () => {
+        clearTimeout(timer);
+        reject(new Error('aborted'));
+      });
+    }));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps trying through 429s, with growing gaps, until the server is up', async () => {
+    const start = Date.now();
+    const calls: number[] = [];
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      calls.push((Date.now() - start) / 1000);
+      return { ok: calls.length === 6 };
+    }));
+
+    const result = api.checkHealth();
+    await vi.runAllTimersAsync();
+
+    expect(await result).toBe(true);
+    expect(calls).toEqual([0, 5, 15, 30, 45, 60]);
+  });
+
+  it('lets a slow first request finish instead of cutting it off', async () => {
+    const fetchMock = slowFetch(50_000);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = api.checkHealth();
+    await vi.runAllTimersAsync();
+
+    expect(await result).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up after 3 minutes when every request hangs', async () => {
+    const start = Date.now();
+    vi.stubGlobal('fetch', slowFetch(600_000));
+
+    const result = api.checkHealth();
+    await vi.runAllTimersAsync();
+
+    expect(await result).toBe(false);
+    expect(Date.now() - start).toBe(180_000);
+  });
+});
 
 describe('Server Warm-up on Frontend (Requirement 7)', () => {
   beforeEach(() => {
@@ -17,7 +74,7 @@ describe('Server Warm-up on Frontend (Requirement 7)', () => {
     render(<ServerWarmupNotice isBlocking={true} />);
 
     expect(screen.getByTestId('server-warmup-blocker')).toBeInTheDocument();
-    expect(screen.getByText('Waking up the server, this can take up to a minute...')).toBeInTheDocument();
+    expect(screen.getByText('Waking up the server, this can take up to 3 minutes...')).toBeInTheDocument();
   });
 
   it('renders bilingual ServerWarmupNotice in Kannada', () => {
@@ -26,7 +83,7 @@ describe('Server Warm-up on Frontend (Requirement 7)', () => {
 
     expect(screen.getByTestId('server-warmup-blocker')).toBeInTheDocument();
     expect(
-      screen.getByText('ಸರ್ವರ್ ಅನ್ನು ಎಚ್ಚರಗೊಳಿಸಲಾಗುತ್ತಿದೆ, ಇದಕ್ಕೆ ಒಂದು ನಿಮಿಷದವರೆಗೆ ತೆಗೆದುಕೊಳ್ಳಬಹುದು...')
+      screen.getByText('ಸರ್ವರ್ ಅನ್ನು ಎಚ್ಚರಗೊಳಿಸಲಾಗುತ್ತಿದೆ, ಇದಕ್ಕೆ ಮೂರು ನಿಮಿಷಗಳವರೆಗೆ ತೆಗೆದುಕೊಳ್ಳಬಹುದು...')
     ).toBeInTheDocument();
   });
 
@@ -47,7 +104,7 @@ describe('Server Warm-up on Frontend (Requirement 7)', () => {
 
     // While health check is in-flight, warming up state is displayed
     expect(screen.getByTestId('server-warmup-banner')).toBeInTheDocument();
-    expect(screen.getAllByText('Waking up the server, this can take up to a minute...').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Waking up the server, this can take up to 3 minutes...').length).toBeGreaterThan(0);
 
     // Login is blocked by warm-up notice
     expect(screen.getByTestId('server-warmup-blocker')).toBeInTheDocument();

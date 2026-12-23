@@ -31,20 +31,22 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
 
 export const api = {
   // Server Health / Warm-up check
-  checkHealth: async (retries = 10, delayMs = 1500): Promise<boolean> => {
-    for (let i = 0; i < retries; i++) {
+  // Render's free tier holds a request while it wakes (up to a minute), or answers 429 straight away.
+  // So let each request wait, and space the retries out instead of sending a burst.
+  checkHealth: async (maxWaitMs = 180_000): Promise<boolean> => {
+    const deadline = Date.now() + maxWaitMs;
+    for (let attempt = 1; Date.now() < deadline; attempt++) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), Math.min(60_000, deadline - Date.now()));
       try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 4000);
         const res = await fetch(`${SERVER_BASE}/health`, { signal: controller.signal });
-        clearTimeout(timeoutId);
         if (res.ok) return true;
       } catch {
         // Server spinning up
+      } finally {
+        clearTimeout(timeoutId);
       }
-      if (i < retries - 1) {
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
-      }
+      await new Promise((resolve) => setTimeout(resolve, Math.min(15_000, attempt * 5_000, deadline - Date.now())));
     }
     return false;
   },
