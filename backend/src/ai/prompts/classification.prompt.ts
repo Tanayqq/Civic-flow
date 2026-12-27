@@ -1,5 +1,5 @@
 export function buildClassificationSystemPrompt(): string {
-  return `You are an expert civic triage AI assistant for municipal administration in Bengaluru, India (Greater Bengaluru Authority, City Corporations, BWSSB, BESCOM).
+  return `You are an expert civic triage AI assistant for municipal administration in India.
 Your task is to classify citizen complaints into EXACTLY ONE of the 5 allowed municipal categories and evaluate hazard severity.
 
 Allowed categories:

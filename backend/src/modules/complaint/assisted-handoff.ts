@@ -28,6 +28,8 @@ export async function finalizedEvidence(items:any[]):Promise<boolean>{
   for(const e of items)try{const b=await storageProvider.getFileBuffer(e.file_path);if(!b.length||b.length>MAX_FILE_SIZE_BYTES||b.length!==e.file_size||!verifyMagicBytes(b,e.mime_type)||crypto.createHash('sha256').update(b).digest('hex')!==e.server_sha256)return false;}catch{return false;}
   return true;
 }
+// directory_region of country-wide portals; every other value is a local place name.
+export const NATIONAL_REGION='India';
 export function buildAssistedPackage(c:any,channel:any|null,route:any,lang:'en'|'kn'='en',citizenChoice=false){
   const t=(en:string,kn:string)=>lang==='kn'?kn:en;
   const gates=channelEvidenceGates(channel);
@@ -64,10 +66,11 @@ export function buildAssistedPackage(c:any,channel:any|null,route:any,lang:'en'|
   const resolutionType=gates.ownership&&route?.resolution_type==='CONFIRMED_AUTHORITY'?'CONFIRMED_AUTHORITY':gates.intakeScope&&route?.resolution_type==='OFFICIAL_INTAKE_CHANNEL'?'OFFICIAL_INTAKE_CHANNEL':'NEEDS_MANUAL_CHECK';
   const canOpen=Boolean(channel&&actionableChannel(channel)&&shortText!==null);
   // Observed form labels guide preparation, never authority decisions.
-  const useGuide=canOpen && citizenChoice && channel.authority?.type==='CIVIC_INTAKE_DIRECTORY';
+  const localDirectory=channel?.authority?.type==='CIVIC_INTAKE_DIRECTORY'&&channel.directory_region!==NATIONAL_REGION;
+  const useGuide=canOpen && citizenChoice && localDirectory;
   const address=typeof c.location_address==='string'&&!/\bnull\b/i.test(c.location_address)?c.location_address:'';
   // Other web portals get one copy button per common form field; phone, WhatsApp and email need none.
-  const webPortal=canOpen && !useGuide && ['official_intake','manual','web','portal','web_form','mobile_app'].includes(channel?.method) && channel.authority?.type!=='CIVIC_INTAKE_DIRECTORY';
+  const webPortal=canOpen && !useGuide && ['official_intake','manual','web','portal','web_form','mobile_app'].includes(channel?.method) && !localDirectory;
   const place=String(c.landmark||address||'').trim();
   const filingFields=useGuide ? [
     {label:t('Description','ವಿವರಣೆ'),value:String(c.description||'')},
@@ -95,7 +98,7 @@ async function context(id:string,userId:string,channelId?:string,lang:'en'|'kn'=
   const complaint=await prisma.complaint.findFirst({where:{id,user_id:userId},include:{category:true,evidence:true,status_history:true}});if(!complaint)return null;
   if(process.env.NODE_ENV==='production'&&complaint.category.verification_status==='SAMPLE')return null;
   const availableChannels=(await prisma.submissionChannel.findMany({where:{active:true,identity_status:'VERIFIED',...(process.env.NODE_ENV==='production'?{verification_status:{not:'SAMPLE'}}:{}),supported_issue_types:{array_contains:[complaint.category.code]}},include:{authority:true},orderBy:{channel_id:'asc'},take:200})).filter(c=>actionableChannel(c)&&Array.isArray(c.supported_issue_types)&&c.supported_issue_types.includes(complaint.category.code));
-  const directoryRegions=[...new Set(availableChannels.map(c=>c.directory_region).filter((r):r is string=>Boolean(r)))].sort();
+  const directoryRegions=[...new Set(availableChannels.map(c=>c.directory_region).filter((r):r is string=>Boolean(r)))].sort((a,b)=>Number(a===NATIONAL_REGION)-Number(b===NATIONAL_REGION)||a.localeCompare(b));
   // Explicit citizen-reported geography; never infer a municipal boundary from nearby coordinates.
   const channels=availableChannels.filter(c=>(c.authority.type!=='CIVIC_INTAKE_DIRECTORY'||Boolean(c.directory_region))&&(!c.directory_region||c.directory_region===directoryRegion));
   let route:any={resolution_type:'NEEDS_MANUAL_CHECK'};

@@ -1,7 +1,7 @@
 // Note: AI-generated regional output (Kannada/Hindi) requires native-speaker review before official administrative submission.
 
 export function buildDraftingSystemPrompt(): string {
-  return `You are an expert bilingual civic administrator drafting official grievances for Indian municipal portals (e.g. Sahaaya 2.0 / Greater Bengaluru Authority).
+  return `You are an expert bilingual civic administrator drafting official grievances for Indian municipal portals.
 Generate a concise, formal municipal complaint package in English and Kannada (with optional Hindi) based strictly on citizen input.
 
 STRICT FACTUAL GROUNDING & NEGATIVE CONSTRAINTS:

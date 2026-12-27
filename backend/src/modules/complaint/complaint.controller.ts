@@ -190,7 +190,19 @@ const createComplaintSchema = z.object({
   routingConfidence: z.enum(['HIGH', 'MEDIUM', 'LOW', 'MANUAL_CHECK']).default('MANUAL_CHECK'),
 });
 
-function generateCivicFlowId(regionCode: string = 'BLR'): string {
+// Region code comes from the ward the pin falls in; anywhere without ward data is plain IN.
+async function regionCodeAt(lat: number, lng: number): Promise<string> {
+  try {
+    const rows = await prisma.$queryRaw<{ region_code: string }[]>`
+      SELECT lb.region_code FROM "Ward" w JOIN "LocalBody" lb ON w.local_body_id = lb.local_body_id
+      WHERE w.boundary IS NOT NULL AND ST_Contains(w.boundary, ST_SetSRID(ST_Point(${lng}, ${lat}), 4326)) LIMIT 1`;
+    return rows[0]?.region_code || 'IN';
+  } catch {
+    return 'IN'; // A label must never stop a citizen from saving a complaint.
+  }
+}
+
+function generateCivicFlowId(regionCode: string): string {
   const year = new Date().getFullYear();
   const randomPart = Math.floor(100000 + Math.random() * 900000);
   return `CF-${regionCode}-${year}-${randomPart}`;
@@ -248,7 +260,7 @@ export async function createComplaint(req: AuthenticatedRequest, res: Response, 
       }
     }
 
-    const civicflowId = generateCivicFlowId(station ? 'IN' : 'BLR');
+    const civicflowId = generateCivicFlowId(station ? 'IN' : await regionCodeAt(validated.locationLat, validated.locationLng));
 
     const complaint = await prisma.complaint.create({
       data: {

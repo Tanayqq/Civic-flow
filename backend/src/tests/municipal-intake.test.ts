@@ -62,6 +62,17 @@ it('gives any other web portal one copy field per common form field, and phone c
  expect(buildAssistedPackage(c,{...web,method:'phone',endpoint_ref:'tel:1533',helpline_displayed:'1533'},{},'en',false).filingFields).toEqual([]);
 });
 
+it('gives a national portal the full complaint text with its location, and never names an owner',()=>{
+ const c={civicflow_id:'CF-IN-SAMPLE',category:{name_en:'Waste'},description:'Rubbish beside the bus stop',location_address:'Sample road, Pune',location_lat:18.52,location_lng:73.85,evidence:[]};
+ const national={...catalog.channels[0],directory_region:'India',authority:catalog.authorities[0]};
+ const p=buildAssistedPackage(c,national,{resolution_type:'NEEDS_MANUAL_CHECK'},'en',true);
+ expect(p.filingFields.map(f=>f.label)).toEqual(['Subject','Description','Address']);
+ expect(p.filingFields[1].value).toContain('Sample road, Pune');
+ expect(p.filingFields[1].value).toContain('18.52, 73.85');
+ expect(p.filingFields[1].value).toContain('responsibility and intake scope are not confirmed by CivicFlow');
+ expect(p.authorityName).toBe('');expect(p.resolutionType).toBe('NEEDS_MANUAL_CHECK');
+});
+
 describe('WhatsApp one-tap channels anywhere in India',()=>{
   const sample=()=>{const base=JSON.parse(JSON.stringify(catalog));const a=base.authorities[0];const date=a.verification_date,who=a.verified_by;
     a.authority_id='auth-sample-wa';a.name='SAMPLE City Corporation';a.official_website='https://sample.gov.in/contact';a.source=a.official_website;

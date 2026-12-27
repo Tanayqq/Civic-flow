@@ -68,6 +68,7 @@ describe('Complaint & Assisted Filing Engine (Phase 1)', () => {
     const complaint = res.body.data.complaint;
     expect(complaint.location_lat).toBe(13.3400);
     expect(complaint.location_lng).toBe(77.1000);
+    expect(complaint.civicflow_id).toMatch(/^CF-IN-\d{4}-\d{6}$/); // no ward data here, so no city code
     expect(complaint.ward_id).toBeNull();
     expect(complaint.local_body_id).toBeNull();
     expect(complaint.ward_source).toBe('unknown');

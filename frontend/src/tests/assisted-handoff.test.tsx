@@ -32,6 +32,15 @@ describe('server-backed assisted filing',()=>{
    fireEvent.click(choice);
    await waitFor(()=>expect(api.getHandoff).toHaveBeenLastCalledWith('SAMPLE-complaint',undefined,'en',expect.any(AbortSignal),'Bengaluru'));
  });
+ it.each([['en','My issue is in India, in a place not listed here (reported by me).'],['kn','ನನ್ನ ಸಮಸ್ಯೆ ಭಾರತದಲ್ಲಿ, ಇಲ್ಲಿ ಪಟ್ಟಿ ಮಾಡದ ಸ್ಥಳದಲ್ಲಿದೆ (ನಾನು ತಿಳಿಸಿದ್ದು).']])('offers the national choice in %s and requests it only when ticked',async(lang,label)=>{
+   await i18n.changeLanguage(lang);
+   vi.mocked(api.getHandoff).mockResolvedValue({success:true,data:{...result({channelId:null,canOpen:false}).data,channels:[],directoryRegions:['Bengaluru','India']}});
+   mount();
+   const choice=await screen.findByRole('checkbox',{name:label});
+   expect(choice).not.toBeChecked();
+   fireEvent.click(choice);
+   await waitFor(()=>expect(api.getHandoff).toHaveBeenLastCalledWith('SAMPLE-complaint',undefined,lang,expect.any(AbortSignal),'India'));
+ });
  it('offers the selected Bengaluru citizen system without claiming ownership or category acceptance',async()=>{
    const name='Bengaluru — Namma Bengaluru (Sahaaya 2.0)';
    vi.mocked(api.getHandoff).mockResolvedValue(result({channelName:name,authorityName:'',channelUrl:'https://nammabengaluru.org.in/login',citizenChoice:true,resolutionType:'NEEDS_MANUAL_CHECK',intakeScopeStatus:'NOT_ESTABLISHED',ownershipStatus:'NOT_ESTABLISHED',instructions:['Check the official system accepts your location and issue before filing.']}));

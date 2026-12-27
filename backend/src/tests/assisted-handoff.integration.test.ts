@@ -101,6 +101,15 @@ describe('assisted handoff authenticated HTTP/database integration',()=>{
     const unselected=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie);
     expect(unselected.body.data.channels.some((c:any)=>c.channelId===civicId)).toBe(false);
     expect(unselected.body.data.directoryRegions).toContain('Bengaluru');
+    // A national portal is offered after every local place, and only once the citizen picks it.
+    const nationalId=civicId+'-india',localId=civicId+'-zzz',local=await prisma.submissionChannel.findUniqueOrThrow({where:{channel_id:civicId}});
+    await prisma.submissionChannel.createMany({data:[[nationalId,'India'],[localId,'SAMPLE Zcity']].map(([channel_id,directory_region])=>({...local,supported_issue_types:[code],channel_id,directory_region}))});
+    const withNational=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie);
+    expect(withNational.body.data.directoryRegions.slice(-2)).toEqual(['SAMPLE Zcity','India']);
+    expect(withNational.body.data.channels.some((c:any)=>c.channelId===nationalId)).toBe(false);
+    const national=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie).query({channelId:nationalId,directoryRegion:'India'});
+    expect(national.body.data.handoffPackage).toMatchObject({canOpen:true,citizenChoice:true,resolutionType:'NEEDS_MANUAL_CHECK',authorityName:''});
+    await prisma.submissionChannel.deleteMany({where:{channel_id:{in:[nationalId,localId]}}});
     for(const region of [undefined,'SAMPLE other city']) {
       const q:any={channelId:civicId};if(region)q.directoryRegion=region;
       const blocked=await request(app).get(`/api/complaints/${complaintId}/handoff`).set('Cookie',cookie).query(q);
