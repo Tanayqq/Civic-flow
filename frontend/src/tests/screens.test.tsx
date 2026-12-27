@@ -317,9 +317,9 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
       success: true,
       data: {
         draft: {
-          summaryEn: 'A complaint is submitted regarding garbage dumping.',
-          summaryKn: 'ಕಸ ವಿಲೇವಾರಿ ಕುರಿತು ದೂರು ದಾಖಲಿಸಲಾಗಿದೆ.',
-          actionRequired: 'Inspect and repair the reported issue.',
+          summaryEn: 'Garbage dumping is reported.',
+          summaryKn: 'ಕಸ ವಿಲೇವಾರಿ ಸಮಸ್ಯೆ ಇದೆ.',
+          actionRequired: 'Inspect the location and address the reported issue.',
           urgencyRationale: 'AI-suggested severity rating: MEDIUM based on reported civic concern.',
           source: 'model',
         },
@@ -355,7 +355,7 @@ describe('Frontend Screen Skeletons & Bilingual UI (Phase 1)', () => {
       // Draft card appears
       expect(screen.getByTestId('draft-card')).toBeInTheDocument();
       expect(
-        screen.getByText(/A complaint is submitted regarding garbage dumping/i)
+        screen.getByText(/Garbage dumping is reported/i)
       ).toBeInTheDocument();
     });
   });

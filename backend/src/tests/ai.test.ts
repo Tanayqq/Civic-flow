@@ -96,7 +96,7 @@ describe('Provider-Agnostic AI Integration', () => {
     expect(fullDraftText).not.toMatch(/\bmajor corridor\b/i);
 
     // Action required must be a generic municipal request
-    expect(result.actionRequired.toLowerCase()).toMatch(/inspect and repair the reported issue/i);
+    expect(result.actionRequired.toLowerCase()).toMatch(/inspect the location and address the reported issue/i);
 
     // Urgency/severity must be phrased as AI-suggested
     expect(result.urgencyRationale).toMatch(/AI-suggested/i);
@@ -452,16 +452,16 @@ describe('Provider-Agnostic AI Integration', () => {
 
       // The draft should contain only the citizen-provided facts, not unsolicited vision inferences
       expect(draft.summaryEn).toContain('HAL 2nd Stage');
-      expect(draft.actionRequired.toLowerCase()).toMatch(/inspect and repair the reported issue/i);
+      expect(draft.actionRequired.toLowerCase()).toMatch(/inspect the location and address the reported issue/i);
     });
   });
 
   describe('Draft Content Runtime Guard', () => {
     const validDraft: DraftResult = {
-      summaryEn: 'A complaint is submitted regarding pothole at MG Road. Details: crater in left lane.',
-      summaryKn: 'ಎಂಜಿ ರಸ್ತೆ ಬಳಿ ರಸ್ತೆ ಗುಂಡಿ ಕುರಿತು ದೂರು ದಾಖಲಿಸಲಾಗಿದೆ.',
-      summaryHi: 'एमजी रोड के पास गड्ढे के संबंध में शिकायत दर्ज की गई है।',
-      actionRequired: 'Inspect and repair the reported issue.',
+      summaryEn: 'A pothole is reported at MG Road. Details: crater in left lane.',
+      summaryKn: 'ಎಂಜಿ ರಸ್ತೆ ಬಳಿ ರಸ್ತೆ ಗುಂಡಿ ಇದೆ.',
+      summaryHi: 'एमजी रोड के पास सड़क का गड्ढा है।',
+      actionRequired: 'Inspect the location and address the reported issue.',
       urgencyRationale: 'AI-suggested severity rating: HIGH based on reported civic concern.',
       source: 'model',
     };
@@ -543,6 +543,35 @@ describe('Provider-Agnostic AI Integration', () => {
         summaryHi: 'मैं चाहता हूँ कि इस गड्ढे को ठीक किया जाए।',
       };
       expect(validateDraftContent(draftHi, 'deep hole', 'MG Road').valid).toBe(false);
+    });
+
+    // The first four are what the live model wrote for unsent drafts on 2026-12-28.
+    it.each([
+      ['summaryEn', 'A municipal complaint is submitted regarding uncollected garbage on FC Road, Pune.'],
+      ['summaryKn', 'FC Road, Pune ನಲ್ಲಿ ಕಸ ಸಂಗ್ರಹಿಸಲಾಗಿಲ್ಲ ಎಂಬುದಾಗಿ ಮಹಾನಗರ ಪಾಲಿಕೆ ದೂರು ಸಲ್ಲಿಸಲಾಗಿದೆ.'],
+      ['summaryKn', 'ಎರಡು ಚಕ್ರದ ವಾಹನಗಳು ಸ್ಕಿಡಿಂಗ್ ಮಾಡುತ್ತಿವೆ ಎಂಬ ದೂರು ಸಲ್ಲಿಸಲಾಗಿದೆ.'],
+      ['summaryHi', 'कचरा एकत्र नहीं किया गया है, इस संबंध में नगरपालिका शिकायत दर्ज की गई है।'],
+      ['summaryKn', 'ರಸ್ತೆ ಗುಂಡಿ ಕುರಿತು ದೂರನ್ನು ದಾಖಲಿಸಲಾಗಿದೆ.'],
+    ])('rejects a %s that claims the complaint was already filed: %s', (field, text) => {
+      const check = validateDraftContent({ ...validDraft, [field]: text }, 'crater in left lane', 'MG Road');
+      expect(check).toEqual({ valid: false, violation: 'Claims the complaint was already filed' });
+    });
+
+    it('allows an earlier complaint the citizen mentioned, and Kannada words that only look like "complaint"', () => {
+      const earlier = { ...validDraft, summaryEn: 'A pothole remains at MG Road. A complaint was filed last month.' };
+      expect(validateDraftContent(earlier, 'I filed a complaint last month, still not fixed', 'MG Road').valid).toBe(true);
+      const noNoun = { ...validDraft, summaryEn: 'A complaint was filed with BBMP last month about the pothole at MG Road.' };
+      expect(validateDraftContent(noNoun, 'I filed this with BBMP last month; the pothole remains', 'MG Road').valid).toBe(true);
+      const office = { ...validDraft, summaryEn: 'This complaint concerns garbage outside the registered office on MG Road.' };
+      expect(validateDraftContent(office, 'Garbage outside the registered office', 'MG Road').valid).toBe(true);
+      const phone = { ...validDraft, summaryKn: 'ದೂರವಾಣಿ ಕಂಬದ ಬಳಿ ಗುಂಡಿ ದಾಖಲಿಸಲಾಗಿದೆ.' };
+      expect(validateDraftContent(phone, 'crater in left lane', 'MG Road').valid).toBe(true);
+    });
+
+    it.each(['pothole_road_damage', 'garbage_dumping', 'streetlight_fault', 'water_leakage_sewage', 'open_manhole'])('built-in %s draft passes the same guard and never says "repair"', (category) => {
+      const draft = aiService.fallbackDraft(category, 'Problem beside the market', 'FC Road, Pune', 'MEDIUM');
+      expect(validateDraftContent(draft, 'Problem beside the market', 'FC Road, Pune')).toEqual({ valid: true });
+      expect(draft.actionRequired).not.toMatch(/repair/i);
     });
 
     it('rejects invented phone numbers not present in citizen input', () => {

@@ -66,6 +66,18 @@ export function validateDraftContent(
     return { valid: false, violation: 'Invented telephone number not present in citizen input' };
   }
 
+  // 5. A draft is shown before anything is filed, so it must not claim a complaint was submitted.
+  // Skipped when the citizen mentions an earlier complaint, which the draft may repeat.
+  const filedClaim = [
+    /\b(?:complaint|grievance)s?\b[^.]*\b(?:is|are|was|were|been|being|hereby)\s+(?:\w+\s+)?(?:submitted|filed|lodged|registered)\b/i,
+    /ದೂರ(?:ು|ನ್ನು|ಿ)[^.]*(?:ಸಲ್ಲಿಸ|ದಾಖಲಿಸ|ದಾಖಲಾ|ನೋಂದಾಯಿಸ)/,
+    /शिकायत[^।.]*(?:दर्ज|प्रस्तुत|जमा|पंजीकृत)/,
+  ];
+  const mentionsComplaint = /complain|grievance|\b(?:filed|lodged|submitted|reported)\b|ದೂರ(?:ು|ನ್ನು|ಿ)|शिकायत/i.test(rawDescription);
+  if (!mentionsComplaint && filedClaim.some((claim) => claim.test(combinedDraftText))) {
+    return { valid: false, violation: 'Claims the complaint was already filed' };
+  }
+
   return { valid: true };
 }
 
@@ -322,10 +334,10 @@ export class ProviderAgnosticAiService implements AiModule {
   public fallbackDraft(category: string, rawDescription: string, location: string, severity: string): DraftResult {
     const categoryTitle = category.replace(/_/g, ' ');
     return {
-      summaryEn: `A municipal complaint is submitted regarding ${categoryTitle} at ${location}. Reported details: ${rawDescription}`,
-      summaryKn: `${location} ಬಳಿ ${categoryTitle} ಕುರಿತು ಪುರಸಭೆಯ ದೂರು ದಾಖಲಿಸಲಾಗಿದೆ. ವಿವರ: ${rawDescription}`,
-      summaryHi: `${location} के पास ${categoryTitle} के संबंध में शिकायत दर्ज की गई है। विवरण: ${rawDescription}`,
-      actionRequired: 'Inspect and repair the reported issue.',
+      summaryEn: `Issue reported: ${categoryTitle} at ${location}. Reported details: ${rawDescription}`,
+      summaryKn: `${location} ಬಳಿ ${categoryTitle} ಸಮಸ್ಯೆ. ವಿವರ: ${rawDescription}`,
+      summaryHi: `${location} के पास ${categoryTitle} की समस्या। विवरण: ${rawDescription}`,
+      actionRequired: 'Inspect the location and address the reported issue.',
       urgencyRationale: `AI-suggested severity rating: ${severity} based on reported civic concern.`,
       source: 'fallback',
     };
