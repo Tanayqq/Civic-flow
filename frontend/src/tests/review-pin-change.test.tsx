@@ -23,6 +23,37 @@ describe('moving the pin on the review screen', () => {
     await waitFor(() => expect(api.resolveAuthority).toHaveBeenLastCalledWith(13.1, 77.2, 'garbage_dumping', []));
   });
 
+  it('clears a suggested address when the pin moves, even if the citizen had typed one before asking', async () => {
+    vi.spyOn(api, 'reverseGeocode').mockResolvedValue({ data: { formattedAddress: 'Old Place Road' } } as any);
+    open();
+    const address = screen.getByTestId('citizen-address-input');
+    fireEvent.change(address, { target: { value: 'my words' } });
+    fireEvent.click(screen.getByTestId('suggest-address-button'));
+    await waitFor(() => expect(address).toHaveValue('Old Place Road'));
+    movePin();
+    expect(address).toHaveValue('');
+    fireEvent.change(address, { target: { value: 'my words' } });
+    fireEvent.click(screen.getByText('move pin'));
+    expect(address).toHaveValue('my words');
+  });
+
+  it.each([['fails', () => Promise.reject(new Error('down'))], ['finds nothing', () => Promise.resolve({ data: {} })]])(
+    'keeps crediting the map provider while its address is shown and a second lookup %s', async (_name, second) => {
+      vi.spyOn(api, 'reverseGeocode').mockResolvedValueOnce({ data: { formattedAddress: 'Old Place Road' } } as any).mockImplementationOnce(second as any);
+      open();
+      fireEvent.click(screen.getByTestId('suggest-address-button'));
+      await waitFor(() => expect(screen.getByTestId('citizen-address-input')).toHaveValue('Old Place Road'));
+      fireEvent.click(screen.getByTestId('suggest-address-button'));
+      expect(await screen.findByTestId('address-error-notice')).toBeInTheDocument();
+      expect(screen.getByTestId('citizen-address-input')).toHaveValue('Old Place Road');
+      expect(screen.getByTestId('geocoding-attribution')).toHaveTextContent('Geoapify');
+    });
+
+  it('names the category picker for screen readers', () => {
+    open();
+    expect(screen.getByRole('combobox', { name: 'Confirmed Category' })).toBe(screen.getByTestId('category-select'));
+  });
+
   it('drops landmark suggestions that arrive for the old place', async () => {
     let answer!: (value: any) => void;
     vi.spyOn(api, 'nearbyLandmarks').mockReturnValue(new Promise(resolve => { answer = resolve; }) as any);

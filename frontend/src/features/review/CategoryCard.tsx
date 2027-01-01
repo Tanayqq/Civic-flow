@@ -51,10 +51,11 @@ export function CategoryCard({ analysisResult, categories, categoryCode, onSelec
 
       {/* Category Picker */}
       <div data-testid="category-picker-section" className="space-y-2">
-        <label className="block text-xs font-medium text-[#242424]">
+        <label htmlFor="review-category" className="block text-xs font-medium text-[#242424]">
           {t('review.categoryLabel')}
         </label>
         <select
+          id="review-category"
           data-testid="category-select"
           value={categoryCode}
           onChange={(e) => onSelect(e.target.value)}

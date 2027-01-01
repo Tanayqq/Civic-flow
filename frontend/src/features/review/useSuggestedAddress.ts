@@ -51,10 +51,10 @@ export function useSuggestedAddress(locationLat: number | null, locationLng: num
         return;
       }
       if (res.data?.formattedAddress) {
+        hasCitizenEditedRef.current = false; // no longer the citizen's wording, so moving the pin clears it
         setSuggestedAddress(res.data.formattedAddress);
         setAddressText(res.data.formattedAddress);
       } else {
-        setSuggestedAddress(null);
         setAddressError(t('review.addressLookupFailed'));
       }
     } catch {
@@ -65,7 +65,6 @@ export function useSuggestedAddress(locationLat: number | null, locationLng: num
         // Discard outdated/stale response
         return;
       }
-      setSuggestedAddress(null);
       setAddressError(t('review.addressLookupFailed'));
     } finally {
       if (activeGeocodeRequestIdRef.current === currentRequestId) {

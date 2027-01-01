@@ -118,6 +118,7 @@
     "categoryUnavailable": "Issue categories are unavailable. Please reload and try again.",
     "handoffPreparationFailed": "Draft and photo saved, but the filing handoff could not be prepared. Nothing has been filed. Please retry preparation later.",
     "wardNotVerified": "Ward: not verified",
+    "ward": "Ward",
     "wardFromBoundary": "Ward: verified boundary",
     "photoSaveIncomplete": "Draft saved; photo saving is incomplete. Retry to finish the photo upload. Nothing has been filed.",
     "photoStorageUnavailable": "Draft saved; photo storage is unavailable. Please retry later. Nothing has been filed.",

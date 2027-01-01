@@ -65,7 +65,7 @@ export function LocationCard({ locationLat, locationLng, locationSource, isLocat
       </div>
       <div className="text-xs text-[#616161] mt-1" data-testid="location-ward-jurisdiction">
         {authorityInfo?.ward
-          ? `Ward ${authorityInfo.ward.number} (${authorityInfo.ward.name}) • ${authorityInfo.local_body?.name || ''}`
+          ? `${t('review.ward')} ${authorityInfo.ward.number} (${authorityInfo.ward.name}) • ${authorityInfo.local_body?.name || ''}`
           : authorityInfo?.explanation
           ? authorityInfo.explanation
           : t('review.jurisdictionUnknown')}
@@ -139,14 +139,13 @@ export function LocationCard({ locationLat, locationLng, locationSource, isLocat
           <div data-testid="geocoding-attribution" className="text-[10px] text-[#616161] flex items-center gap-1.5 flex-wrap">
             <span className="font-medium text-[#242424]">{t('review.suggestedAddressNotice')}:</span>
             <span>
-              Powered by{' '}
               <a
                 href="https://www.geoapify.com/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline text-[#0078D4] hover:text-[#004578]"
               >
-                Geoapify
+                {t('review.poweredByGeoapify')}
               </a>
             </span>
             <span>|</span>
@@ -156,7 +155,7 @@ export function LocationCard({ locationLat, locationLng, locationSource, isLocat
               rel="noopener noreferrer"
               className="underline text-[#0078D4] hover:text-[#004578]"
             >
-              © OpenStreetMap contributors
+              {t('review.osmContributors')}
             </a>
           </div>
         )}

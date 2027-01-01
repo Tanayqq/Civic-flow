@@ -68,6 +68,10 @@ describe('security audit regressions', () => {
     expect((await call('get', `/api/evidence/${photoId}/content`, owner)).status).toBe(200);
   });
 
+  it('answers a malformed sign-in email as invalid input, not a server error', async () => {
+    for (const email of [{ toString: null }, ['a@b.co'], 5, null]) expect((await call('post', '/api/auth/login').send({ email, password: 'x' })).status).toBe(400);
+  });
+
   it('limits how many photos one account can add in an hour, without affecting others', async () => {
     const flooder = await guest(), id = (await save(flooder)).body.data.complaint.id;
     const statuses = [];

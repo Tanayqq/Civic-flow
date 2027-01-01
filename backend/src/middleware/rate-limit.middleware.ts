@@ -23,7 +23,7 @@ export const loginRateLimiter = rateLimit({
 export const accountLoginRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 50,
-  keyGenerator: (req) => `login:${String(req.body?.email ?? '').toLowerCase().slice(0, 254)}`,
+  keyGenerator: (req) => `login:${typeof req.body?.email === 'string' ? req.body.email.toLowerCase().slice(0, 254) : ''}`,
   requestWasSuccessful: (_req, res) => res.statusCode !== 401,
   skipSuccessfulRequests: true,
   standardHeaders: false,
