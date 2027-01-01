@@ -33,6 +33,10 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
   return data;
 }
 
+// Issue categories are public and the same for everyone, so screens share one answer for a few minutes.
+// Nothing account-specific may be kept like this.
+let sharedCategories: { at: number; request: Promise<any> } | undefined;
+
 export const api = {
   // Server Health / Warm-up check
   // Render's free tier holds a request while it wakes (up to a minute), or answers 429 straight away.
@@ -64,7 +68,14 @@ export const api = {
   deleteMyData: () => apiRequest('/me/data', { method: 'DELETE' }),
 
   // Categories
-  getCategories: () => apiRequest('/categories'),
+  getCategories: (): Promise<any> => {
+    if (!sharedCategories || Date.now() - sharedCategories.at > 5 * 60_000) {
+      const entry = { at: Date.now(), request: apiRequest('/categories') };
+      sharedCategories = entry;
+      entry.request.catch(() => { if (sharedCategories === entry) sharedCategories = undefined; }); // a failure is retried by the next caller
+    }
+    return sharedCategories.request;
+  },
 
   // Authorities
   resolveAuthority: (lat: number, lng: number, issueType: string, answers: {questionId:string;value:string}[] = [], station?:{stationCode:string;confirmed:true}) =>

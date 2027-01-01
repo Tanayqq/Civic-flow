@@ -11,6 +11,7 @@ export const HomeView: React.FC = () => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [categories, setCategories] = useState<any[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(true);
 
   useEffect(() => {
     api.getCategories()
@@ -26,7 +27,8 @@ export const HomeView: React.FC = () => {
           { category_id: 'cat-streetlight', code: 'streetlight_fault', name_en: 'Streetlights & Electrical', name_kn: 'ಬೀದಿ ದೀಪಗಳು', icon: 'zap' },
           { category_id: 'cat-manhole', code: 'open_manhole', name_en: 'Open Manholes', name_kn: 'ತೆರೆದ ಮ್ಯಾನ್‌ಹೋಲ್', icon: 'shield-alert' },
         ]);
-      });
+      })
+      .finally(() => setLoadingCategories(false));
   }, []);
 
   const getIcon = (code: string) => {
@@ -79,6 +81,8 @@ export const HomeView: React.FC = () => {
           <span className="text-xs font-normal text-[#616161]">Pilot Issue Types</span>
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {/* Same-size placeholders, so the page does not jump when the categories arrive. */}
+          {loadingCategories && categories.length === 0 && Array.from({ length: 5 }, (_, i) => <Card key={i} aria-hidden="true" className="h-[86px]" />)}
           {categories.map((cat) => (
             <Card
               key={cat.category_id}

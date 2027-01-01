@@ -2,7 +2,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import '../i18n';
+import i18n from '../i18n';
 import { ComplaintDetailView } from '../features/complaints/ComplaintDetailView';
 import { api } from '../services/api';
 
@@ -21,10 +21,10 @@ describe('Complaint detail evidence and truthful filing controls', () => {
     expect(screen.getByRole('textbox',{name:'Official Grievance Reference'})).toBeInTheDocument();
   });
   it('does not load arbitrary stored evidence URLs', async () => {
-    const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ data: { status: 'pending' } }) } as Response);
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: { code: 'EVIDENCE_NOT_VERIFIED' } }) } as Response);
     show({ evidence: [{ id: 'photo-1', file_path: 'https://private.example/secret' }] });
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
-    expect(String(fetcher.mock.calls[0][0])).toMatch(/\/api\/evidence\/photo-1\/status$/);
+    expect(String(fetcher.mock.calls[0][0])).toMatch(/\/api\/evidence\/photo-1\/content$/);
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
   it('loads verified photo via credentialed content endpoint and revokes its local URL', async () => {
@@ -32,14 +32,27 @@ describe('Complaint detail evidence and truthful filing controls', () => {
     const revoke = vi.fn();
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revoke });
     const fetcher = vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ data: { status: 'verified' } }) } as Response)
       .mockResolvedValueOnce({ ok: true, headers: new Headers({ 'content-type': 'image/jpeg' }), blob: async () => new Blob(['photo'], { type: 'image/jpeg' }) } as Response);
     const view = show({ evidence: [{ id: 'photo-1' }] });
     await waitFor(() => expect(screen.getByRole('img')).toHaveAttribute('src', 'blob:private-preview'));
-    expect(fetcher.mock.calls[1][1]).toMatchObject({ credentials: 'include' });
-    expect(String(fetcher.mock.calls[1][0])).toMatch(/\/api\/evidence\/photo-1\/content$/);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0][1]).toMatchObject({ credentials: 'include' });
+    expect(String(fetcher.mock.calls[0][0])).toMatch(/\/api\/evidence\/photo-1\/content$/);
     view.unmount();
     expect(revoke).toHaveBeenCalledWith('blob:private-preview');
+  });
+  it.each([
+    [409, 'EVIDENCE_NOT_VERIFIED', 'detail.evidencePending', false],
+    [409, 'EVIDENCE_UNAVAILABLE', 'detail.evidenceMissing', false],
+    [409, 'SOMETHING_ELSE', 'detail.evidenceLoadError', true],
+    [404, 'NOT_FOUND', 'detail.evidenceLoadError', true],
+    [401, 'UNAUTHORIZED', 'detail.evidenceLoadError', true],
+  ])('tells the citizen why a photo is not shown (%s %s)', async (status, code, text, canRetry) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status, headers: new Headers(), json: async () => ({ error: { code } }) } as Response);
+    show({ evidence: [{ id: 'photo-1' }] });
+    expect(await screen.findByText(i18n.t(text))).toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(Boolean(screen.queryByRole('button', { name: i18n.t('detail.reloadPhoto') }))).toBe(canRetry);
   });
   it('does not describe a failed status request as verified', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('private storage failure'));

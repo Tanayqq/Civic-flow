@@ -1,20 +1,41 @@
-import {TrustView} from '../features/privacy/TrustView';
-import {SharedIssue} from '../features/complaints/CommunityShare';
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Button } from '../components/ui/Button';
 import { Navbar } from '../components/ui/Navbar';
 import { ServerWarmupNotice } from '../components/ui/ServerWarmupNotice';
 import { HomeView } from '../features/home/HomeView';
-import { CaptureView } from '../features/capture/CaptureView';
-import { ReviewView } from '../features/review/ReviewView';
-import { HandoffView } from '../features/handoff/HandoffView';
-import { ComplaintDetailView } from '../features/complaints/ComplaintDetailView';
-import { ReportsListView } from '../features/reports/ReportsListView';
-import { LoginView } from '../features/auth/LoginView';
-import { RegisterView } from '../features/auth/RegisterView';
-import { GuestStart } from '../features/auth/GuestStart';
 import { api } from '../services/api';
+
+// Only the home screen ships in the first download; the rest follow in the background (see below).
+const screens = {
+  TrustView: () => import('../features/privacy/TrustView').then(m => ({ default: m.TrustView })),
+  SharedIssue: () => import('../features/complaints/CommunityShare').then(m => ({ default: m.SharedIssue })),
+  CaptureView: () => import('../features/capture/CaptureView').then(m => ({ default: m.CaptureView })),
+  ReviewView: () => import('../features/review/ReviewView').then(m => ({ default: m.ReviewView })),
+  HandoffView: () => import('../features/handoff/HandoffView').then(m => ({ default: m.HandoffView })),
+  ComplaintDetailView: () => import('../features/complaints/ComplaintDetailView').then(m => ({ default: m.ComplaintDetailView })),
+  ReportsListView: () => import('../features/reports/ReportsListView').then(m => ({ default: m.ReportsListView })),
+  LoginView: () => import('../features/auth/LoginView').then(m => ({ default: m.LoginView })),
+  RegisterView: () => import('../features/auth/RegisterView').then(m => ({ default: m.RegisterView })),
+  GuestStart: () => import('../features/auth/GuestStart').then(m => ({ default: m.GuestStart })),
+};
+// A screen can fail to download when offline or just after a release; offer a reload instead of a blank page.
+const LoadFailed = () => {
+  const { t } = useTranslation();
+  return <div role="alert" className="text-center py-10 space-y-3"><p>{t('common.error')}</p><Button size="sm" onClick={() => window.location.reload()}>{t('handoff.retry')}</Button></div>;
+};
+const screen = (load: () => Promise<{ default: React.ComponentType<any> }>) => lazy(() => load().catch(() => ({ default: LoadFailed as React.ComponentType<any> })));
+const TrustView = screen(screens.TrustView);
+const SharedIssue = screen(screens.SharedIssue);
+const CaptureView = screen(screens.CaptureView);
+const ReviewView = screen(screens.ReviewView);
+const HandoffView = screen(screens.HandoffView);
+const ComplaintDetailView = screen(screens.ComplaintDetailView);
+const ReportsListView = screen(screens.ReportsListView);
+const LoginView = screen(screens.LoginView);
+const RegisterView = screen(screens.RegisterView);
+const GuestStart = screen(screens.GuestStart);
 
 export const App: React.FC = () => {
   const { t } = useTranslation();
@@ -51,6 +72,11 @@ export const App: React.FC = () => {
     runHealthCheck();
   }, []);
 
+  // Fetch the other screens once the first one is usable, so later steps work at once, even if the signal drops.
+  useEffect(() => {
+    if (serverReady) Object.values(screens).forEach(load => load().catch(() => {}));
+  }, [serverReady]);
+
   const handleLogout = async () => {
     try {
       await api.logout();
@@ -75,6 +101,7 @@ export const App: React.FC = () => {
         <Navbar user={user} onLogout={handleLogout} />
 
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+          <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
           <Routes>
             <Route path="/" element={<HomeView />} />
             <Route path="/trust" element={<TrustView signedIn={!!user} onDeleted={()=>setUser(null)}/>} />
@@ -137,6 +164,7 @@ export const App: React.FC = () => {
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </main>
 
         <footer className="bg-white border-t border-[#E0E0E0] py-4 text-center text-xs text-[#616161]">

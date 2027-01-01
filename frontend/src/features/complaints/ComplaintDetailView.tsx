@@ -24,16 +24,17 @@ export const SavedPhoto: React.FC<{ evidenceId: string }> = ({ evidenceId }) => 
     setImage('');setPhotoFile(null);
     const load = async () => {
       try {
-        const response = await apiRequest(`/evidence/${encodeURIComponent(evidenceId)}/status`, { signal: controller.signal });
-        if (controller.signal.aborted) return;
-        const state = response.data?.status;
-        if (state !== 'verified') {
-          setStatus(state === 'pending' ? 'pending' : 'unavailable');
-          return;
-        }
         const photo = await fetch(`${API_BASE}/evidence/${encodeURIComponent(evidenceId)}/content`, {
           credentials: 'include', signal: controller.signal,
         });
+        // The server only returns a photo it has just verified; otherwise a 409 says why.
+        if (photo.status === 409) {
+          const code = (await photo.json())?.error?.code;
+          if (controller.signal.aborted) return;
+          if (code !== 'EVIDENCE_NOT_VERIFIED' && code !== 'EVIDENCE_UNAVAILABLE') throw new Error();
+          setStatus(code === 'EVIDENCE_NOT_VERIFIED' ? 'pending' : 'unavailable');
+          return;
+        }
         if (!photo.ok || !/^image\/(jpeg|png|webp)(;|$)/i.test(photo.headers.get('content-type') || '')) throw new Error();
         const blob = await photo.blob();
         if (controller.signal.aborted) return;

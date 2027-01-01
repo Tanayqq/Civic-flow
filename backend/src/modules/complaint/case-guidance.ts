@@ -12,14 +12,16 @@ export function nextCaseStep(c:any,events:any[]){
  return 'checkReference';
 }
 export async function caseSupport(c:any){
- const events=await prisma.auditLog.findMany({where:{entity:'complaint',entity_id:c.id,user_id:c.user_id,action:'citizen_follow_up'},orderBy:[{created_at:'asc'},{id:'asc'}]});
- const shares=await prisma.auditLog.findMany({where:{entity:'community_share',entity_id:c.id,user_id:c.user_id,action:'share_live',created_at:{gt:new Date(Date.now()-30*86400000)}},select:{id:true}});
+ const [events,shares,landmarkEvent]=await Promise.all([
+  prisma.auditLog.findMany({where:{entity:'complaint',entity_id:c.id,user_id:c.user_id,action:'citizen_follow_up'},orderBy:[{created_at:'asc'},{id:'asc'}]}),
+  prisma.auditLog.findMany({where:{entity:'community_share',entity_id:c.id,user_id:c.user_id,action:'share_live',created_at:{gt:new Date(Date.now()-30*86400000)}},select:{id:true}}),
+  prisma.auditLog.findFirst({where:{entity:'complaint',entity_id:c.id,user_id:c.user_id,action:'landmark_changed'},orderBy:{created_at:'desc'}}),
+ ]);
  const observations=shares.length?await prisma.auditLog.findMany({where:{entity:'community_observation',entity_id:{in:shares.map(s=>s.id)},user_id:{not:c.user_id}},select:{user_id:true,metadata:true,created_at:true},orderBy:{created_at:'asc'}}):[];
  // One current answer per account, even if an earlier link was replaced.
  const latest=new Map(observations.filter(o=>o.user_id).map(o=>[o.user_id,o]));
  const counts={OBSERVED:0,APPEARS_FIXED:0,CANNOT_CONFIRM:0};let updatedAt:string|null=null;
  for(const o of latest.values()){const answer=(o.metadata as any)?.answer;if(answer in counts){counts[answer as keyof typeof counts]++;if(!updatedAt||o.created_at.toISOString()>updatedAt)updatedAt=o.created_at.toISOString();}}
- const landmarkEvent=await prisma.auditLog.findFirst({where:{entity:'complaint',entity_id:c.id,user_id:c.user_id,action:'landmark_changed'},orderBy:{created_at:'desc'}});
  return {landmark_added_later:Boolean((landmarkEvent?.metadata as any)?.addedLater),follow_ups:events,case_next_step:nextCaseStep(c,events),community_support:{counts,updatedAt}};
 }
 export function followUpText(c:any,support:Awaited<ReturnType<typeof caseSupport>>,lang:'en'|'kn',includeSupport=false){

@@ -132,15 +132,15 @@ describe('Server Warm-up on Frontend (Requirement 7)', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.queryByText('Loading CivicFlow...')).not.toBeInTheDocument();
-    });
+      expect(screen.queryByTestId('server-warmup-banner')).not.toBeInTheDocument();
+    }, { timeout: 4000 });
 
     // Banner is not displayed
     expect(screen.queryByTestId('server-warmup-banner')).not.toBeInTheDocument();
 
     // Login view is unlocked and visible
+    expect(await screen.findByText('Citizen Portal for Bengaluru Municipal Redressal')).toBeInTheDocument();
     expect(screen.queryByTestId('server-warmup-blocker')).not.toBeInTheDocument();
-    expect(screen.getByText('Citizen Portal for Bengaluru Municipal Redressal')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /sign in/i }).length).toBeGreaterThan(0);
   });
 

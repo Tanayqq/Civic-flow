@@ -153,9 +153,10 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
 
     // Step 1: Spatial lookup against Ward boundaries (PostGIS ST_Contains)
     // ST_Point arguments are (longitude, latitude) in EPSG:4326
+    // Steps 1, 2 and the coverage check are independent, so they run together.
     let matchingWards: any[] = [];
     let wardSpatialError = false;
-    try {
+    const findWards = async () => { try {
       matchingWards = await prisma.$queryRawUnsafe(
         `SELECT w.ward_id, w.local_body_id, w.number, w.name, w.verification_status, w.source, w.source_date, w.verification_date, w.verified_by,
                 lb.name as local_body_name, lb.region_code as local_body_region_code, lb.verification_status as local_body_verification_status, lb.source as local_body_source, lb.verification_date as local_body_verification_date, lb.verified_by as local_body_verified_by
@@ -171,12 +172,12 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
     } catch (spatialErr) {
       console.warn('[AUTHORITY_LOOKUP_FAILED]', 'WARD_SPATIAL_QUERY');
       wardSpatialError = true;
-    }
+    } };
 
     // Step 2: Spatial lookup against ServiceArea boundaries
     let matchingServiceAreas: any[] = [];
     let serviceAreaSpatialError = false;
-    try {
+    const findServiceAreas = async () => { try {
       matchingServiceAreas = await prisma.$queryRawUnsafe(
         `SELECT sa.service_area_id, sa.authority_id, sa.name, sa.issue_types, sa.verification_status, sa.source, sa.verification_date, sa.verified_by
          FROM "ServiceArea" sa
@@ -190,11 +191,11 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
     } catch (spatialErr) {
       console.warn('[AUTHORITY_LOOKUP_FAILED]', 'SERVICE_AREA_SPATIAL_QUERY');
       serviceAreaSpatialError = true;
-    }
+    } };
 
     // Check if any verified coverage boundary exists in the database
     let hasVerifiedCoverage = false;
-    try {
+    const checkCoverage = async () => { try {
       const verifiedCountResult = await prisma.$queryRawUnsafe<any[]>(
         `SELECT (
           (SELECT COUNT(*) FROM "Ward" WHERE boundary IS NOT NULL AND verification_status = 'VERIFIED') +
@@ -204,7 +205,8 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
       hasVerifiedCoverage = Number(verifiedCountResult[0]?.count || 0) > 0;
     } catch (err) {
       console.warn('[AUTHORITY_LOOKUP_FAILED]', 'COVERAGE_QUERY');
-    }
+    } };
+    await Promise.all([findWards(), findServiceAreas(), checkCoverage()]);
 
     const matchedWard = matchingWards.length > 0 ? matchingWards[0] : null;
 
