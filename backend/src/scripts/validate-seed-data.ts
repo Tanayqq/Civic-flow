@@ -12,6 +12,12 @@ interface BaseRecord {
 
 // Review dates are calendar dates for the India deployment, independent of host timezone.
 export const reviewToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+// A real day written YYYY-MM-DD (2026-02-30 is not one).
+export const isCalendarDate=(value:unknown):value is string=>{
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+  const date=new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
+};
 const SEED_DIR = path.resolve(__dirname, '../../../authority-data');
 
 let errorCount = 0;
@@ -54,7 +60,7 @@ export function channelEvidenceErrors(record:any,production=false):string[]{
   if(reviewed){
     if(!isPersonalName(record?.reviewer))errors.push('Evidence reviewer must be a personal human name');
     const date=record?.date_checked;
-    if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date||date>reviewToday())errors.push('Evidence date_checked must be a real nonfuture review date');
+    if(!isCalendarDate(date)||date>reviewToday())errors.push('Evidence date_checked must be a real nonfuture review date');
     if(!evidenceText(record?.evidence_ref))errors.push('Evidence reference is required after review');
   }
   if(record?.identity_status==='VERIFIED'){
@@ -176,8 +182,7 @@ export function checkRecordErrors(
     }
     if (record.link_checked_at != null) {
       const value = record.link_checked_at;
-      const parsed = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;
-      if (!parsed || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value || value > reviewToday()) {
+      if (!isCalendarDate(value) || value > reviewToday()) {
         errors.push('link_checked_at must be a real nonfuture calendar date or null');
       }
     }

@@ -7,6 +7,7 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { api } from '../../services/api';
+import { contentLanguage } from '../../i18n/content-language';
 import { saveComplaintDraft } from '../../services/save-complaint-draft';
 import { MapPinPicker } from '../capture/MapPinPicker';
 import { StationPicker, StationChoice } from './StationPicker';
@@ -162,7 +163,6 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
     try{const res=await api.nearbyLandmarks(locationLat,locationLng,i18n.language);if(id!==landmarkRequestRef.current)return;setLandmarkSuggestions(res.data.landmarks);setLandmarkSuggestState('idle');}
     catch{if(id===landmarkRequestRef.current)setLandmarkSuggestState('failed');}
   };
-  const [hasCitizenEdited, setHasCitizenEdited] = useState<boolean>(false);
   const hasCitizenEditedRef = useRef<boolean>(Boolean(addressText));
   const editVersionRef = useRef<number>(0);
   const [suggestedAddress, setSuggestedAddress] = useState<string | null>(null);
@@ -476,7 +476,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
                 <option value="">{t('review.chooseCategoryPlaceholder')}</option>
                 {categories.map((c) => (
                   <option key={c.category_id} value={c.code}>
-                    {i18n.language === 'kn' ? c.name_kn : c.name_en}
+                    {contentLanguage(i18n.language) === 'kn' ? c.name_kn : c.name_en}
                   </option>
                 ))}
                 <option value="other">{t('review.otherCategory')}</option>
@@ -528,7 +528,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
                 </span>
               </div>
               <div className="text-xs text-[#242424] bg-[#F8F9FA] p-2.5 rounded border border-[#E0E0E0] mb-2">
-                {i18n.language === 'kn' ? draftResult.summaryKn : draftResult.summaryEn}
+                {contentLanguage(i18n.language) === 'kn' ? draftResult.summaryKn : draftResult.summaryEn}
               </div>
               <div className="text-[11px] text-[#616161]">
                 <strong>{t('review.actionRequired')}:</strong> {draftResult.actionRequired}
@@ -660,7 +660,6 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
                   activeGeocodeRequestIdRef.current += 1;
                   editVersionRef.current += 1;
                   hasCitizenEditedRef.current = true;
-                  setHasCitizenEdited(true);
                   setLoadingAddress(false);
                   setAddressText(e.target.value);
                 }}
@@ -712,7 +711,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
             <p className="text-xs mb-3">{t('routing.citizenFacts')}</p>
             <p className="text-xs mb-3">{t('handoff.hazardSafety')}</p>
             {routingQuestions.slice(0,2).map((question: any) => <label key={question.id} className="block text-xs mb-3">
-              {question.text[i18n.language.startsWith('kn') ? 'kn' : 'en']}
+              {question.text[contentLanguage(i18n.language)]}
               <select data-testid={`routing-question-${question.id}`} className="block w-full border rounded p-2 mt-1"
                 value={routingAnswers.find(answer => answer.questionId === question.id)?.value || ''}
                 onChange={event => {
@@ -724,7 +723,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
                   sessionStorage.setItem('current_routing_answers',JSON.stringify({context:routingContext,answers:values}));
                 }}>
                 <option value="">{t('routing.chooseAnswer')}</option>
-                {question.options.map((option: any) => <option key={option.value} value={option.value}>{option[i18n.language.startsWith('kn') ? 'kn' : 'en']}</option>)}
+                {question.options.map((option: any) => <option key={option.value} value={option.value}>{option[contentLanguage(i18n.language)]}</option>)}
               </select>
             </label>)}
             {routingQuestions.some((question:any)=>question.options.some((option:any)=>option.requires_station_confirmation&&routingAnswers.some(answer=>answer.questionId===question.id&&answer.value===option.value)))&&
@@ -751,7 +750,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
                   {t('review.noAuthoritiesDesc')}
                 </p>
                 <div className="bg-[#FFF4E5] border border-[#FFE2B8] text-[#8A3B00] text-[11px] p-2 rounded">
-                  {i18n.language === 'kn'
+                  {contentLanguage(i18n.language) === 'kn'
                     ? "ಗಮನಿಸಿ: ಡೇಟಾಬೇಸ್‌ನಲ್ಲಿ ಅಧಿಕೃತ ನಾಗರಿಕ ಸಂಸ್ಥೆಗಳ ಪರಿಶೀಲಿಸಿದ ಪಟ್ಟಿಯನ್ನು ಲೋಡ್ ಮಾಡಬೇಕಾಗಿದೆ."
                     : "Note: Verified authority directory must be seeded into the database before assisted filing can route."}
                 </div>
@@ -780,7 +779,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
                     {t('review.routingWhy')}
                   </div>
                   <p className="text-xs text-[#616161] leading-relaxed" data-testid="routing-explanation">
-                    {authorityInfo?.explanation_i18n?.[i18n.language.startsWith('kn') ? 'kn' : 'en'] || authorityInfo?.explanation ||
+                    {authorityInfo?.explanation_i18n?.[contentLanguage(i18n.language)] || authorityInfo?.explanation ||
                       (authorityInfo?.resolved
                         ? 'Resolved based on verified municipal jurisdiction boundary.'
                         : 'Coverage could not be verified; routing needs manual checking.')}

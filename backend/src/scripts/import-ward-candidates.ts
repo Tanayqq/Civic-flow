@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { isCalendarDate } from './validate-seed-data';
 
 // Turns a downloaded ward-boundary GeoJSON (e.g. OpenCity "GBA wards delimitation 2025") into UNVERIFIED
 // candidates for human review. Output goes to authority-data/candidates/, which the seed loader never reads;
@@ -24,7 +25,6 @@ export interface ImportReport {
   skipped: { index: number; reason: string }[];
 }
 
-const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 const cleanText = (v: unknown) => (typeof v === 'string' || typeof v === 'number') && String(v).trim() && !/[\u0000-\u001f\u007f<>]/.test(String(v)) ? String(v).trim().slice(0, 120) : null;
 
 function findField(props: Record<string, unknown>, explicit: string | undefined, pattern: RegExp) {
@@ -42,7 +42,7 @@ function ringInBengaluru(ring: unknown): boolean {
 
 export function buildWardCandidates(geojson: any, opts: ImportOptions): ImportReport {
   if (!/^https:\/\/\S+$/.test(opts.sourceUrl)) throw new Error('--source-url must be the https:// page the file was downloaded from');
-  if (!isDate(opts.sourceDate)) throw new Error('--source-date must be YYYY-MM-DD');
+  if (!isCalendarDate(opts.sourceDate)) throw new Error('--source-date must be YYYY-MM-DD');
   if (!opts.license.trim()) throw new Error('--license is required (copy it from the dataset page; "not stated" if none)');
   if (geojson?.type !== 'FeatureCollection' || !Array.isArray(geojson.features)) throw new Error('Input must be a GeoJSON FeatureCollection');
 

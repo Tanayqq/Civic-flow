@@ -1,4 +1,4 @@
-import {caseSupport,followUpText} from './case-guidance';
+import {caseSupport,followUpText,hasCitizenFiled} from './case-guidance';
 import crypto from 'crypto';
 import { isDeepStrictEqual } from 'util';
 import { Response, NextFunction } from 'express';
@@ -6,12 +6,11 @@ import { z } from 'zod';
 import { AuthenticatedRequest } from '../../middleware/auth.middleware';
 import { prisma } from '../../infrastructure/db';
 import { storageProvider, verifyMagicBytes, MAX_FILE_SIZE_BYTES } from '../../infrastructure/providers/storage.provider';
-import { checkRecordErrors, reviewToday, channelEvidenceErrors, channelEvidenceGates } from '../../scripts/validate-seed-data';
+import { isCalendarDate, reviewToday, channelEvidenceErrors, channelEvidenceGates } from '../../scripts/validate-seed-data';
 import { resolveRoutingData } from '../authority/authority.controller';
-import { currentReviewedRecord, publicIntakeCriteriaSchema } from '../authority/station-intake';
+import { publicIntakeCriteriaSchema } from '../authority/station-intake';
 import { checkedAnswers } from '../authority/routing-contract';
 
-const calendarDate=(v:unknown)=>typeof v==='string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0,10)===v && v<=reviewToday();
 export function actionableChannel(c:any):boolean {
   if(!channelEvidenceGates(c).identity)return false;
   try {
@@ -110,7 +109,7 @@ async function context(id:string,userId:string,channelId?:string,lang:'en'|'kn'=
   // Premises-only official intake is a directory handoff, not category or asset ownership verification.
   const intakeChannels=channels.filter(c=>c.method==='official_intake');
   const rules=intakeChannels.length ? await prisma.intakeRule.findMany({where:{issue_type:complaint.category.code,active:true,channel_id:{in:intakeChannels.map(c=>c.channel_id)}}}) : [];
-  const matchingRules=rules.filter(rule=>{const parsed=publicIntakeCriteriaSchema.safeParse(rule.criteria);return channelEvidenceErrors(rule,false).length===0&&rule.active&&rule.valid_until!=null&&calendarDate(rule.date_checked)&&rule.valid_until>=reviewToday()&&parsed.success&&parsed.data.required_answers.every(required=>canonicalAnswers.some(answer=>answer.questionId===required.questionId&&answer.value===required.value))&&intakeChannels.some(c=>c.channel_id===rule.channel_id&&c.authority_id===rule.authority_id);});
+  const matchingRules=rules.filter(rule=>{const parsed=publicIntakeCriteriaSchema.safeParse(rule.criteria);return channelEvidenceErrors(rule,false).length===0&&rule.active&&rule.valid_until!=null&&isCalendarDate(rule.date_checked)&&rule.date_checked<=reviewToday()&&rule.valid_until>=reviewToday()&&parsed.success&&parsed.data.required_answers.every(required=>canonicalAnswers.some(answer=>answer.questionId===required.questionId&&answer.value===required.value))&&intakeChannels.some(c=>c.channel_id===rule.channel_id&&c.authority_id===rule.authority_id);});
   // Without a premises match, an identity-verified entry can only be an explicit citizen choice; no automatic scope or ownership inference.
   if(matchingRules.length===1){const rule=matchingRules[0],intake=channels.find(c=>c.channel_id===rule.channel_id)!;route={...publicIntakeCriteriaSchema.parse(rule.criteria),resolution_type:channelEvidenceGates(rule).intakeScope&&channelEvidenceGates(intake).intakeScope?'OFFICIAL_INTAKE_CHANNEL':'NEEDS_MANUAL_CHECK',intake_organisation:intake.authority,channels:[intake],evidence:[{record_type:'rule',record_id:rule.rule_id,source:rule.source,verification_date:rule.verification_date,verified_by:rule.verified_by,verification_status:rule.verification_status,citizen_answers:canonicalAnswers,scope:'official_system_only; category selected by citizen on official site; ownership unconfirmed'}]};}
   const previous=complaint.routing_evidence as any,selectedId=channelId||previous?.citizen_choice?.channel_id||previous?.channel_id;
@@ -131,7 +130,7 @@ async function context(id:string,userId:string,channelId?:string,lang:'en'|'kn'=
     // No truncation without a recorded limit; preserve every saved fact if a limit is too small.
     const fits=!handoffPackage.maxChars||[...text].length<=handoffPackage.maxChars;
     handoffPackage.shortText=fits?text:null;handoffPackage.shortTextFitsLimit=fits;
-    const filed=['FILED_BY_CITIZEN','OFFICIAL_REFERENCE_RECORDED'].includes(complaint.status)||complaint.status_history.some(h=>h.status==='FILED_BY_CITIZEN');
+    const filed=hasCitizenFiled(complaint);
     handoffPackage.canOpen=Boolean(channel&&actionableChannel(channel)&&complaint.category.active&&Number.isFinite(complaint.location_lat)&&Math.abs(complaint.location_lat)<=90&&Number.isFinite(complaint.location_lng)&&Math.abs(complaint.location_lng)<=180&&fits&&filed&&complaint.official_reference?.trim());
     if(handoffPackage.canOpen){handoffPackage.channelUrl=channel!.endpoint_ref;handoffPackage.channelEndpoint=channel!.endpoint_ref;}
     if(!handoffPackage.canOpen){handoffPackage.channelUrl=null;handoffPackage.channelEndpoint='';}

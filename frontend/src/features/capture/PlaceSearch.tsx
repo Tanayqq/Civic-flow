@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../services/api';
+import { contentLanguage } from '../../i18n/content-language';
 
 type Place = { label: string; lat: number; lng: number };
 type Props = {
@@ -19,7 +20,7 @@ export function PlaceSearch({ lat, lng, onPreview, onConfirm }: Props) {
   const [message, setMessage] = useState('');
   const request = useRef<AbortController | null>(null);
   const version = useRef(0);
-  const language = i18n.language.startsWith('kn') ? 'kn' : 'en';
+  const language = contentLanguage(i18n.language);
 
   function invalidate() {
     version.current += 1;

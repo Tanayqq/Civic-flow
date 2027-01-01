@@ -1,4 +1,7 @@
 import {prisma} from '../../infrastructure/db';
+// The citizen told us they filed it. This is never proof that an office received it.
+export const hasCitizenFiled=(c:{status:string;status_history:{status:string}[]})=>
+ ['FILED_BY_CITIZEN','OFFICIAL_REFERENCE_RECORDED'].includes(c.status)||c.status_history.some(h=>h.status==='FILED_BY_CITIZEN');
 export function nextCaseStep(c:any,events:any[]){
  const latest=[...events].reverse().find(e=>e.metadata?.outcome!=='FOLLOW_UP_SENT')?.metadata?.outcome;
  if(latest==='CLOSED')return 'closed';

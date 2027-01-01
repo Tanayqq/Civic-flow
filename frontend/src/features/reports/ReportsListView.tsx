@@ -6,6 +6,7 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { api } from '../../services/api';
+import { contentLanguage } from '../../i18n/content-language';
 
 export const ReportsListView: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -69,7 +70,7 @@ export const ReportsListView: React.FC = () => {
                     <Badge status={report.status} />
                   </div>
                   <h3 className="font-semibold text-sm text-[#242424]">
-                    {(i18n.language.startsWith('kn') && report.category?.name_kn) || report.category?.name_en || t('detail.grievance')}
+                    {(contentLanguage(i18n.language) === 'kn' && report.category?.name_kn) || report.category?.name_en || t('detail.grievance')}
                   </h3>
                   <p className="text-xs text-[#616161] line-clamp-1">{report.description}</p>
                   <div className="text-[11px] text-[#8A8886]">{report.location_address}</div>

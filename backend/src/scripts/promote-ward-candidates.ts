@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { checkRecordErrors, isPersonalName, isValidWardShape, reviewToday } from './validate-seed-data';
+import { checkRecordErrors, isCalendarDate, isPersonalName, isValidWardShape, reviewToday } from './validate-seed-data';
 
 // Moves ward candidates a named person has checked against an official notification into wards.geojson as VERIFIED.
 // Dry run by default; --apply writes. Re-running is safe: an already-promoted ward is updated in place.
@@ -34,7 +34,7 @@ export function promoteWards(candidates: any, wards: any, opts: PromoteOptions):
   if (!isPersonalName(opts.verifiedBy)) throw new Error('--verified-by must be the real name of the person who checked the wards');
   if (!/^https:\/\/\S+$/.test(opts.evidenceUrl)) throw new Error('--evidence-url must be the https:// link to the official notification you checked against');
   const today = reviewToday();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(opts.verificationDate) || new Date(`${opts.verificationDate}T00:00:00Z`).toISOString().slice(0, 10) !== opts.verificationDate || opts.verificationDate > today) {
+  if (!isCalendarDate(opts.verificationDate) || opts.verificationDate > today) {
     throw new Error('--date must be a real date (YYYY-MM-DD), not in the future');
   }
   const selectors = [opts.all, opts.corporation, opts.wardIds?.length].filter(Boolean).length;

@@ -5,6 +5,8 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { api, API_BASE } from '../../services/api';
+import { canSharePhoto, toPhotoFile } from '../../services/photo-file';
+import { contentLanguage } from '../../i18n/content-language';
 // TODO: Native-speaker review of the new Kannada assisted-filing strings before rollout.
 interface HandoffViewProps {
     handoffPackage?: any;
@@ -20,9 +22,6 @@ const safeHttps = (value: unknown) => { try {
 catch {
     return '';
 } };
-const canSharePhoto = (photo: File) => {
-    try { return typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [photo] }); } catch { return false; }
-};
 const safeEndpoint = (pkg: any, text = ''): string => {
     const endpoint = pkg?.channelUrl || pkg?.channelEndpoint || '';
     // One-tap WhatsApp filing: open the official number with the complaint typed in; the citizen presses Send.
@@ -52,7 +51,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
     }>();
     const { t, i18n } = useTranslation();
     const search=new URLSearchParams(useLocation().search),followUp=search.get('purpose')==='follow_up',includeSupport=search.get('includeSupport')==='true';
-    const lang = i18n.language.startsWith('kn') ? 'kn' : 'en';
+    const lang = contentLanguage(i18n.language);
     const [data, setData] = useState<any>(null), [selected, setSelected] = useState(''), [retry, setRetry] = useState(0);
     const [loading, setLoading] = useState(Boolean(id)), [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
     const [fallback, setFallback] = useState(false), [copyMessage, setCopyMessage] = useState(''), [blocked, setBlocked] = useState(false), [short, setShort] = useState(false), [reminder, setReminder] = useState(false);
@@ -125,7 +124,7 @@ export const HandoffView: React.FC<HandoffViewProps> = ({ handoffPackage, phoneC
             if (!blob.size || blob.size > 10 * 1024 * 1024)
                 throw new Error();
             if (!abort.signal.aborted)
-                setPhoto(new File([blob], `CivicFlow-photo.${blob.type.includes('png') ? 'png' : blob.type.includes('webp') ? 'webp' : 'jpg'}`, { type: blob.type }));
+                setPhoto(toPhotoFile(blob));
         }).catch(() => { if (!abort.signal.aborted)
             setPhotoError(true); });
         return () => abort.abort();

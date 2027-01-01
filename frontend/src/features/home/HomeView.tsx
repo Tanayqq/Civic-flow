@@ -5,6 +5,7 @@ import { Trash2, AlertTriangle, Droplet, Zap, ShieldAlert, Camera, ArrowRight, S
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { api } from '../../services/api';
+import { contentLanguage } from '../../i18n/content-language';
 
 export const HomeView: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -90,10 +91,10 @@ export const HomeView: React.FC = () => {
               </div>
               <div className="flex-1 min-w-0">
                 <h3 className="font-semibold text-sm text-[#242424] leading-tight">
-                  {i18n.language === 'kn' ? cat.name_kn : cat.name_en}
+                  {contentLanguage(i18n.language) === 'kn' ? cat.name_kn : cat.name_en}
                 </h3>
                 <p className="text-xs text-[#616161] mt-1 line-clamp-2">
-                  {i18n.language === 'kn' ? cat.description_kn || cat.name_kn : cat.description_en || cat.name_en}
+                  {contentLanguage(i18n.language) === 'kn' ? cat.description_kn || cat.name_kn : cat.description_en || cat.name_en}
                 </p>
               </div>
               <ArrowRight className="w-4 h-4 text-[#616161] mt-1 shrink-0" />

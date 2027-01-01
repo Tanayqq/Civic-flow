@@ -1,9 +1,10 @@
 import {Link} from 'react-router-dom';
-import React,{useState,useRef,useEffect} from 'react';
+import {useState,useRef,useEffect} from 'react';
 import {useTranslation} from 'react-i18next';
 import {Card} from '../../components/ui/Card';
 import {Button} from '../../components/ui/Button';
 import {apiRequest} from '../../services/api';
+import { contentLanguage } from '../../i18n/content-language';
 import {prepareImageForUpload} from '../../services/image-processor';
 import {uploadComplaintEvidence,EvidenceUploadCheckpoint} from '../../services/evidence-upload';
 export function FollowUp({complaint,onSaved}:{complaint:any;onSaved:()=>Promise<void>}){
@@ -12,7 +13,7 @@ export function FollowUp({complaint,onSaved}:{complaint:any;onSaved:()=>Promise<
  const key=useRef(''),checkpoint=useRef<EvidenceUploadCheckpoint>();
  const history=complaint.follow_ups||[];
  const [pack,setPack]=useState(''),[includeSupport,setIncludeSupport]=useState(false),[office,setOffice]=useState(''),[replyDate,setReplyDate]=useState('');
- useEffect(()=>{let active=true;setPack('');apiRequest(`/complaints/${encodeURIComponent(complaint.id)}/follow-up-pack?lang=${i18n.language.startsWith('kn')?'kn':'en'}&includeSupport=${includeSupport}`).then(r=>{if(active)setPack(r.data?.text||'');}).catch(()=>{if(active)setError(true);});return()=>{active=false;};},[complaint,includeSupport,i18n.language]);
+ useEffect(()=>{let active=true;setPack('');apiRequest(`/complaints/${encodeURIComponent(complaint.id)}/follow-up-pack?lang=${contentLanguage(i18n.language)}&includeSupport=${includeSupport}`).then(r=>{if(active)setPack(r.data?.text||'');}).catch(()=>{if(active)setError(true);});return()=>{active=false;};},[complaint,includeSupport,i18n.language]);
  const latest=[...history].reverse().find((h:any)=>h.metadata?.outcome!=='FOLLOW_UP_SENT')?.metadata?.outcome;
  const step=complaint.case_next_step||(latest==='CLOSED'?'closed':latest==='FIXED'?'looksFixed':latest==='NOT_OURS'?'notOurs':!complaint.official_reference?'addReference':['STILL_THERE','PARTLY_FIXED'].includes(latest)?'stillThere':'checkReference');
  const focus=(id:string)=>document.getElementById(id)?.focus();

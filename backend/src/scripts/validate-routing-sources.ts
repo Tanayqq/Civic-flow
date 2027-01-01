@@ -1,14 +1,11 @@
 import fs from 'fs';
 import path from 'path';
 import { z } from 'zod';
-import { checkRecordErrors } from './validate-seed-data';
+import { checkRecordErrors, isCalendarDate } from './validate-seed-data';
 
 const text = z.string().trim().min(1);
 const bilingual = z.object({ en: text, kn: text }).strict();
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-}, 'Invalid calendar date');
+const date = z.string().refine(isCalendarDate, 'Invalid calendar date');
 const httpsUrl = z.string().url().refine(value => {
   const parsed = new URL(value);
   return parsed.protocol === 'https:' && !parsed.username && !parsed.password;

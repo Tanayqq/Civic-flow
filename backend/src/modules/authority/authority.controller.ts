@@ -235,25 +235,9 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
     // return unresolved/MANUAL_CHECK with "Coverage lookup could not be completed; routing needs manual checking."
     // Do not infer outside coverage from incomplete lookup results.
     if (!matchedWard && !matchedServiceArea) {
-      if (wardSpatialError || serviceAreaSpatialError) {
-        return { status: 200, body: {
-          success: true,
-          phase_status: 'PHASE_1_STUB',
-          data: {
-            resolved: false,
-            routing_confidence: 'MANUAL_CHECK',
-            is_unverified: false,
-            authority: null,
-            department: null,
-            local_body: null,
-            ward: null,
-            channels: [],
-            explanation: 'Coverage lookup could not be completed; routing needs manual checking.',
-          },
-        } };
-      }
-
-      const explanation = hasVerifiedCoverage
+      const explanation = wardSpatialError || serviceAreaSpatialError
+        ? 'Coverage lookup could not be completed; routing needs manual checking.'
+        : hasVerifiedCoverage
         ? 'Location is outside verified coverage boundaries; routing needs manual checking.'
         : 'Coverage could not be verified; routing needs manual checking.';
 
@@ -287,7 +271,29 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
     let ambiguousRule = false;
     // A rule applies by default, or only when the citizen gave a specific answer (condition "answer:<questionId>=<value>").
     const conditions = ['default', ...answers.map(a => `answer:${a.questionId}=${a.value}`)];
-    const findRule = async (args: any) => {
+    const findRule = async (coverage: { authority_id: string } | { local_body_id: string }) => {
+      const args = {
+        where: {
+          issue_type: issueType,
+          ...coverage,
+          ...(isProduction
+            ? {
+                verification_status: 'VERIFIED',
+                authority: { verification_status: 'VERIFIED' },
+                department: { verification_status: 'VERIFIED' },
+              }
+            : {}),
+        },
+        include: {
+          authority: {
+            include: {
+              submission_channels: {where:{active:true,identity_status:'VERIFIED',...(isProduction?{verification_status:{not:'SAMPLE'}}:{})}},
+              local_body: true,
+            },
+          },
+          department: true,
+        },
+      };
       if (!strictHandoff) return prisma.routingRule.findFirst(args);
       const rules = await prisma.routingRule.findMany({ ...args, where: { ...args.where, condition: { in: conditions } }, take: 2 });
       ambiguousRule = rules.length > 1;
@@ -295,62 +301,32 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
     };
     // Step 3: Find data-driven routing rule matching issueType and covered local_body or authority
     let rule: any = null;
-    if (matchedServiceArea) {
-      rule = await findRule({
-        where: {
-          issue_type: issueType,
-          authority_id: matchedServiceArea.authority_id,
-          ...(isProduction
-            ? {
-                verification_status: 'VERIFIED',
-                authority: { verification_status: 'VERIFIED' },
-                department: { verification_status: 'VERIFIED' },
-              }
-            : {}),
-        },
-        include: {
-          authority: {
-            include: {
-              submission_channels: {where:{active:true,identity_status:'VERIFIED',...(isProduction?{verification_status:{not:'SAMPLE'}}:{})}},
-              local_body: true,
-            },
-          },
-          department: true,
-        },
-      });
-    }
+    if (matchedServiceArea) rule = await findRule({ authority_id: matchedServiceArea.authority_id });
 
     if (strictHandoff && matchedServiceArea && !rule) return unresolved('Service-area responsibility needs manual verification.');
 
-    if (!rule && matchedWard) {
-      rule = await findRule({
-        where: {
-          issue_type: issueType,
-          local_body_id: matchedWard.local_body_id,
-          ...(isProduction
-            ? {
-                verification_status: 'VERIFIED',
-                authority: { verification_status: 'VERIFIED' },
-                department: { verification_status: 'VERIFIED' },
-              }
-            : {}),
-        },
-        include: {
-          authority: {
-            include: {
-              submission_channels: {where:{active:true,identity_status:'VERIFIED',...(isProduction?{verification_status:{not:'SAMPLE'}}:{})}},
-              local_body: true,
-            },
-          },
-          department: true,
-        },
-      });
-    }
+    if (!rule && matchedWard) rule = await findRule({ local_body_id: matchedWard.local_body_id });
 
     if (rule) routeEvidence.push(asEvidence('rule',rule.rule_id,rule),
       asEvidence('authority',rule.authority?.authority_id,rule.authority),asEvidence('department',rule.department?.department_id,rule.department));
     if (rule?.authority?.local_body) routeEvidence.push(asEvidence('local_body',rule.authority.local_body.local_body_id,rule.authority.local_body));
     if (ambiguousRule) return unresolved('Multiple routing rules need manual responsibility verification.', 'MULTIPLE_RULES');
+
+    const wardLocalBody = matchedWard && (!isProduction || (matchedWard.verification_status === 'VERIFIED' && matchedWard.local_body_verification_status === 'VERIFIED'))
+      ? {
+          id: matchedWard.local_body_id,
+          name: matchedWard.local_body_name,
+          region_code: matchedWard.local_body_region_code,
+        }
+      : null;
+    const wardSummary = matchedWard && (!isProduction || matchedWard.verification_status === 'VERIFIED')
+      ? {
+          id: matchedWard.ward_id,
+          number: matchedWard.number,
+          name: matchedWard.name,
+          ward_source: matchedWard.verification_status === 'VERIFIED' ? 'official_polygon' : 'unknown',
+        }
+      : null;
 
     if (!rule) {
       return { status: 200, body: {
@@ -362,21 +338,8 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
           is_unverified: false,
           authority: null,
           department: null,
-          local_body: matchedWard && (!isProduction || (matchedWard.verification_status === 'VERIFIED' && matchedWard.local_body_verification_status === 'VERIFIED'))
-            ? {
-                id: matchedWard.local_body_id,
-                name: matchedWard.local_body_name,
-                region_code: matchedWard.local_body_region_code,
-              }
-            : null,
-          ward: matchedWard && (!isProduction || matchedWard.verification_status === 'VERIFIED')
-            ? {
-                id: matchedWard.ward_id,
-                number: matchedWard.number,
-                name: matchedWard.name,
-                ward_source: matchedWard.verification_status === 'VERIFIED' ? 'official_polygon' : 'unknown',
-              }
-            : null,
+          local_body: wardLocalBody,
+          ward: wardSummary,
           channels: [],
           explanation: 'Routing needs manual verification: no matching authority rule found for this issue type.',
           evidence:routeEvidence,
@@ -424,31 +387,17 @@ export async function resolveAuthorityData(lat: number, lng: number, issueType: 
           }
         : null;
 
-    const verifiedLocalBody =
-      matchedWard && (!isProduction || (matchedWard.verification_status === 'VERIFIED' && matchedWard.local_body_verification_status === 'VERIFIED'))
+    const ruleLocalBody = rule.authority.local_body;
+    const verifiedLocalBody = wardLocalBody ||
+      (ruleLocalBody && (!isProduction || ruleLocalBody.verification_status === 'VERIFIED')
         ? {
-            id: matchedWard.local_body_id,
-            name: matchedWard.local_body_name,
-            region_code: matchedWard.local_body_region_code,
+            id: ruleLocalBody.local_body_id,
+            name: ruleLocalBody.name,
+            region_code: ruleLocalBody.region_code,
           }
-        : rule.authority.local_body && (!isProduction || rule.authority.local_body.verification_status === 'VERIFIED')
-        ? {
-            id: rule.authority.local_body.local_body_id,
-            name: rule.authority.local_body.name,
-            region_code: rule.authority.local_body.region_code,
-          }
-        : null;
+        : null);
 
-    const verifiedWard =
-      matchedWard && (!isProduction || matchedWard.verification_status === 'VERIFIED')
-        ? {
-            id: matchedWard.ward_id,
-            number: matchedWard.number,
-            name: matchedWard.name,
-            ward_source: matchedWard.verification_status === 'VERIFIED' ? 'official_polygon' : 'unknown',
-            is_unverified: matchedWard.verification_status !== 'VERIFIED',
-          }
-        : null;
+    const verifiedWard = wardSummary && { ...wardSummary, is_unverified: matchedWard.verification_status !== 'VERIFIED' };
 
     return { status: 200, body: {
       success: true,

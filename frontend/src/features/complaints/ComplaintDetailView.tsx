@@ -8,8 +8,9 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { api, API_BASE, apiRequest } from '../../services/api';
+import { canSharePhoto, toPhotoFile } from '../../services/photo-file';
+import { contentLanguage } from '../../i18n/content-language';
 
-const shareablePhoto=(file:File)=>{try{return typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]});}catch{return false;}};
 export const SavedPhoto: React.FC<{ evidenceId: string }> = ({ evidenceId }) => {
   const { t } = useTranslation();
   const [status, setStatus] = useState('loading');
@@ -37,7 +38,7 @@ export const SavedPhoto: React.FC<{ evidenceId: string }> = ({ evidenceId }) => 
         const blob = await photo.blob();
         if (controller.signal.aborted) return;
         objectUrl = URL.createObjectURL(blob);
-        setImage(objectUrl);setPhotoFile(new File([blob],`CivicFlow-photo.${blob.type.includes('png')?'png':blob.type.includes('webp')?'webp':'jpg'}`,{type:blob.type}));
+        setImage(objectUrl);setPhotoFile(toPhotoFile(blob));
         setStatus('verified');
       } catch {
         if (!controller.signal.aborted) setStatus('error');
@@ -51,7 +52,7 @@ export const SavedPhoto: React.FC<{ evidenceId: string }> = ({ evidenceId }) => 
       status === 'pending' ? 'detail.evidencePending' : status === 'loading' ? 'common.loading' :
       status === 'error' ? 'detail.evidenceLoadError' : 'detail.evidenceMissing')}</p>
     {image && <img src={image} alt={t('detail.photoAlt')} className="max-h-72 rounded object-contain" />}
-    {photoFile&&<div className="flex gap-2"><Button size="sm" onClick={()=>{const a=document.createElement('a');a.href=image;a.download=photoFile.name;a.click();}}>{t('handoff.savePhoto')}</Button>{shareablePhoto(photoFile)&&<Button size="sm" onClick={async()=>{try{await navigator.share({files:[photoFile]});}catch{}}}>{t('handoff.sharePhoto')}</Button>}</div>}
+    {photoFile&&<div className="flex gap-2"><Button size="sm" onClick={()=>{const a=document.createElement('a');a.href=image;a.download=photoFile.name;a.click();}}>{t('handoff.savePhoto')}</Button>{canSharePhoto(photoFile)&&<Button size="sm" onClick={async()=>{try{await navigator.share({files:[photoFile]});}catch{}}}>{t('handoff.sharePhoto')}</Button>}</div>}
     {(status === 'pending'  || status === 'unavailable') && <p className="text-xs text-[#616161]">{t('detail.evidenceHelp')}</p>}
     {status === 'error' && <Button size="sm" onClick={() => setAttempt(value => value + 1)}>{t('detail.reloadPhoto')}</Button>}
   </div>;
@@ -188,7 +189,7 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
             </span>
           </div>
           <h1 className="text-xl font-bold text-[#242424] mt-1">
-            {(i18n.language.startsWith('kn') ? complaint.category?.name_kn : complaint.category?.name_en) || complaint.category?.name_en || t('detail.grievance')}
+            {(contentLanguage(i18n.language) === 'kn' ? complaint.category?.name_kn : complaint.category?.name_en) || complaint.category?.name_en || t('detail.grievance')}
           </h1>
           <p className="text-xs text-[#616161]">{complaint.location_address || t('detail.unknownLocation')}</p>
         </div>
@@ -199,7 +200,7 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
         <h2 className="text-sm font-semibold mb-2">{t('routing.savedAnswers')}</h2>
         <p className="text-xs mb-2">{t('routing.citizenFacts')}</p>
         {complaint.routing_answers.map((answer: any) => <p key={answer.questionId} className="text-xs mb-2">
-          {answer.question?.[i18n.language.startsWith('kn') ? 'kn' : 'en']}: {answer.answer?.[i18n.language.startsWith('kn') ? 'kn' : 'en']}
+          {answer.question?.[contentLanguage(i18n.language)]}: {answer.answer?.[contentLanguage(i18n.language)]}
         </p>)}
       </Card>}
       <Card className="space-y-3">

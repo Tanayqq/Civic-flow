@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { prisma } from '../../infrastructure/db';
-import { checkRecordErrors, reviewToday, channelEvidenceGates, channelEvidenceSnapshot } from '../../scripts/validate-seed-data';
+import { checkRecordErrors, isCalendarDate, reviewToday, channelEvidenceGates, channelEvidenceSnapshot } from '../../scripts/validate-seed-data';
 import { answerSchema, buildRoutingContract, checkedAnswers, RoutingEvidence } from './routing-contract';
 
 export const stationCodeSchema = z.string().trim().min(1).max(16).regex(/^[A-Z0-9][A-Z0-9 -]*$/);
@@ -10,16 +10,11 @@ export const intakeCriteriaSchema = z.object({country_code:z.string().regex(/^[A
   required_answers:answerSchema.min(1).refine(answers => new Set(answers.map(a=>a.questionId)).size === answers.length && answers.every(a=>a.value !== 'unsure')),
 }).strict();
 export const publicIntakeCriteriaSchema=z.object({required_answers:intakeCriteriaSchema.shape.required_answers,description_disallowed_characters:z.string().min(1).max(80).optional(),omit_map_url_from_description:z.boolean().optional()}).strict();
-const validDate = (value: unknown): value is string => {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date=new Date(`${value}T00:00:00Z`);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === value;
-};
 export function currentReviewedRecord(record:any, expiryRequired=false, today=reviewToday()) {
-  if (!record || record.verification_status !== 'VERIFIED' || !validDate(record.verification_date) ||
+  if (!record || record.verification_status !== 'VERIFIED' || !isCalendarDate(record.verification_date) ||
       checkRecordErrors('intake',record,'id',true).length) return false;
   try {const source=new URL(record.source);if(source.username || source.password)return false;} catch{return false;}
-  if (expiryRequired || record.valid_until != null) return validDate(record.valid_until) && record.valid_until >= today && record.valid_until >= record.verification_date;
+  if (expiryRequired || record.valid_until != null) return isCalendarDate(record.valid_until) && record.valid_until >= today && record.valid_until >= record.verification_date;
   return true;
 }
 export async function verifiedStation(code:string) {

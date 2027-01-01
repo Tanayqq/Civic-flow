@@ -5,6 +5,7 @@ import {Router} from 'express';
 import rateLimit from 'express-rate-limit';
 import {z} from 'zod';
 import {prisma} from '../../infrastructure/db';
+import {hasCitizenFiled} from './case-guidance';
 import {authMiddleware,AuthenticatedRequest} from '../../middleware/auth.middleware';
 const digest=(v:unknown)=>crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const tokenSchema=z.string().regex(/^[a-f0-9]{64}$/);
@@ -21,7 +22,7 @@ communityRouter.post('/complaints/:id/share',authMiddleware as any,async(req:any
  const result=await prisma.$transaction(async tx=>{
   const c=await tx.complaint.findFirst({where:{id:req.params.id,user_id:req.user.userId},include:{status_history:true}});
   if(!c)return null;
-  if(!['FILED_BY_CITIZEN','OFFICIAL_REFERENCE_RECORDED'].includes(c.status)&&!c.status_history.some(h=>h.status==='FILED_BY_CITIZEN'))return false;
+  if(!hasCitizenFiled(c))return false;
   // Serialize creation/revocation on this complaint; new publication replaces the old link.
   await tx.complaint.update({where:{id:c.id},data:{updated_at:new Date()}});
   const old=await tx.auditLog.findUnique({where:{id}});if(old){if(!isDeepStrictEqual(old.metadata,body))throw Object.assign(new Error('Key conflict'),{statusCode:409});return old;}

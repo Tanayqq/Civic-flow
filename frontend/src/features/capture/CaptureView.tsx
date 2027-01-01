@@ -432,6 +432,10 @@ export const CaptureView: React.FC = () => {
     }
   };
 
+  const locationLabel = locationSource === 'live_gps' && gpsAccuracy !== null
+    ? t(gpsAccuracy <= 15 ? 'capture.gpsGood' : 'capture.gpsCoarse', { meters: gpsAccuracy.toFixed(1) })
+    : t(locationSource === 'map_pin' && gpsLat !== null ? 'capture.gpsFallback' : 'capture.locationUnknown');
+
   return (
     <div className="max-w-2xl mx-auto space-y-6 py-4">
       <div className="flex items-center justify-between">
@@ -510,13 +514,7 @@ export const CaptureView: React.FC = () => {
           <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-md px-3 py-1.5 rounded-md text-xs font-mono flex items-center space-x-2 border border-white/10 z-10">
             <MapPin className="w-3.5 h-3.5 text-emerald-400" />
             <span>
-              {locationSource === 'live_gps' && gpsAccuracy !== null
-                ? gpsAccuracy <= 15
-                  ? t('capture.gpsGood', { meters: gpsAccuracy.toFixed(1) })
-                  : t('capture.gpsCoarse', { meters: gpsAccuracy.toFixed(1) })
-                : locationSource === 'map_pin' && gpsLat !== null
-                ? t('capture.gpsFallback')
-                : t('capture.locationUnknown')}
+              {locationLabel}
             </span>
           </div>
 
@@ -677,13 +675,7 @@ export const CaptureView: React.FC = () => {
           <div className="flex items-center justify-between text-xs bg-[#F8F9FA] p-2.5 rounded border border-[#E0E0E0]">
             <div>
               <span className="font-medium text-[#242424]">
-                {locationSource === 'live_gps' && gpsAccuracy !== null
-                  ? gpsAccuracy <= 15
-                    ? t('capture.gpsGood', { meters: gpsAccuracy.toFixed(1) })
-                    : t('capture.gpsCoarse', { meters: (gpsAccuracy || 20).toFixed(1) })
-                  : locationSource === 'map_pin' && gpsLat !== null
-                  ? t('capture.gpsFallback')
-                  : t('capture.locationUnknown')}
+                {locationLabel}
               </span>
               <div className="text-[11px] text-[#616161] font-mono mt-0.5">
                 {gpsLat !== null && gpsLng !== null
