@@ -151,5 +151,3 @@ export function inspectVisionFixture(buffer: Buffer, filePath = 'fixture.jpg'): 
   };
 }
 
-export const validateVisionFixture = inspectVisionFixture;
-

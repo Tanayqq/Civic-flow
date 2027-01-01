@@ -12,16 +12,6 @@ export type MunicipalCategory = z.infer<typeof MunicipalCategoryEnum>;
 export const SeverityEnum = z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
 export type SeverityLevel = z.infer<typeof SeverityEnum>;
 
-export const MIN_FIXTURE_SIZE_BYTES = 5 * 1024; // 5 KB minimum required for vision fixtures
-
-export function validateVisionFixture(buffer: Buffer, filePath?: string): void {
-  if (buffer.length < MIN_FIXTURE_SIZE_BYTES) {
-    throw new Error(
-      `Fixture image rejected: ${filePath || 'fixture image'} is ${buffer.length} bytes, which is smaller than the required 5 KB minimum (${MIN_FIXTURE_SIZE_BYTES} bytes).`
-    );
-  }
-}
-
 export const ClassificationResultSchema = z.object({
   category: MunicipalCategoryEnum.nullable().optional(),
   confidence: z.number().min(0).max(1),

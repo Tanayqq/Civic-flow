@@ -1,4 +1,4 @@
-import React,{useState,useEffect,useRef} from 'react';
+import {useState,useEffect,useRef} from 'react';
 import {Link,useParams} from 'react-router-dom';
 import {useTranslation} from 'react-i18next';
 import {Card} from '../../components/ui/Card';

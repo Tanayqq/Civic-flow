@@ -9,7 +9,6 @@ import {
   ClassificationResultSchema,
   DraftResultSchema,
   inspectVisionFixture,
-  validateVisionFixture,
   validateDraftContent,
   MIN_FIXTURE_SIZE_BYTES,
   MAX_FIXTURE_SIZE_BYTES,

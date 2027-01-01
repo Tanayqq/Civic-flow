@@ -1,7 +1,6 @@
 import fs from 'fs';
 import path from 'path';
 import { aiService, inspectVisionFixture } from '../ai';
-import { env } from '../config/env';
 
 async function runAiCheck() {
   console.log('====================================================');
