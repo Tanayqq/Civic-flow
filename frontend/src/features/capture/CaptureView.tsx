@@ -267,57 +267,25 @@ export const CaptureView: React.FC = () => {
     }
   };
 
-  const handleTakePhoto = async () => {
-    restoredEvidenceRef.current = false;
-    if (isCameraActive) {
-      const video = videoRef.current;
-      if (!video || !isVideoReady || video.videoWidth <= 0 || video.videoHeight <= 0) {
-        return;
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      }
-      canvas.toBlob(async (blob) => {
-        if (blob) {
-          await processImageBlobOrFile(blob);
-          stopCamera();
-        }
-      }, 'image/jpeg', 0.9);
+  const handleTakePhoto = () => {
+    const video = videoRef.current;
+    if (!isCameraActive || !video || !isVideoReady || video.videoWidth <= 0 || video.videoHeight <= 0) {
       return;
     }
-
-    // Fallback simulated capture if no camera device or mock environment
-    try {
-      const canvas = document.createElement('canvas');
-      canvas.width = 800;
-      canvas.height = 600;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.fillStyle = '#242424';
-        ctx.fillRect(0, 0, 800, 600);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '24px sans-serif';
-        ctx.fillText('Live In-App Photo', 280, 280);
-        ctx.fillStyle = '#0078D4';
-        ctx.font = '18px sans-serif';
-        const locCanvasText =
-          gpsLat !== null && gpsLng !== null
-            ? `${locationSource === 'live_gps' ? 'GPS' : 'Pin'}: ${gpsLat.toFixed(4)} N, ${gpsLng.toFixed(4)} E`
-            : 'Location: Unknown';
-        ctx.fillText(locCanvasText, 240, 330);
-      }
-      canvas.toBlob(async (blob) => {
-        if (blob) {
-          await processImageBlobOrFile(blob);
-        }
-      }, 'image/jpeg', 0.9);
-    } catch {
-      setErrorMessage(t('capture.photoTooLargeOrFailed'));
+    restoredEvidenceRef.current = false;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     }
+    canvas.toBlob(async (blob) => {
+      if (blob) {
+        await processImageBlobOrFile(blob);
+        stopCamera();
+      }
+    }, 'image/jpeg', 0.9);
   };
 
   const handleFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -614,7 +582,7 @@ export const CaptureView: React.FC = () => {
                 size="sm"
                 data-testid="capture-photo-button"
                 onClick={handleTakePhoto}
-                disabled={isCameraActive && !isVideoReady}
+                disabled={!isCameraActive || !isVideoReady}
                 className="bg-[#0078D4] text-white hover:bg-[#106EBE]"
               >
                 <Camera className="w-4 h-4 mr-1.5" />

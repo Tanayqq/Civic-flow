@@ -8,18 +8,23 @@ import { Badge } from '../../components/ui/Badge';
 import { api } from '../../services/api';
 
 export const ReportsListView: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [reports, setReports] = useState<any[]>([]);
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
 
-  useEffect(() => {
+  const load = () => {
+    setState('loading');
     api.listComplaints()
       .then((res) => {
         if (res.data?.complaints) setReports(res.data.complaints);
+        setState('ready');
       })
-      .catch(() => {
-        setReports([]);
+      .catch((error) => {
+        // A signed-out visitor really has no reports; any other failure must not look like an empty list.
+        setState(error?.status === 401 ? 'ready' : 'failed');
       });
-  }, []);
+  };
+  useEffect(load, []);
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 py-4">
@@ -36,7 +41,14 @@ export const ReportsListView: React.FC = () => {
         </Link>
       </div>
 
-      {reports.length === 0 ? (
+      {state === 'loading' ? (
+        <p role="status" className="text-sm text-[#616161]">{t('common.loading')}</p>
+      ) : state === 'failed' ? (
+        <Card className="text-center py-10 space-y-3">
+          <p role="alert" className="text-sm text-[#616161]">{t('reports.loadFailed')}</p>
+          <Button size="sm" onClick={load}>{t('handoff.retry')}</Button>
+        </Card>
+      ) : reports.length === 0 ? (
         <Card className="text-center py-10 space-y-3">
           <FileText className="w-12 h-12 text-[#8A8886] mx-auto" />
           <p className="text-sm text-[#616161]">{t('reports.noReports')}</p>
@@ -57,7 +69,7 @@ export const ReportsListView: React.FC = () => {
                     <Badge status={report.status} />
                   </div>
                   <h3 className="font-semibold text-sm text-[#242424]">
-                    {report.category?.name_en || 'Civic Grievance'}
+                    {(i18n.language.startsWith('kn') && report.category?.name_kn) || report.category?.name_en || t('detail.grievance')}
                   </h3>
                   <p className="text-xs text-[#616161] line-clamp-1">{report.description}</p>
                   <div className="text-[11px] text-[#8A8886]">{report.location_address}</div>

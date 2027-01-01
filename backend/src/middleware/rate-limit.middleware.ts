@@ -54,7 +54,7 @@ export const aiPerUserRateLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   max: () => env.AI_RATE_LIMIT_HOURLY,
   keyGenerator: (req: any) => {
-    return req.user?.id || req.ip || 'anonymous';
+    return req.user?.userId || req.ip || 'anonymous';
   },
   standardHeaders: true,
   legacyHeaders: false,

@@ -164,7 +164,11 @@ export async function register(req: Request, res: Response, next: NextFunction) 
         },
       },
     });
-  } catch (err) {
+  } catch (err: any) {
+    // The same email was registered by a simultaneous request after the check above.
+    if (err?.code === 'P2002') {
+      return res.status(409).json({ success: false, error: { code: 'USER_EXISTS', message: 'An account with this email already exists.' } });
+    }
     return next(err);
   }
 }

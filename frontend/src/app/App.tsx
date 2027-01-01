@@ -55,6 +55,8 @@ export const App: React.FC = () => {
     try {
       await api.logout();
     } catch {}
+    // The unsaved photo, text and location must not stay behind for the next person on a shared device.
+    sessionStorage.clear();
     setUser(null);
   };
 

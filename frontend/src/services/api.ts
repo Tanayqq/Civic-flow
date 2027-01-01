@@ -18,7 +18,11 @@ export async function apiRequest<T = any>(endpoint: string, options: RequestInit
     },
   });
 
-  const data = await response.json();
+  // Rate limiters and the hosting proxy can answer with plain text; keep the status for callers.
+  const data = await response.json().catch((error) => {
+    if (response.ok) throw error;
+    return {};
+  });
   if (!response.ok) {
     const error: any = new Error(data.error?.message || 'API request failed');
     error.code = data.error?.code;

@@ -60,6 +60,14 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
     });
   }
 
+  // Prisma: a unique value was just taken, or the row changed between read and write. Two requests raced; not a server fault.
+  if (err?.code === 'P2002' || err?.code === 'P2025') {
+    return res.status(409).json({
+      success: false,
+      error: { code: 'CONFLICT', message: 'This was changed by another request. Please try again.' },
+    });
+  }
+
   const statusCode = typeof err.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600
     ? err.statusCode
     : 500;

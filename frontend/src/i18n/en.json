@@ -229,6 +229,7 @@
   "reports": {
     "title": "My Civic Reports",
     "noReports": "No reports yet. Start your first civic report today!",
+    "loadFailed": "Your reports could not be loaded. Please try again.",
     "statusLabel": "Status",
     "followupReminder": "Reminder: check the official complaint or consider the channel’s published follow-up steps. This is not an official status update."
   },

@@ -285,11 +285,14 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
     };
   }, [categoryCode, locationLat, locationLng, JSON.stringify(routingAnswers),JSON.stringify(stationChoice)]);
 
+  const draftRequestRef = useRef(0);
   const handleCategorySelect = async (newCode: string) => {
+    const requestId = ++draftRequestRef.current;
     setCategoryCode(newCode);
+    setDraftResult(null); // The old draft describes the previous category.
 
     if (!newCode || newCode === 'other') {
-      setDraftResult(null);
+      setLoadingDraft(false);
       return;
     }
 
@@ -306,13 +309,13 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
         location: locationString,
         severity: analysisResult?.severity || 'MEDIUM',
       });
-      if (res.data?.draft) {
+      if (res.data?.draft && requestId === draftRequestRef.current) {
         setDraftResult(res.data.draft);
       }
     } catch (err: any) {
       console.warn('Draft generation error:', err.message);
     } finally {
-      setLoadingDraft(false);
+      if (requestId === draftRequestRef.current) setLoadingDraft(false);
     }
   };
 

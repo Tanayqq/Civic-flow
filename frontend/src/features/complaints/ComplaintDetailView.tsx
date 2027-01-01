@@ -67,6 +67,7 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
   const { t, i18n } = useTranslation();
 
   const [complaint, setComplaint] = useState<any>(initialComplaint || null);
+  const [loading, setLoading] = useState(Boolean(id && !initialComplaint));
   const [landmark,setLandmark]=useState(initialComplaint?.landmark||''),[landmarkError,setLandmarkError]=useState(false),[savingLandmark,setSavingLandmark]=useState(false);
   const landmarkKey=React.useRef('');
   const [reference, setReference] = useState(initialComplaint?.official_reference || '');
@@ -123,6 +124,7 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
 
   useEffect(() => {
     if (id && !initialComplaint) {
+      setLoading(true);
       api.getComplaint(id)
         .then((res) => {
           if (res.data?.complaint) {
@@ -132,7 +134,8 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
         })
         .catch(() => {
           setComplaint(null);
-        });
+        })
+        .finally(() => setLoading(false));
     }
   }, [id, initialComplaint]);
 
@@ -150,6 +153,8 @@ export const ComplaintDetailView: React.FC<ComplaintDetailViewProps> = ({ initia
       setSavingRef(false);
     }
   };
+
+  if (!complaint && loading) return <p role="status" className="text-sm text-[#616161]">{t('common.loading')}</p>;
 
   if (!complaint) {
     return (

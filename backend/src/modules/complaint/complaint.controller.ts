@@ -302,7 +302,13 @@ export async function createComplaint(req: AuthenticatedRequest, res: Response, 
       success: true,
       data: { complaint },
     });
-  } catch (err) {
+  } catch (err: any) {
+    // Either the same save arrived twice at once or the random CivicFlow ID is taken. One re-run
+    // returns the saved complaint in the first case and draws a new ID in the second.
+    if (err?.code === 'P2002' && !res.locals.createRetried) {
+      res.locals.createRetried = true;
+      return createComplaint(req, res, next);
+    }
     return next(err);
   }
 }
