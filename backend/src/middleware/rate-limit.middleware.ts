@@ -17,6 +17,36 @@ export const loginRateLimiter = rateLimit({
   },
 });
 
+// Wrong passwords per account, whatever IP they come from: the per-IP limit above can be dodged with many
+// addresses, or with a forged X-Forwarded-For by calling the backend host directly (see app.ts).
+// shortcut: in-memory, so a restart clears it; move to a shared store when running more than one instance.
+export const accountLoginRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 50,
+  keyGenerator: (req) => `login:${String(req.body?.email ?? '').toLowerCase().slice(0, 254)}`,
+  requestWasSuccessful: (_req, res) => res.statusCode !== 401,
+  skipSuccessfulRequests: true,
+  standardHeaders: false,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: { code: 'TOO_MANY_REQUESTS', message: 'Too many login attempts. Please try again after 15 minutes.' },
+  },
+});
+
+// Each new photo record allows a 5 MB upload, so cap how fast one account can fill photo storage.
+export const evidenceInitRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 30,
+  keyGenerator: (req: any) => req.user?.userId || req.ip || 'anonymous',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: { code: 'TOO_MANY_REQUESTS', message: 'Too many photos added. Please try again after one hour.' },
+  },
+});
+
 export const generalRateLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
   max: 100, // Limit each IP to 100 requests per minute

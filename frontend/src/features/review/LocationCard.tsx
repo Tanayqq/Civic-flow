@@ -118,6 +118,7 @@ export function LocationCard({ locationLat, locationLng, locationSource, isLocat
           data-testid="citizen-address-input"
           rows={2}
           value={addressText}
+          maxLength={1000}
           onChange={(e) => editAddress(e.target.value)}
           placeholder={t('review.addressPlaceholder')}
           className="w-full text-xs p-2 rounded border border-[#E0E0E0] focus:ring-1 focus:ring-[#0078D4] focus:outline-none resize-none"

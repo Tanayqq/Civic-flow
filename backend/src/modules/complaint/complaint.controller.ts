@@ -151,10 +151,10 @@ export const getDuplicates=nearbyCases;
 
 const createComplaintSchema = z.object({
   categoryId: z.string(),
-  description: z.string().min(5, 'Description must be at least 5 characters'),
+  description: z.string().min(5, 'Description must be at least 5 characters').max(5000, 'Description must not exceed 5000 characters'),
   locationLat: z.number().finite().min(-90).max(90),
   locationLng: z.number().finite().min(-180).max(180),
-  locationAddress: z.string().optional(),
+  locationAddress: z.string().max(1000).optional(),
   landmark:landmarkSchema,
   routingAnswers: answerSchema.default([]),
   stationCode:stationCodeSchema.optional(),
@@ -163,7 +163,7 @@ const createComplaintSchema = z.object({
   localBodyId: z.string().optional(),
   wardId: z.string().optional(),
   wardSource: z.enum(['official_polygon', 'citizen_selected', 'unknown']).default('unknown'),
-  idempotencyKey: z.string().optional(),
+  idempotencyKey: z.string().max(200).optional(),
   routingConfidence: z.enum(['HIGH', 'MEDIUM', 'LOW', 'MANUAL_CHECK']).default('MANUAL_CHECK'),
 });
 
@@ -200,7 +200,7 @@ export async function createComplaint(req: AuthenticatedRequest, res: Response, 
       if(!station || station.name!==validated.stationName)return res.status(400).json({success:false,error:{code:'STATION_NOT_VERIFIED',message:'Select and confirm a currently verified station'}});
     }
     const userId = req.user!.userId;
-    const idempotencyKey = validated.idempotencyKey || (req.headers['idempotency-key'] as string) || undefined;
+    const idempotencyKey = validated.idempotencyKey || z.string().max(200).optional().parse(req.get('Idempotency-Key')) || undefined;
 
     // Requirement (5): Unique idempotency key per user
     if (idempotencyKey) {
@@ -285,6 +285,10 @@ export async function createComplaint(req: AuthenticatedRequest, res: Response, 
     if (err?.code === 'P2002' && !res.locals.createRetried) {
       res.locals.createRetried = true;
       return createComplaint(req, res, next);
+    }
+    // The category was checked above, so a missing parent row means the account was deleted while this session stayed signed in.
+    if (err?.code === 'P2003') {
+      return res.status(401).json({ success: false, error: { code: 'INVALID_TOKEN', message: 'Invalid or expired authentication session.' } });
     }
     return next(err);
   }

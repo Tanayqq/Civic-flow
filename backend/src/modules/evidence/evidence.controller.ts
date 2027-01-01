@@ -112,6 +112,12 @@ export async function uploadEvidenceChunk(req: AuthenticatedRequest, res: Respon
     if (evidence.client_sha256 && hash !== evidence.client_sha256) {
       return res.status(400).json({ success: false, error: { code: 'EVIDENCE_HASH_MISMATCH', message: 'Photo changed; select it again' } });
     }
+    // A finalized photo is the record of what was reported, so it can never be swapped. Retrying the same bytes is fine.
+    // An unreadable object means nothing was uploaded yet.
+    const stored = await storageProvider.getFileBuffer(evidence.file_path).catch(() => null);
+    if (stored && hash !== evidence.server_sha256 && crypto.createHash('sha256').update(stored).digest('hex') === evidence.server_sha256) {
+      return res.status(409).json({ success: false, error: { code: 'EVIDENCE_ALREADY_FINALIZED', message: 'This photo is already saved and cannot be replaced' } });
+    }
     try {
       const written = await prisma.$transaction(async tx => {
         const owner = await tx.$queryRaw<{id:string}[]>`SELECT id FROM "User" WHERE id=${req.user!.userId} FOR SHARE`;

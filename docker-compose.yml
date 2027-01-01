@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: civicflow_dev_password
       POSTGRES_DB: civicflow_dev
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432" # this computer only: the dev password is public
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

@@ -390,6 +390,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
               data-testid="description-input"
               aria-label={t('review.descriptionLabel')}
               rows={4}
+              maxLength={5000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="w-full text-sm p-2.5 rounded border border-[#E0E0E0] focus:ring-2 focus:ring-[#0078D4]"

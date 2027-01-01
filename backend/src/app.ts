@@ -77,6 +77,14 @@ app.post('/api/complaints/analyze', express.json({ limit: '7mb' }));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
+// PostgreSQL cannot store NUL characters: refuse them here instead of failing later with a server error (and an alert email).
+const hasNul = (value: unknown): boolean => typeof value === 'string' ? value.includes('\0')
+  : value !== null && typeof value === 'object' && Object.entries(value).some(([key, item]) => key.includes('\0') || hasNul(item));
+app.use((req, res, next) => {
+  if (!/%00/.test(req.originalUrl) && !hasNul(req.body)) return next();
+  return res.status(400).json({ success: false, error: { code: 'INVALID_CHARACTERS', message: 'Request contains characters that are not allowed' } });
+});
+
 // Anti-CSRF protection for state-changing requests using cookie authentication
 app.use(csrfProtection);
 

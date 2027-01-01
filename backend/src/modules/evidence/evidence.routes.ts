@@ -6,10 +6,11 @@ import {
   completeEvidenceUpload,
 } from './evidence.controller';
 import { authMiddleware } from '../../middleware/auth.middleware';
+import { evidenceInitRateLimiter } from '../../middleware/rate-limit.middleware';
 
 export const evidenceRouter = Router();
 
-evidenceRouter.post('/init', authMiddleware as any, initEvidence as any);
+evidenceRouter.post('/init', authMiddleware as any, evidenceInitRateLimiter, initEvidence as any);
 evidenceRouter.put(
   '/:id/upload',
   authMiddleware as any,
