@@ -2,15 +2,19 @@ import {NearbyCases} from './NearbyCases';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Sparkles, MapPin, Building2, ArrowRight, AlertCircle, Map } from 'lucide-react';
+import { ArrowRight, AlertCircle } from 'lucide-react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
-import { Badge } from '../../components/ui/Badge';
 import { api } from '../../services/api';
-import { contentLanguage } from '../../i18n/content-language';
 import { saveComplaintDraft } from '../../services/save-complaint-draft';
-import { MapPinPicker } from '../capture/MapPinPicker';
-import { StationPicker, StationChoice } from './StationPicker';
+import { AuthorityCard } from './AuthorityCard';
+import { CategoryCard } from './CategoryCard';
+import { DraftCard } from './DraftCard';
+import { LandmarkCard } from './LandmarkCard';
+import { LocationCard } from './LocationCard';
+import { RoutingAnswer, RoutingQuestionsCard } from './RoutingQuestionsCard';
+import { StationChoice } from './StationPicker';
+import { useSuggestedAddress } from './useSuggestedAddress';
 
 // TODO: Kannada wording needs native-speaker review
 
@@ -31,7 +35,7 @@ export interface ReviewViewProps {
 }
 
 export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initialDraft, initialEvidence }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   // Load initial analysis from props or sessionStorage
@@ -70,7 +74,6 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
     initialEvidence?.locationSource ?? storedEvidence?.locationSource ?? 'unknown'
   );
   const isLocationConfirmed = locationLat !== null && locationLng !== null && locationSource !== 'unknown';
-  const [showMapPicker, setShowMapPicker] = useState(false);
 
   useEffect(() => {
     if (initialEvidence) {
@@ -114,7 +117,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
 
   const [categories, setCategories] = useState<any[]>([]);
   const routingContext = JSON.stringify([categoryCode,locationLat,locationLng,storedEvidence?.timestamp || '']);
-  const [routingAnswers, setRoutingAnswers] = useState<{questionId:string;value:string}[]>(() => {
+  const [routingAnswers, setRoutingAnswers] = useState<RoutingAnswer[]>(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem('current_routing_answers') || 'null');
       return saved?.context === routingContext && Array.isArray(saved.answers) ? saved.answers : [];
@@ -145,87 +148,10 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
   const [signInRequired, setSignInRequired] = useState(false);
   const savingRef = useRef(false);
 
-  // Suggested Address & Citizen Edit States (Reverse Geocoding)
-  const [addressText, setAddressText] = useState<string>(() => {
-    const address = sessionStorage.getItem('current_draft_address') || '';
-    sessionStorage.removeItem('current_draft_address');
-    return address;
-  });
+  const address = useSuggestedAddress(locationLat, locationLng);
+  const { addressText } = address;
   const [landmark,setLandmark]=useState(()=>sessionStorage.getItem('current_landmark')||'');
   useEffect(()=>{sessionStorage.setItem('current_landmark',landmark);},[landmark]);
-  const [landmarkSuggestions,setLandmarkSuggestions]=useState<{name:string;distanceMeters:number}[]|null>(null);
-  const [landmarkSuggestState,setLandmarkSuggestState]=useState<'idle'|'loading'|'failed'>('idle');
-  const landmarkRequestRef=useRef(0);
-  useEffect(()=>{landmarkRequestRef.current+=1;setLandmarkSuggestions(null);setLandmarkSuggestState('idle');},[locationLat,locationLng,i18n.language]);
-  const suggestLandmarks=async()=>{
-    if(locationLat===null||locationLng===null)return;
-    const id=++landmarkRequestRef.current;setLandmarkSuggestState('loading');
-    try{const res=await api.nearbyLandmarks(locationLat,locationLng,i18n.language);if(id!==landmarkRequestRef.current)return;setLandmarkSuggestions(res.data.landmarks);setLandmarkSuggestState('idle');}
-    catch{if(id===landmarkRequestRef.current)setLandmarkSuggestState('failed');}
-  };
-  const hasCitizenEditedRef = useRef<boolean>(Boolean(addressText));
-  const editVersionRef = useRef<number>(0);
-  const [suggestedAddress, setSuggestedAddress] = useState<string | null>(null);
-  const [loadingAddress, setLoadingAddress] = useState<boolean>(false);
-  const [addressError, setAddressError] = useState<string | null>(null);
-  const activeGeocodeRequestIdRef = useRef<number>(0);
-
-  // Invalidate any in-flight geocode requests when coordinates, language change, or on unmount
-  useEffect(() => {
-    activeGeocodeRequestIdRef.current += 1;
-    setLoadingAddress(false);
-    setAddressError(null);
-    setSuggestedAddress(null);
-    if (!hasCitizenEditedRef.current) {
-      setAddressText('');
-    }
-    return () => {
-      // Invalidate requests on unmount
-      activeGeocodeRequestIdRef.current += 1;
-    };
-  }, [locationLat, locationLng, i18n.language]);
-
-  const handleSuggestAddress = async () => {
-    if (locationLat === null || locationLng === null || loadingAddress) return;
-
-    activeGeocodeRequestIdRef.current += 1;
-    const currentRequestId = activeGeocodeRequestIdRef.current;
-    const currentEditVersion = editVersionRef.current;
-    setLoadingAddress(true);
-    setAddressError(null);
-
-    try {
-      const res = await api.reverseGeocode(locationLat, locationLng, i18n.language);
-      if (
-        activeGeocodeRequestIdRef.current !== currentRequestId ||
-        editVersionRef.current !== currentEditVersion
-      ) {
-        // Discard outdated/stale response
-        return;
-      }
-      if (res.data?.formattedAddress) {
-        setSuggestedAddress(res.data.formattedAddress);
-        setAddressText(res.data.formattedAddress);
-      } else {
-        setSuggestedAddress(null);
-        setAddressError(t('review.addressLookupFailed'));
-      }
-    } catch {
-      if (
-        activeGeocodeRequestIdRef.current !== currentRequestId ||
-        editVersionRef.current !== currentEditVersion
-      ) {
-        // Discard outdated/stale response
-        return;
-      }
-      setSuggestedAddress(null);
-      setAddressError(t('review.addressLookupFailed'));
-    } finally {
-      if (activeGeocodeRequestIdRef.current === currentRequestId) {
-        setLoadingAddress(false);
-      }
-    }
-  };
 
 
   useEffect(() => {
@@ -403,6 +329,33 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
   const canPrepare = authorityContext === resolutionContext && authorityInfo?.resolved === true && !authorityInfo?.is_unverified &&
     (authorityInfo?.resolution_type === 'CONFIRMED_AUTHORITY' || authorityInfo?.resolution_type === 'OFFICIAL_INTAKE_CHANNEL');
 
+  const handlePinChange = (newLat: number, newLng: number) => {
+    setLocationLat(newLat);
+    setLocationLng(newLng);
+    setLocationSource('map_pin');
+    try {
+      const raw = sessionStorage.getItem('current_evidence');
+      const ev = raw ? JSON.parse(raw) : {};
+      ev.gpsLat = newLat;
+      ev.gpsLng = newLng;
+      ev.locationSource = 'map_pin';
+      ev.gpsAccuracy = null;
+      sessionStorage.setItem('current_evidence', JSON.stringify(ev));
+    } catch {}
+  };
+
+  const handleAnswersChange = (answers: RoutingAnswer[]) => {
+    setRoutingAnswers(answers);
+    setStationChoice(null);
+    sessionStorage.removeItem('current_station_selection');
+    sessionStorage.setItem('current_routing_answers', JSON.stringify({ context: routingContext, answers }));
+  };
+
+  const handleStationChange = (value: StationChoice | null) => {
+    setStationChoice(value);
+    sessionStorage.setItem('current_station_selection', JSON.stringify({ context: routingContext, value }));
+  };
+
   return (
     <div className="max-w-3xl mx-auto space-y-6 py-4">
       <div>
@@ -426,73 +379,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Left Column: Category Picker & AI Context */}
         <div className="space-y-4">
-          <Card className="bg-gradient-to-br from-[#EFF6FC] to-white border-[#C7E0F4]">
-            <div className="flex items-center justify-between mb-2">
-              <span className="flex items-center text-xs font-semibold text-[#0078D4]">
-                <Sparkles className="w-4 h-4 mr-1 text-[#0078D4]" />
-                {t('review.aiSection')}
-              </span>
-              {analysisResult?.category && analysisResult?.source === 'model' && analysisResult?.confidence !== undefined ? (
-                <span
-                  data-testid="ai-confidence-badge"
-                  className="text-xs font-mono bg-white px-2 py-0.5 rounded border border-[#C7E0F4] text-[#0078D4]"
-                >
-                  {t('review.aiConfidence')}: {Math.round(analysisResult.confidence * 100)}%
-                </span>
-              ) : analysisResult?.category && analysisResult?.source === 'fallback' ? (
-                <span
-                  data-testid="suggestion-source-label"
-                  className="text-[11px] font-medium bg-[#F3F2F1] text-[#616161] px-2 py-0.5 rounded border border-[#E0E0E0]"
-                >
-                  {t('review.fallbackSuggestionLabel')}
-                </span>
-              ) : null}
-            </div>
-
-            {analysisResult?.source === 'fallback' && (
-              <div
-                data-testid="confirm-category-notice"
-                className="text-xs text-[#004E8C] bg-[#EFF6FC] p-2 rounded border border-[#C7E0F4] mb-3"
-              >
-                {t('review.mustConfirmCategory')}
-              </div>
-            )}
-
-            <p className="text-xs text-[#616161] mb-3">
-              {t('review.aiNote')}
-            </p>
-
-            {/* Category Picker */}
-            <div data-testid="category-picker-section" className="space-y-2">
-              <label className="block text-xs font-medium text-[#242424]">
-                {t('review.categoryLabel')}
-              </label>
-              <select
-                data-testid="category-select"
-                value={categoryCode}
-                onChange={(e) => handleCategorySelect(e.target.value)}
-                className="w-full text-sm p-2 rounded border border-[#E0E0E0] bg-white focus:ring-2 focus:ring-[#0078D4]"
-              >
-                <option value="">{t('review.chooseCategoryPlaceholder')}</option>
-                {categories.map((c) => (
-                  <option key={c.category_id} value={c.code}>
-                    {contentLanguage(i18n.language) === 'kn' ? c.name_kn : c.name_en}
-                  </option>
-                ))}
-                <option value="other">{t('review.otherCategory')}</option>
-              </select>
-            </div>
-
-            {/* "Other / not sure" Option Notice */}
-            {categoryCode === 'other' && (
-              <div
-                data-testid="other-category-notice"
-                className="mt-3 text-xs text-[#D83B01] bg-[#FDF3F2] p-2.5 rounded border border-[#F9D9D6]"
-              >
-                {t('review.otherNotice')}
-              </div>
-            )}
-          </Card>
+          <CategoryCard analysisResult={analysisResult} categories={categories} categoryCode={categoryCode} onSelect={handleCategorySelect} />
 
           {/* Description Card */}
           <Card>
@@ -509,32 +396,10 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
             />
           </Card>
 
-          <Card><label htmlFor="complaint-landmark">{t('landmark.label')}</label><input id="complaint-landmark" value={landmark} maxLength={200} disabled={loading} onChange={e=>setLandmark(e.target.value)} className="w-full border p-2"/><p>{t('landmark.hint')}</p><p>{t('landmark.fact')}</p>
-            {locationLat!==null&&locationLng!==null&&<div><Button type="button" variant="secondary" disabled={loading||landmarkSuggestState==='loading'} onClick={suggestLandmarks}>{t(landmarkSuggestState==='loading'?'landmark.suggesting':'landmark.suggest')}</Button>
-              {landmarkSuggestState==='failed'&&<p role="alert">{t('landmark.suggestFailed')}</p>}
-              {landmarkSuggestions&&landmarkSuggestions.length===0&&<p>{t('landmark.suggestNone')}</p>}
-              {landmarkSuggestions&&landmarkSuggestions.length>0&&<><ul className="flex flex-wrap gap-2">{landmarkSuggestions.map(s=><li key={s.name}><Button type="button" variant="secondary" disabled={loading} onClick={()=>setLandmark(t('landmark.near',{name:s.name}))}>{t('landmark.distance',{name:s.name,meters:s.distanceMeters})}</Button></li>)}</ul><p>{t('landmark.suggestSource')}</p></>}
-            </div>}</Card>
+          <LandmarkCard landmark={landmark} setLandmark={setLandmark} locationLat={locationLat} locationLng={locationLng} loading={loading} />
           {isLocationConfirmed&&<NearbyCases lat={locationLat} lng={locationLng} accuracy={storedEvidence?.gpsAccuracy} excludeId={savedDraftId||undefined}/>}
           {/* Generated Draft Section - ONLY displayed when category exists */}
-          {hasCategory && draftResult && (
-            <Card data-testid="draft-card" className="border-l-4 border-l-[#0078D4]">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-[#242424]">
-                  {t('review.draftSection')}
-                </span>
-                <span className="text-[11px] font-mono text-[#616161]">
-                  {draftResult.source === 'fallback' ? 'deterministic' : 'AI-synthesized'}
-                </span>
-              </div>
-              <div className="text-xs text-[#242424] bg-[#F8F9FA] p-2.5 rounded border border-[#E0E0E0] mb-2">
-                {contentLanguage(i18n.language) === 'kn' ? draftResult.summaryKn : draftResult.summaryEn}
-              </div>
-              <div className="text-[11px] text-[#616161]">
-                <strong>{t('review.actionRequired')}:</strong> {draftResult.actionRequired}
-              </div>
-            </Card>
-          )}
+          {hasCategory && draftResult && <DraftCard draftResult={draftResult} />}
 
           {loadingDraft && (
             <div data-testid="loading-draft-indicator" className="text-xs text-[#0078D4] animate-pulse">
@@ -545,261 +410,31 @@ export const ReviewView: React.FC<ReviewViewProps> = ({ initialAnalysis, initial
 
         {/* Right Column: Location & Routed Authority */}
         <div className="space-y-4">
-          {/* Location Card */}
-          <Card>
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center space-x-2 text-xs font-semibold text-[#242424]">
-                <MapPin className="w-4 h-4 text-[#0078D4]" />
-                <span>{t('review.locationSection')}</span>
-              </div>
-              <Button
-                variant="subtle"
-                size="sm"
-                data-testid="toggle-review-map-pin-button"
-                onClick={() => setShowMapPicker((prev) => !prev)}
-                className="text-xs text-[#0078D4]"
-              >
-                <Map className="w-3.5 h-3.5 mr-1" />
-                <span>
-                  {showMapPicker
-                    ? t('capture.closeMap')
-                    : isLocationConfirmed
-                    ? t('capture.useMapPin')
-                    : t('capture.setPinOnMap')}
-                </span>
-              </Button>
-            </div>
-
-            {showMapPicker && (
-              <div className="mb-3 space-y-2 pt-1 border-b border-[#E0E0E0] pb-3" data-testid="review-map-picker-wrapper">
-                <p className="text-xs text-[#616161]">{t('capture.pinLocation')}</p>
-                <MapPinPicker
-                  selectedLat={locationLat}
-                  selectedLng={locationLng}
-                  initialCenterLat={locationLat ?? 12.9716}
-                  initialCenterLng={locationLng ?? 77.5946}
-                  onChange={(newLat, newLng) => {
-                    setLocationLat(newLat);
-                    setLocationLng(newLng);
-                    setLocationSource('map_pin');
-                    try {
-                      const raw = sessionStorage.getItem('current_evidence');
-                      const ev = raw ? JSON.parse(raw) : {};
-                      ev.gpsLat = newLat;
-                      ev.gpsLng = newLng;
-                      ev.locationSource = 'map_pin';
-                      ev.gpsAccuracy = null;
-                      sessionStorage.setItem('current_evidence', JSON.stringify(ev));
-                    } catch {}
-                  }}
-                />
-              </div>
-            )}
-
-            <div className="text-sm font-medium text-[#242424]" data-testid="location-coordinates">
-              {locationLat !== null && locationLng !== null
-                ? `${locationLat.toFixed(5)}° N, ${locationLng.toFixed(5)}° E`
-                : t('review.locationUnknown')}
-            </div>
-            <div className="text-xs text-[#616161] mt-1" data-testid="location-ward-jurisdiction">
-              {authorityInfo?.ward
-                ? `Ward ${authorityInfo.ward.number} (${authorityInfo.ward.name}) • ${authorityInfo.local_body?.name || ''}`
-                : authorityInfo?.explanation
-                ? authorityInfo.explanation
-                : t('review.jurisdictionUnknown')}
-            </div>
-            <div className="mt-3 flex items-center justify-between text-xs bg-[#F8F9FA] p-2 rounded border border-[#E0E0E0]">
-              <span className="text-[#616161]">
-                {locationSource === 'live_gps'
-                  ? t('review.locationSourceGps')
-                  : locationSource === 'map_pin'
-                  ? t('review.locationSourcePin')
-                  : t('review.locationSourceUnknown')}
-              </span>
-              <span className="font-medium text-[#242424]" data-testid="ward-source-label">
-                {authorityInfo?.ward?.ward_source === 'official_polygon' ? t('review.wardFromBoundary') : t('review.wardNotVerified')}
-              </span>
-            </div>
-            {!isLocationConfirmed && (
-              <div
-                data-testid="location-unconfirmed-notice"
-                className="mt-2 text-xs text-[#A80000] bg-[#FDF3F2] p-2 rounded border border-[#F9D9D6]"
-              >
-                {t('review.locationRequiredNotice')}
-              </div>
-            )}
-
-            {/* Optional Reverse Geocoded Address / Citizen Landmark Input */}
-            <div className="mt-4 pt-3 border-t border-[#E0E0E0] space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#242424]">{t('review.addressLabel')}</span>
-                {isLocationConfirmed && (
-                  <button
-                    type="button"
-                    data-testid="suggest-address-button"
-                    onClick={handleSuggestAddress}
-                    disabled={loadingAddress}
-                    className="text-xs text-[#0078D4] hover:underline font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {loadingAddress ? t('review.suggestingAddress') : t('review.suggestAddress')}
-                  </button>
-                )}
-              </div>
-
-              {/* Bilingual Geoapify Coordinate Transmission Disclosure */}
-              <p className="text-[11px] text-[#616161] leading-relaxed" data-testid="geocoding-disclosure">
-                {t('review.addressDisclosure')}
-              </p>
-
-              {/* Citizen-editable address field */}
-              <textarea
-                data-testid="citizen-address-input"
-                rows={2}
-                value={addressText}
-                onChange={(e) => {
-                  activeGeocodeRequestIdRef.current += 1;
-                  editVersionRef.current += 1;
-                  hasCitizenEditedRef.current = true;
-                  setLoadingAddress(false);
-                  setAddressText(e.target.value);
-                }}
-                placeholder={t('review.addressPlaceholder')}
-                className="w-full text-xs p-2 rounded border border-[#E0E0E0] focus:ring-1 focus:ring-[#0078D4] focus:outline-none resize-none"
-              />
-
-              {/* Address Lookup Error Notice */}
-              {addressError && (
-                <div
-                  data-testid="address-error-notice"
-                  className="text-[11px] text-[#8A3B00] bg-[#FFF4E5] p-2 rounded border border-[#FFE2B8]"
-                >
-                  {addressError}
-                </div>
-              )}
-
-              {/* Required Linked Attribution when suggested address is active */}
-              {suggestedAddress && (
-                <div data-testid="geocoding-attribution" className="text-[10px] text-[#616161] flex items-center gap-1.5 flex-wrap">
-                  <span className="font-medium text-[#242424]">{t('review.suggestedAddressNotice')}:</span>
-                  <span>
-                    Powered by{' '}
-                    <a
-                      href="https://www.geoapify.com/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline text-[#0078D4] hover:text-[#004578]"
-                    >
-                      Geoapify
-                    </a>
-                  </span>
-                  <span>|</span>
-                  <a
-                    href="https://www.openstreetmap.org/copyright"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline text-[#0078D4] hover:text-[#004578]"
-                  >
-                    © OpenStreetMap contributors
-                  </a>
-                </div>
-              )}
-            </div>
-          </Card>
-
-          {/* Routed Authority Card */}
-          {routingQuestions.length > 0 && <Card>
-            <p className="text-xs mb-3">{t('routing.citizenFacts')}</p>
-            <p className="text-xs mb-3">{t('handoff.hazardSafety')}</p>
-            {routingQuestions.slice(0,2).map((question: any) => <label key={question.id} className="block text-xs mb-3">
-              {question.text[contentLanguage(i18n.language)]}
-              <select data-testid={`routing-question-${question.id}`} className="block w-full border rounded p-2 mt-1"
-                value={routingAnswers.find(answer => answer.questionId === question.id)?.value || ''}
-                onChange={event => {
-                  const values = routingAnswers.filter(answer => answer.questionId !== question.id);
-                  if (event.target.value) values.push({questionId:question.id,value:event.target.value});
-                  values.sort((a,b) => a.questionId.localeCompare(b.questionId));
-                  setRoutingAnswers(values);
-                  setStationChoice(null);sessionStorage.removeItem('current_station_selection');
-                  sessionStorage.setItem('current_routing_answers',JSON.stringify({context:routingContext,answers:values}));
-                }}>
-                <option value="">{t('routing.chooseAnswer')}</option>
-                {question.options.map((option: any) => <option key={option.value} value={option.value}>{option[contentLanguage(i18n.language)]}</option>)}
-              </select>
-            </label>)}
-            {routingQuestions.some((question:any)=>question.options.some((option:any)=>option.requires_station_confirmation&&routingAnswers.some(answer=>answer.questionId===question.id&&answer.value===option.value)))&&
-              <details><summary className="text-xs cursor-pointer underline">{t('review.optionalStationLookup')}</summary>
-                <p className="text-xs mt-2">{t('review.optionalStationHelp')}</p>
-                <StationPicker key={routingContext} value={stationChoice} onChange={value=>{setStationChoice(value);sessionStorage.setItem('current_station_selection',JSON.stringify({context:routingContext,value}));}}/>
-              </details>}
-          </Card>}
-          <Card className={noAuthoritiesConfigured || (authorityInfo && !authorityInfo.resolved) ? "border-l-4 border-l-[#D83B01] bg-[#FFFBF8]" : "border-l-4 border-l-[#107C10]"}>
-            <div className="flex items-center justify-between mb-2">
-              <span className="flex items-center text-xs font-semibold text-[#242424]">
-                <Building2 className={`w-4 h-4 mr-1.5 ${noAuthoritiesConfigured ? 'text-[#D83B01]' : 'text-[#107C10]'}`} />
-                <span>{t(authorityInfo?.resolution_type === 'OFFICIAL_INTAKE_CHANNEL' ? 'routing.intakeTitle' : authorityInfo?.resolution_type === 'CONFIRMED_AUTHORITY' ? 'routing.authorityTitle' : 'routing.manualTitle')}</span>
-              </span>
-              <Badge status={noAuthoritiesConfigured ? 'NEEDS MANUAL CHECK' : loadingAuthority ? 'RESOLVING' : (authorityInfo?.routing_confidence || (hasCategory ? 'PENDING RESOLUTION' : 'PENDING CATEGORY'))} />
-            </div>
-
-            {noAuthoritiesConfigured ? (
-              <div data-testid="no-authorities-configured-notice" className="space-y-2 mt-1">
-                <div className="text-sm font-bold text-[#A80000]">
-                  {t('review.noAuthoritiesTitle')}
-                </div>
-                <p className="text-xs text-[#616161] leading-relaxed">
-                  {t('review.noAuthoritiesDesc')}
-                </p>
-                <div className="bg-[#FFF4E5] border border-[#FFE2B8] text-[#8A3B00] text-[11px] p-2 rounded">
-                  {contentLanguage(i18n.language) === 'kn'
-                    ? "ಗಮನಿಸಿ: ಡೇಟಾಬೇಸ್‌ನಲ್ಲಿ ಅಧಿಕೃತ ನಾಗರಿಕ ಸಂಸ್ಥೆಗಳ ಪರಿಶೀಲಿಸಿದ ಪಟ್ಟಿಯನ್ನು ಲೋಡ್ ಮಾಡಬೇಕಾಗಿದೆ."
-                    : "Note: Verified authority directory must be seeded into the database before assisted filing can route."}
-                </div>
-              </div>
-            ) : hasCategory ? (
-              <>
-                {authorityInfo?.is_unverified && (
-                  <div
-                    data-testid="authority-unverified-notice"
-                    className="mb-2.5 bg-[#FFF4E5] border border-[#FFE2B8] text-[#8A3B00] text-xs px-2.5 py-1.5 rounded flex items-center gap-1.5"
-                  >
-                    <span>ℹ️</span>
-                    <span className="font-medium">{t('review.detailsBeingVerified')}</span>
-                  </div>
-                )}
-
-                <div className="text-sm font-bold text-[#242424]" data-testid="routed-authority-name">
-                  {authorityInfo?.intake_organisation?.name || authorityInfo?.authority?.name || t('review.authorityNeedsCheck')}
-                </div>
-                <div className="text-xs text-[#616161] mt-0.5" data-testid="routed-department-name">
-                  {authorityInfo?.resolution_type==='OFFICIAL_INTAKE_CHANNEL'?t('station.ownerUnconfirmed'):authorityInfo?.department?.name || t('review.departmentNeedsCheck')}
-                </div>
-
-                <div className="mt-3 bg-[#F8F9FA] p-2.5 rounded border border-[#E0E0E0]">
-                  <div className="text-xs font-semibold text-[#242424] mb-1">
-                    {t('review.routingWhy')}
-                  </div>
-                  <p className="text-xs text-[#616161] leading-relaxed" data-testid="routing-explanation">
-                    {authorityInfo?.explanation_i18n?.[contentLanguage(i18n.language)] || authorityInfo?.explanation ||
-                      (authorityInfo?.resolved
-                        ? 'Resolved based on verified municipal jurisdiction boundary.'
-                        : 'Coverage could not be verified; routing needs manual checking.')}
-                  </p>
-                </div>
-                {authorityInfo?.evidence?.length > 0 && <details className="text-xs mt-2">
-                  <summary>{t('routing.evidenceTitle')}</summary>
-                  {authorityInfo.evidence.map((record: any, index: number) => <p key={`${record.record_id}-${index}`}>
-                    {record.record_type}: {record.record_id} — {t('routing.reviewDate')}: {record.verification_date || t('routing.notReviewed')}
-                    {record.source_date && <span> · {t('routing.sourceDate')}: {record.source_date}</span>}
-                    {typeof record.source === 'string' && /^https:\/\//i.test(record.source) && <a className="underline ml-1" href={record.source} target="_blank" rel="noopener noreferrer">{t('routing.source')}</a>}
-                  </p>)}
-                </details>}
-              </>
-            ) : (
-              <div className="text-xs text-[#616161] italic p-2">
-                {t('review.chooseCategoryToResolve')}
-              </div>
-            )}
-          </Card>
+          <LocationCard
+            locationLat={locationLat}
+            locationLng={locationLng}
+            locationSource={locationSource}
+            isLocationConfirmed={isLocationConfirmed}
+            authorityInfo={authorityInfo}
+            address={address}
+            onPinChange={handlePinChange}
+          />
+          {routingQuestions.length > 0 && (
+            <RoutingQuestionsCard
+              routingQuestions={routingQuestions}
+              routingAnswers={routingAnswers}
+              onAnswersChange={handleAnswersChange}
+              routingContext={routingContext}
+              stationChoice={stationChoice}
+              onStationChange={handleStationChange}
+            />
+          )}
+          <AuthorityCard
+            authorityInfo={authorityInfo}
+            noAuthoritiesConfigured={noAuthoritiesConfigured}
+            loadingAuthority={loadingAuthority}
+            hasCategory={hasCategory}
+          />
         </div>
       </div>
 
