@@ -8,6 +8,9 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit && tsc --noEmit --skipLibCheck --module commonjs --esModuleInterop --target es2022 --strict e2e-server.ts vitest.config.ts vitest.global-setup.ts",
     "validate:seed": "tsx ../scripts/validate-seed-data.ts",
     "validate:routing:sources": "tsx src/scripts/validate-routing-sources.ts",
     "seed:routing:questions": "tsx src/scripts/load-routing-questions.ts",
@@ -51,10 +54,13 @@
     "@types/jsonwebtoken": "^9.0.7",
     "@types/node": "^22.5.5",
     "@types/supertest": "^6.0.2",
+    "@vitest/coverage-v8": "^2.1.9",
+    "eslint": "^10.17.0",
     "prisma": "^5.22.0",
     "supertest": "^7.0.0",
     "tsx": "^4.19.1",
     "typescript": "^5.6.2",
+    "typescript-eslint": "^8.79.0",
     "vitest": "^2.1.1"
   }
 }

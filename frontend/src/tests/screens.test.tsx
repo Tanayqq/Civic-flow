@@ -11,7 +11,6 @@ import { ComplaintDetailView } from '../features/complaints/ComplaintDetailView'
 import { LanguageSwitch } from '../components/ui/LanguageSwitch';
 import { Navbar } from '../components/ui/Navbar';
 import { RegisterView } from '../features/auth/RegisterView';
-import { MapPinPicker } from '../features/capture/MapPinPicker';
 import * as imageProcessor from '../services/image-processor';
 import { api } from '../services/api';
 // Screen tests isolate draft persistence; its real upload/idempotency contract has dedicated tests.

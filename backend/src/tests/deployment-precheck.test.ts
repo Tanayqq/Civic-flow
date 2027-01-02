@@ -3,7 +3,6 @@ import request from 'supertest';
 import { app } from '../app';
 import {
   LocalStorageProvider,
-  ALLOWED_MIME_TYPES,
   MAX_FILE_SIZE_BYTES,
   storageProvider,
 } from '../infrastructure/providers/storage.provider';

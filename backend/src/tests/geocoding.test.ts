@@ -476,6 +476,7 @@ describe('Location & Reverse Geocoding Module (Requirements 1-8)', () => {
         expect(res.status).toBe(504);
         expect(res.body.success).toBe(false);
         expect(res.body.error.code).toBe('GEOCODING_TIMEOUT');
+        expect(cancelCalled).toBe(true); // the stalled connection is given up, not left open
       } finally {
         globalThis.fetch = originalFetch;
       }

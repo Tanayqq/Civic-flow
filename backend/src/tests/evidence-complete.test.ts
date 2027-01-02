@@ -1,7 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
-import fs from 'fs';
-import path from 'path';
 import { app } from '../app';
 import { prisma } from '../infrastructure/db';
 import { storageProvider, verifyMagicBytes } from '../infrastructure/providers/storage.provider';

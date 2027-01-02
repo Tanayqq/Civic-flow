@@ -51,6 +51,12 @@ jobs:
           cd backend
           npm run check:secrets
 
+      - name: Lint and type-check backend
+        run: |
+          cd backend
+          npm run lint
+          npm run typecheck
+
       - name: Run seed data validation
         run: |
           cd backend
@@ -79,15 +85,63 @@ jobs:
           FRONTEND_URL: "http://localhost:5173"
         run: |
           cd backend
-          npm test
+          npm run test:coverage
 
       - name: Install frontend dependencies
         run: |
           cd frontend
           npm ci
 
+      - name: Lint and type-check frontend
+        run: |
+          cd frontend
+          npm run lint
+          npm run typecheck
+
       - name: Run frontend tests & build
         run: |
           cd frontend
-          npm test
+          npm run test:coverage
           npm run build
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: civicflow
+          POSTGRES_PASSWORD: civicflow_password
+          POSTGRES_DB: civicflow_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: "postgresql://civicflow:civicflow_password@localhost:5432/civicflow_e2e?schema=public"
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci --prefix backend
+          npm ci --prefix frontend
+
+      - name: Run browser journeys
+        run: |
+          cd frontend
+          npm run test:e2e

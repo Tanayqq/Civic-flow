@@ -6,7 +6,7 @@ import rateLimit from 'express-rate-limit';
 import {z} from 'zod';
 import {prisma} from '../../infrastructure/db';
 import {hasCitizenFiled} from './case-guidance';
-import {authMiddleware,AuthenticatedRequest} from '../../middleware/auth.middleware';
+import {authMiddleware} from '../../middleware/auth.middleware';
 const digest=(v:unknown)=>crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const tokenSchema=z.string().regex(/^[a-f0-9]{64}$/);
 // Format guard only: the citizen must also review the preview for names or precise addresses.

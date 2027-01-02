@@ -2,17 +2,20 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// The browser tests point this at their own server.
+const backend = process.env.BACKEND_URL || 'http://localhost:4000';
+
 export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:4000',
+        target: backend,
         changeOrigin: true,
       },
       '/health': {
-        target: 'http://localhost:4000',
+        target: backend,
         changeOrigin: true,
       },
     },
@@ -22,5 +25,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/tests/setup.ts'],
     pool: 'forks',
+    include: ['src/tests/**/*.test.{ts,tsx}'],
+    coverage: { include: ['src/**'], exclude: ['src/tests/**'], reporter: ['text', 'json-summary'] },
   },
 });

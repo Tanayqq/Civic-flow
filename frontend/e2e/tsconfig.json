@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  // The Node types are installed with the server.
+  "compilerOptions": { "noEmit": true, "typeRoots": ["../../backend/node_modules/@types"], "types": ["node"] },
+  "include": [".", "../playwright.config.ts"]
+}

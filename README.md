@@ -104,8 +104,12 @@ Open http://localhost:5173 in your browser.
 ## 🧪 Testing & Verification
 - **AI Diagnostics**: `cd backend && npm run ai:check` (lists models, verifies classification & bilingual drafting)
 - **Seed Validation Test**: `npm run validate:seed` (validates all authority sources and verification dates)
-- **Backend Tests**: `cd backend && npm test` (Vitest test suite)
-- **Frontend Tests**: `cd frontend && npm test` (Vitest + Testing Library)
+- **Before testing**: start the local database with `docker compose up -d`. Tests create and use their own databases (`civicflow_test`, `civicflow_e2e`), refuse any database that is not on this computer, and contact no outside service.
+- **Backend tests**: `cd backend && npm test`
+- **Frontend tests**: `cd frontend && npm test`
+- **Browser journeys** (desktop and phone): `cd frontend && npm run test:e2e` (starts its own servers; uses installed Edge on Windows, Chrome elsewhere)
+- **Lint, types, coverage**: `npm run lint`, `npm run typecheck`, `npm run test:coverage` in either folder
+- **What is covered, and what is not**: [`docs/52_TESTING.md`](docs/52_TESTING.md)
 
 ---
 

@@ -6,7 +6,6 @@ import {prisma} from '../infrastructure/db';
 import {env} from '../config/env';
 import {landmarkSchema} from '../modules/complaint/landmark';
 import {nearbyRadius} from '../modules/complaint/nearby';
-import {buildAssistedPackage} from '../modules/complaint/assisted-handoff';
 const ids:string[]=[];let owner:string,other:string,token:string,near:string,far:string,foreign:string;
 const auth=()=>({Authorization:`Bearer ${token}`,'X-Requested-With':'XMLHttpRequest'});
 describe('private nearby cases and editable citizen landmark',()=>{
