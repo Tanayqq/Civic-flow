@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/Button';
 import { Navbar } from '../components/ui/Navbar';
@@ -36,6 +36,12 @@ const ReportsListView = screen(screens.ReportsListView);
 const LoginView = screen(screens.LoginView);
 const RegisterView = screen(screens.RegisterView);
 const GuestStart = screen(screens.GuestStart);
+
+/** A screen that sends the citizen here to resume something found the session expired, even if the app still shows them as signed in. */
+const SignIn = ({ user, onLoginSuccess }: { user: any; onLoginSuccess: (user: any) => void }) => {
+  const resuming = useLocation().state;
+  return user && user.role !== 'guest' && !resuming ? <Navigate to="/" replace /> : <LoginView onLoginSuccess={onLoginSuccess} />;
+};
 
 export const App: React.FC = () => {
   const { t } = useTranslation();
@@ -139,10 +145,8 @@ export const App: React.FC = () => {
                     isError={serverError}
                     onRetry={runHealthCheck}
                   />
-                ) : user && user.role !== 'guest' ? (
-                  <Navigate to="/" replace />
                 ) : (
-                  <LoginView onLoginSuccess={setUser} />
+                  <SignIn user={user} onLoginSuccess={setUser} />
                 )
               }
             />
