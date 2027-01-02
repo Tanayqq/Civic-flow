@@ -77,7 +77,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onRegisterSuccess })
         </div>
 
         {error && (
-          <div className="bg-[#FDE7E9] text-[#A80000] p-3 rounded text-xs border border-[#F19999]">
+          <div role="alert" className="bg-[#FDE7E9] text-[#A80000] p-3 rounded text-xs border border-[#F19999]">
             {error}
           </div>
         )}
@@ -85,10 +85,11 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onRegisterSuccess })
         <Link to="/trust?from=signup" className="underline">{t('trust.title')}</Link>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#242424] mb-1">
+            <label htmlFor="register-name" className="block text-xs font-semibold text-[#242424] mb-1">
               {t('auth.name')}
             </label>
             <input
+              id="register-name"
               type="text"
               required
               autoComplete="name"
@@ -100,10 +101,11 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onRegisterSuccess })
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#242424] mb-1">
+            <label htmlFor="register-email" className="block text-xs font-semibold text-[#242424] mb-1">
               {t('auth.email')}
             </label>
             <input
+              id="register-email"
               type="email"
               required
               autoComplete="email"
@@ -115,10 +117,11 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onRegisterSuccess })
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#242424] mb-1">
+            <label htmlFor="register-phone" className="block text-xs font-semibold text-[#242424] mb-1">
               {t('auth.phone')}
             </label>
             <input
+              id="register-phone"
               type="tel"
               autoComplete="tel"
               value={phone}
@@ -130,10 +133,11 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onRegisterSuccess })
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#242424] mb-1">
+            <label htmlFor="register-password" className="block text-xs font-semibold text-[#242424] mb-1">
               {t('auth.password')}
             </label>
             <input
+              id="register-password"
               type="password"
               required
               autoComplete="new-password"

@@ -50,6 +50,22 @@ test('an expired session does not lose the report being written', async ({ page 
   expect(await myReports(page)).toMatchObject([{ status: 'DRAFT', description: 'Garbage left after the market' }]);
 });
 
+test('My Reports asks for sign-in after a session expires, then shows the reports', async ({ page }) => {
+  const account = await register(page);
+  await page.goto('/capture');
+  await photographAndReview(page, 'Garbage seen before signing in again');
+  await page.getByRole('button', { name: 'Save complaint draft' }).click();
+  await expect(page.getByTestId('saved-draft-notice')).toBeVisible();
+  await page.context().clearCookies();
+  await page.getByRole('button', { name: 'My Reports' }).click();
+  await expect(page.getByRole('alert')).toContainText('Sign in to see your reports');
+  await expect(page.getByText(/No reports yet/)).toHaveCount(0);
+  await page.getByRole('main').getByRole('link', { name: 'Sign In' }).click();
+  await signIn(page, account);
+  await expect(page).toHaveURL('/reports');
+  await expect(page.getByText('Garbage seen before signing in again')).toBeVisible();
+});
+
 test('when the photo upload fails, retrying completes the same report instead of making a second', async ({ page }) => {
   await startAsGuest(page);
   await photographAndReview(page, 'Garbage by the lake gate');

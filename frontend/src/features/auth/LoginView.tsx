@@ -28,7 +28,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
     try {
       const res = await api.login({ email, password });
       onLoginSuccess(res.data.user);
-      navigate(/^\/shared\/[a-f0-9]{64}$/.test(location.state?.resumeShare||'')?location.state.resumeShare:location.state?.resumeReview === true ? '/review' : '/');
+      navigate(/^\/shared\/[a-f0-9]{64}$/.test(location.state?.resumeShare||'')?location.state.resumeShare:location.state?.resumeReview === true ? '/review' : location.state?.resumeReports === true ? '/reports' : '/');
     } catch (err: any) {
       setError(err.message || 'Login failed. Please check your credentials.');
     } finally {
@@ -48,17 +48,18 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
         </div>
 
         {error && (
-          <div className="bg-[#FDE7E9] text-[#A80000] p-3 rounded text-xs border border-[#F19999]">
+          <div role="alert" className="bg-[#FDE7E9] text-[#A80000] p-3 rounded text-xs border border-[#F19999]">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#242424] mb-1">
+            <label htmlFor="login-email" className="block text-xs font-semibold text-[#242424] mb-1">
               {t('auth.email')}
             </label>
             <input
+              id="login-email"
               type="email"
               required
               autoComplete="email"
@@ -70,10 +71,11 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#242424] mb-1">
+            <label htmlFor="login-password" className="block text-xs font-semibold text-[#242424] mb-1">
               {t('auth.password')}
             </label>
             <input
+              id="login-password"
               type="password"
               required
               autoComplete="current-password"

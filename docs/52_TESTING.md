@@ -59,8 +59,8 @@ The last one was missed at first, because the check ran while the page was still
 
 1. **Fixed:** when a session expired during a report, "Sign In" led to the home page, because the app still thought the person was signed in (`frontend/src/app/App.tsx`).
 2. **Fixed:** the secret scan looked for Groq keys with the wrong prefix, missed new-style OpenAI keys, and skipped any file with "dist" in its path, including `authority-data/districts.json`. The corrected scan finds nothing in the repository.
-3. **Open:** if a session expires and the person then opens My Reports, the page says "No reports yet" instead of asking them to sign in.
-4. **Open:** the email and password labels on the sign-in page are not connected to their boxes, so screen readers may not announce them. The sign-in error is not announced either.
+3. **Fixed:** after a session expired, My Reports said "No reports yet". It now asks the person to sign in and brings them back.
+4. **Fixed:** the labels on the sign-in and registration pages were not connected to their boxes, and errors were not announced to screen readers.
 
 ## Not covered
 

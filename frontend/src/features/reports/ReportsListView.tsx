@@ -11,7 +11,7 @@ import { contentLanguage } from '../../i18n/content-language';
 export const ReportsListView: React.FC = () => {
   const { t, i18n } = useTranslation();
   const [reports, setReports] = useState<any[]>([]);
-  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [state, setState] = useState<'loading' | 'ready' | 'failed' | 'signedOut'>('loading');
 
   const load = () => {
     setState('loading');
@@ -21,8 +21,8 @@ export const ReportsListView: React.FC = () => {
         setState('ready');
       })
       .catch((error) => {
-        // A signed-out visitor really has no reports; any other failure must not look like an empty list.
-        setState(error?.status === 401 ? 'ready' : 'failed');
+        // Neither an expired session nor a failure may look like an empty list.
+        setState(error?.status === 401 ? 'signedOut' : 'failed');
       });
   };
   useEffect(load, []);
@@ -48,6 +48,11 @@ export const ReportsListView: React.FC = () => {
         <Card className="text-center py-10 space-y-3">
           <p role="alert" className="text-sm text-[#616161]">{t('reports.loadFailed')}</p>
           <Button size="sm" onClick={load}>{t('handoff.retry')}</Button>
+        </Card>
+      ) : state === 'signedOut' ? (
+        <Card className="text-center py-10 space-y-3">
+          <p role="alert" className="text-sm text-[#616161]">{t('reports.signedOut')}</p>
+          <Link to="/login" state={{ resumeReports: true }} className="text-sm text-[#0078D4] underline">{t('nav.login')}</Link>
         </Card>
       ) : reports.length === 0 ? (
         <Card className="text-center py-10 space-y-3">

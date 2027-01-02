@@ -25,9 +25,9 @@ export const newAccount = () => ({ name: 'Asha Sample', email: `e2e-${randomUUID
 
 export async function register(page: Page, account = newAccount()) {
   await page.goto('/register');
-  await page.getByPlaceholder('e.g. Ramesh Kumar').fill(account.name);
-  await page.getByPlaceholder('citizen@bengaluru.in').fill(account.email);
-  await page.getByPlaceholder(/Minimum 15 characters/).fill(account.password);
+  await page.getByLabel('Full Name').fill(account.name);
+  await page.getByLabel('Email Address').fill(account.email);
+  await page.getByLabel('Password').fill(account.password);
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Register Account' }).click();
   await expect(page.getByRole('button', { name: 'Sign Out' })).toBeVisible();
@@ -35,8 +35,8 @@ export async function register(page: Page, account = newAccount()) {
 }
 
 export async function signIn(page: Page, { email, password }: { email: string; password: string }) {
-  await page.locator('input[type=email]').fill(email);
-  await page.locator('input[type=password]').fill(password);
+  await page.getByLabel('Email Address').fill(email);
+  await page.getByLabel('Password').fill(password);
   await page.getByRole('main').getByRole('button', { name: 'Sign In' }).click();
 }
 

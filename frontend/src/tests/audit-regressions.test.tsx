@@ -58,11 +58,12 @@ describe('reports list', () => {
     expect(await screen.findByText('CF-SAMPLE')).toBeInTheDocument();
     expect(list).toHaveBeenCalledTimes(2);
   });
-  it('shows loading first, and the empty state for a signed-out visitor', async () => {
+  it('shows loading first, then asks a signed-out visitor to sign in', async () => {
     vi.spyOn(api, 'listComplaints').mockRejectedValue(Object.assign(new Error('sign in'), { status: 401 }));
     show();
     expect(screen.getByRole('status')).toBeInTheDocument();
-    expect(await screen.findByText(i18n.t('reports.noReports'))).toBeInTheDocument();
+    expect(await screen.findByText(i18n.t('reports.signedOut'))).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('reports.noReports'))).not.toBeInTheDocument();
   });
 });
 

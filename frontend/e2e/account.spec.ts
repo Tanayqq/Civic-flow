@@ -7,7 +7,7 @@ test('register, sign out, a wrong password, then sign in again', async ({ page }
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sign In' })).toBeVisible();
   await page.goto('/login');
   await signIn(page, { ...account, password: 'not the right password' });
-  await expect(page.getByText(/invalid/i)).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText(/invalid/i);
   await signIn(page, account);
   await expect(page.getByRole('button', { name: 'Sign Out' })).toBeVisible();
   await page.reload();
