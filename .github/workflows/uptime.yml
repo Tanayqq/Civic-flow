@@ -20,13 +20,23 @@ jobs:
       BACKEND: https://civic-flow-1xrx.onrender.com
     steps:
       - name: Health endpoint answers
-        # Render's free tier often answers 429 for minutes before it wakes a sleeping service.
-        # One try a minute for up to 10 minutes, so a short refusal does not raise an alert.
+        id: health
+        # Render's free tier often refuses (429) to wake a sleeping service for shared addresses such as GitHub's.
+        # One try a minute for up to 10 minutes. Still refused means asleep, not broken: warn instead of raising an alert.
         run: |
-          curl -fsS --retry 9 --retry-delay 60 --retry-max-time 600 --retry-all-errors --max-time 90 "$BACKEND/health" -o body.json
+          code=0
+          curl -fsS --retry 9 --retry-delay 60 --retry-max-time 600 --retry-all-errors --max-time 90 "$BACKEND/health" -D headers.txt -o body.json || code=$?
+          if [ "$code" -ne 0 ]; then
+            # headers.txt keeps every try: 22 means the last one got an HTTP error, so read only the last block.
+            [ "$code" -eq 22 ] && tac headers.txt | sed '/^HTTP\//q' | grep -qi '^x-render-routing: hibernate-rate-limited' || exit 1
+            echo "::warning title=Not checked::The backend is asleep and Render refused to wake it for GitHub."
+            echo "asleep=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           cat body.json; echo
           grep -q '"status":"ok"' body.json
       - name: Database-backed route answers
+        if: ${{ steps.health.outputs.asleep != 'true' }}
         run: |
           curl -fsS --retry 2 --retry-delay 10 --retry-all-errors --max-time 60 "$BACKEND/api/categories" -o body.json
           head -c 200 body.json; echo

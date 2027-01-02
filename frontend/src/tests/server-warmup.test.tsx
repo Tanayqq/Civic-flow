@@ -40,6 +40,30 @@ describe('api.checkHealth while the backend is asleep', () => {
     expect(calls).toEqual([0, 5, 15, 30, 45, 60]);
   });
 
+  it('asks Render directly first on the live site, then takes turns with the proxy', async () => {
+    vi.stubGlobal('location', { hostname: 'civic-flow-wheat.vercel.app' });
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      urls.push(url);
+      return { ok: urls.length === 3 };
+    }));
+
+    const result = api.checkHealth();
+    await vi.runAllTimersAsync();
+
+    expect(await result).toBe(true);
+    const direct = 'https://civic-flow-1xrx.onrender.com/health';
+    expect(urls).toEqual([direct, '/health', direct]);
+  });
+
+  it('never contacts the live server from a local or preview copy', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await api.checkHealth()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith('/health', expect.anything());
+  });
+
   it('lets a slow first request finish instead of cutting it off', async () => {
     const fetchMock = slowFetch(50_000);
     vi.stubGlobal('fetch', fetchMock);

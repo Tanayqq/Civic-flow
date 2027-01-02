@@ -119,6 +119,7 @@ CivicFlow enforces strict data provenance guards (`AGENTS.md`):
 
 Render's free tier spins down instances after 15 minutes of inactivity. When a request arrives, the container boots in ~30–60 seconds.
 - On frontend load, `api.checkHealth()` queries `GET /health` for up to 3 minutes: each request may wait 60 seconds, with 5, 10, then 15 second gaps, because Render answers bursts to a sleeping service with 429.
+- On the live site, tries 1, 3, 5… go straight to the Render host and the others through the Vercel proxy. Render often refuses to wake a sleeping service for Vercel's shared addresses (`x-render-routing: hibernate-rate-limited`): on 2 January 2027 waking took 91 seconds through Vercel and 30 seconds directly. If the site or backend host changes, update `LIVE_SITE` and `LIVE_BACKEND` in `frontend/src/services/api.ts`, and keep the site in `CORS_ORIGINS`.
 - While waiting, the frontend displays:
   - English: *"Waking up the server, this can take up to 3 minutes..."*
   - Kannada: *"ಸರ್ವರ್ ಅನ್ನು ಎಚ್ಚರಗೊಳಿಸಲಾಗುತ್ತಿದೆ, ಇದಕ್ಕೆ ಮೂರು ನಿಮಿಷಗಳವರೆಗೆ ತೆಗೆದುಕೊಳ್ಳಬಹುದು..."*

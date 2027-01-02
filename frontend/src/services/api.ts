@@ -3,6 +3,11 @@
 export const SERVER_BASE = '';
 export const API_BASE = `${SERVER_BASE}/api`;
 
+// Render often refuses (429) to wake a sleeping server when Vercel's shared addresses ask, but wakes it for a visitor's own.
+// Used only for the wake-up check, and only on the live site: no login cookie is involved. Same host as in vercel.json.
+const LIVE_SITE = 'civic-flow-wheat.vercel.app';
+const LIVE_BACKEND = 'https://civic-flow-1xrx.onrender.com';
+
 export async function apiRequest<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const defaultHeaders: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -46,8 +51,10 @@ export const api = {
     for (let attempt = 1; Date.now() < deadline; attempt++) {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), Math.min(60_000, deadline - Date.now()));
+      // Every second try goes through Vercel, in case the visitor's network blocks Render.
+      const base = attempt % 2 === 1 && window.location.hostname === LIVE_SITE ? LIVE_BACKEND : SERVER_BASE;
       try {
-        const res = await fetch(`${SERVER_BASE}/health`, { signal: controller.signal });
+        const res = await fetch(`${base}/health`, { signal: controller.signal });
         if (res.ok) return true;
       } catch {
         // Server spinning up
