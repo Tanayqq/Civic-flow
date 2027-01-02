@@ -6,7 +6,8 @@ const REPO_ROOT = path.resolve(__dirname, '../../../');
 // Patterns that indicate real leaked secrets
 const SECRET_PATTERNS: Array<{ name: string; regex: RegExp }> = [
   { name: 'Private Key', regex: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/ },
-  { name: 'OpenAI/Groq API Key', regex: /sk-[a-zA-Z0-9]{24,}/ },
+  { name: 'OpenAI API Key', regex: /sk-[a-zA-Z0-9_-]{24,}/ },
+  { name: 'Groq API Key', regex: /gsk_[a-zA-Z0-9]{24,}/ },
   { name: 'AWS Access Key', regex: /AKIA[0-9A-Z]{16}/ },
   { name: 'GitHub Personal Access Token', regex: /(?:ghp|gho|ghu|ghs|ghr)_[a-zA-Z0-9]{36,}/ },
   { name: 'GitLab Personal Access Token', regex: /glpat-[a-zA-Z0-9\-]{20,}/ },
@@ -23,7 +24,10 @@ const IGNORED_PATHS = [
   '.env', // Untracked local env files are ignored from commit checks; verified separately
 ];
 
-function scanFile(filePath: string): Array<{ line: number; name: string }> {
+/** Whole path parts only: "dist" must not also skip authority-data/districts.json. */
+export const isIgnored = (relPath: string) => relPath.split(/[\\/]/).some((part) => IGNORED_PATHS.includes(part) || (part.startsWith('.env.') && part !== '.env.example'));
+
+export function scanFile(filePath: string): Array<{ line: number; name: string }> {
   const findings: Array<{ line: number; name: string }> = [];
   try {
     const content = fs.readFileSync(filePath, 'utf8');
@@ -63,7 +67,7 @@ function walkDir(dir: string, fileList: string[] = []): string[] {
     const fullPath = path.join(dir, file);
     const relPath = path.relative(REPO_ROOT, fullPath);
 
-    if (IGNORED_PATHS.some((ignored) => relPath.includes(ignored))) {
+    if (isIgnored(relPath)) {
       continue;
     }
 
